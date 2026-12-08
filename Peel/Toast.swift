@@ -54,7 +54,7 @@ enum Toast {
     }
 }
 
-private struct ToastView: View {
+struct ToastView: View {
     let message: String
     let symbol: String
     let animate: Bool
@@ -85,21 +85,39 @@ private struct ToastView: View {
     }
 }
 
-/// Glass behind the pill: Liquid Glass on macOS 26, a frosted pill before that. Blue for "Copied".
-private struct Glass: ViewModifier {
+/// Glass behind the pill. "Copied" is blue glass: a see-through blue body, a bright sheen
+/// across the top and a fine light rim. Drawn by hand so it looks the same in any window.
+struct Glass: ViewModifier {
     let blue: Bool
-    private var tint: Color { Color(nsColor: .systemBlue).opacity(0.85) }
 
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
+        let shape = Capsule(style: .continuous)
+        if blue {
             content
-                .glassEffect(blue ? .regular.tint(tint) : .regular, in: Capsule(style: .continuous))
-                .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+                .background {
+                    ZStack {
+                        shape.fill(.ultraThinMaterial)
+                        shape.fill(LinearGradient(
+                            colors: [Color(red: 0.36, green: 0.66, blue: 1.0).opacity(0.82),
+                                     Color(red: 0.0, green: 0.42, blue: 0.95).opacity(0.88)],
+                            startPoint: .top, endPoint: .bottom))
+                        // The sheen: soft light at the top, fading out.
+                        shape.fill(LinearGradient(
+                            stops: [.init(color: .white.opacity(0.32), location: 0),
+                                    .init(color: .white.opacity(0.06), location: 0.55),
+                                    .init(color: .clear, location: 0.8)],
+                            startPoint: .top, endPoint: .bottom))
+                            .padding(1)
+                    }
+                }
+                .overlay(shape.strokeBorder(LinearGradient(
+                    colors: [.white.opacity(0.7), .white.opacity(0.15), .white.opacity(0.35)],
+                    startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+                .shadow(color: Color(red: 0.0, green: 0.35, blue: 0.9).opacity(0.35), radius: 12, y: 5)
         } else {
             content
-                .background(.ultraThinMaterial, in: Capsule(style: .continuous))
-                .background(blue ? Color(nsColor: .systemBlue).opacity(0.6) : .clear, in: Capsule(style: .continuous))
-                .overlay(Capsule(style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+                .background(.regularMaterial, in: shape)
+                .overlay(shape.strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
         }
     }
