@@ -264,8 +264,7 @@ final class SelectionView: NSView {
         }
     }
 
-    /// A tiny dark "one-liner" sign on a stick, like a little protest placard. The stick rises from the crab's
-    /// small claw; the cursor is drawn on top of this window, so the claw grips the stick in front of it.
+    /// A tiny dark "one-liner" pill, just right of the crab, level with its body.
     private func drawOneLineTag() {
         guard tagScale > 0.01, let point = currentPoint ?? hoverPoint else { return }
         let text = "one-liner" as NSString
@@ -275,35 +274,22 @@ final class SelectionView: NSView {
         let textSize = text.size(withAttributes: attributes)
         let scale = window?.backingScaleFactor ?? 1
         func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
-        // The little claw sits ~22 pt right of and ~10 pt below the aim point.
-        let claw = NSPoint(x: snap(point.x + 22), y: snap(point.y - 10))
         let size = NSSize(width: snap(textSize.width + 10), height: snap(textSize.height + 4))
-        let pill = NSRect(x: snap(claw.x - 7), y: snap(claw.y + 11), width: size.width, height: size.height)
-
+        // The crab's little claw ends ~25 pt right of the aim point, its body centre ~16 pt below.
+        let pill = NSRect(x: snap(point.x + 28), y: snap(point.y - 16 - size.height / 2), width: size.width, height: size.height)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
-        // Rises out of the claw with a bounce, and wobbles a touch as the crab walks.
-        let transform = NSAffineTransform()
-        transform.translateX(by: claw.x, yBy: claw.y)
-        if !CrabCursor.reduceMotion { transform.rotate(byDegrees: sin(walkDistance / 14) * 1.5) }
-        transform.scale(by: tagScale)
-        transform.translateX(by: -claw.x, yBy: -claw.y)
-        transform.concat()
-
-        // The stick: dark, with a white edge so it shows on dark backgrounds too.
-        let stick = NSBezierPath()
-        stick.move(to: NSPoint(x: claw.x, y: claw.y - 6))   // pokes out below the fist too
-        stick.line(to: NSPoint(x: claw.x, y: pill.midY))
-        stick.lineCapStyle = .round
-        stick.lineWidth = 4
-        NSColor.white.setStroke()
-        stick.stroke()
-        stick.lineWidth = 2
-        NSColor(white: 0.1, alpha: 1).setStroke()
-        stick.stroke()
-
+        if abs(tagScale - 1) > 0.001 {
+            // Pops in from its left end, next to the crab.
+            let pivot = NSPoint(x: pill.minX, y: pill.midY)
+            let transform = NSAffineTransform()
+            transform.translateX(by: pivot.x, yBy: pivot.y)
+            transform.scale(by: tagScale)
+            transform.translateX(by: -pivot.x, yBy: -pivot.y)
+            transform.concat()
+        }
         let radius = pill.height / 2
-        NSColor(white: 0.08, alpha: 0.92).setFill()
+        NSColor(white: 0.08, alpha: 0.9).setFill()
         NSBezierPath(roundedRect: pill, xRadius: radius, yRadius: radius).fill()
         let border = NSBezierPath(roundedRect: pill.insetBy(dx: 0.25, dy: 0.25), xRadius: radius - 0.25, yRadius: radius - 0.25)
         border.lineWidth = 0.5
