@@ -20,12 +20,13 @@ enum CrabCursor {
     private static let hotSpot = NSPoint(x: 4.5 + CrabArt.paddingPoints, y: 5.5 + CrabArt.paddingPoints)
     private static var cache: [String: NSCursor] = [:]
 
-    static func cursor(clawOpen: Bool, eyes: Eyes) -> NSCursor {
-        let key = "\(clawOpen)-\(eyes)"
+    /// `step`: 0 standing, 1 and 2 the two halves of a scuttle.
+    static func cursor(clawOpen: Bool, eyes: Eyes, step: Int = 0) -> NSCursor {
+        let key = "\(clawOpen)-\(eyes)-\(step)"
         if let cached = cache[key] { return cached }
         let image = NSImage(size: NSSize(width: CrabArt.sizePoints, height: CrabArt.sizePoints))
         for scale in [1, 2, 3] {
-            image.addRepresentation(CrabArt.bitmap(clawOpen: clawOpen, eyes: eyes, scale: scale))
+            image.addRepresentation(CrabArt.bitmap(clawOpen: clawOpen, eyes: eyes, step: step, scale: scale))
         }
         let cursor = NSCursor(image: image, hotSpot: hotSpot)
         cache[key] = cursor
@@ -57,7 +58,7 @@ enum CrabArt {
     static let legWidth: CGFloat = 4.2
     static let eyeCentres = [CGPoint(x: 33, y: 28.5), CGPoint(x: 44, y: 28.5)]
 
-    static func bitmap(clawOpen: Bool, eyes: CrabCursor.Eyes, scale: Int) -> NSBitmapImageRep {
+    static func bitmap(clawOpen: Bool, eyes: CrabCursor.Eyes, step: Int = 0, scale: Int) -> NSBitmapImageRep {
         let pixels = Int(sizePoints) * scale
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
@@ -67,7 +68,7 @@ enum CrabArt {
         c.translateBy(x: 0, y: CGFloat(pixels))
         c.scaleBy(x: unit, y: -unit)
         c.translateBy(x: paddingPoints * grid / 32, y: paddingPoints * grid / 32)
-        draw(clawOpen: clawOpen, eyes: eyes, in: c)
+        draw(clawOpen: clawOpen, eyes: eyes, step: step, in: c)
         rep.size = NSSize(width: sizePoints, height: sizePoints)   // set after drawing, so the context isn't pre-scaled
         return rep
     }
@@ -81,14 +82,21 @@ enum CrabArt {
         return p
     }
 
-    private static func parts(clawOpen open: Bool) -> [(CGPath, fill: CGColor?)] {
+    private static func parts(clawOpen open: Bool, step: Int) -> [(CGPath, fill: CGColor?)] {
         var parts: [(CGPath, fill: CGColor?)] = []
         // Four little legs, two a side, each a bent "elbow" curving out and down. Mirrored left/right.
+        // While walking, one side steps (upper leg reaches out, lower leg tucks in) and then the other.
         let legs = CGMutablePath()
         for mirror in [CGFloat(1), -1] {
             func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 39 + (x - 39) * mirror, y: y) }
-            legs.move(to: pt(28, 46)); legs.addQuadCurve(to: pt(19.5, 54), control: pt(20, 46.5))
-            legs.move(to: pt(31.5, 50)); legs.addQuadCurve(to: pt(26.5, 58.5), control: pt(26.5, 51))
+            let stepping = (step == 1 && mirror == 1) || (step == 2 && mirror == -1)
+            if stepping {
+                legs.move(to: pt(28, 46)); legs.addQuadCurve(to: pt(17.5, 49.5), control: pt(22, 42.5))
+                legs.move(to: pt(31.5, 50)); legs.addQuadCurve(to: pt(31.5, 59.5), control: pt(29, 54))
+            } else {
+                legs.move(to: pt(28, 46)); legs.addQuadCurve(to: pt(19.5, 54), control: pt(20, 46.5))
+                legs.move(to: pt(31.5, 50)); legs.addQuadCurve(to: pt(26.5, 58.5), control: pt(26.5, 51))
+            }
         }
         parts.append((legs, nil))
         let arms = CGMutablePath()
@@ -106,9 +114,9 @@ enum CrabArt {
         return parts
     }
 
-    static func draw(clawOpen: Bool, eyes: CrabCursor.Eyes, in c: CGContext) {
+    static func draw(clawOpen: Bool, eyes: CrabCursor.Eyes, step: Int = 0, in c: CGContext) {
         c.setLineCap(.round); c.setLineJoin(.round)
-        let parts = parts(clawOpen: clawOpen)
+        let parts = parts(clawOpen: clawOpen, step: step)
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth(index == 0 ? legWidth + 5 : halo); c.strokePath()

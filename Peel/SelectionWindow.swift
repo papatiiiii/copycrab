@@ -72,9 +72,10 @@ final class SelectionView: NSView {
     override func cursorUpdate(with event: NSEvent) { cursor.set() }
 
     override func mouseMoved(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if let last = hoverPoint { walk(by: hypot(point.x - last.x, point.y - last.y)) }
+        hoverPoint = point
         cursor.set()
-        hoverPoint = convert(event.locationInWindow, from: nil)
-        needsDisplay = true
     }
 
     override func mouseExited(with event: NSEvent) {
@@ -92,7 +93,10 @@ final class SelectionView: NSView {
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         if lastDragPoint == nil { lastDragPoint = currentPoint }
-        if let last = currentPoint { snipDistance += hypot(point.x - last.x, point.y - last.y) }
+        if let last = currentPoint {
+            snipDistance += hypot(point.x - last.x, point.y - last.y)
+            walk(by: hypot(point.x - last.x, point.y - last.y))
+        }
         currentPoint = point
         // The crab snips as you drag (claw shut every other ~14 points) and watches where you're going.
         if !CrabCursor.reduceMotion, let last = lastDragPoint {
@@ -189,10 +193,28 @@ final class SelectionView: NSView {
     private var lastDragPoint: CGPoint?
     private var restTimer: Timer?
     private var blinkTimer: Timer?
+    private var step = 0
+    private var walkDistance: CGFloat = 0
+    private var standTimer: Timer?
+
+    /// The legs scuttle as the pointer moves: a step every ~9 points, standing again once it stops.
+    private func walk(by distance: CGFloat) {
+        guard !CrabCursor.reduceMotion, distance > 0 else { return }
+        walkDistance += distance
+        step = Int(walkDistance / 9) % 2 + 1
+        updateCursor()
+        standTimer?.invalidate()
+        standTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.step = 0
+                self?.updateCursor()
+            }
+        }
+    }
 
     private func updateCursor() {
         let eyes = isBlinking && gaze != .happy ? .blink : gaze
-        let new = CrabCursor.cursor(clawOpen: clawOpen, eyes: eyes)
+        let new = CrabCursor.cursor(clawOpen: clawOpen, eyes: eyes, step: step)
         guard new !== cursor else { return }
         cursor = new
         if window?.isVisible == true { new.set() }
