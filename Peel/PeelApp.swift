@@ -32,7 +32,7 @@ struct MenuContent: View {
         // The last few captures, newest first. Click one to copy it again.
         if keepHistory && !history.entries.isEmpty {
             Divider()
-            Section("Recent Captures") {
+            Section("Recent Snips") {
                 ForEach(history.entries.prefix(5)) { entry in
                     Button(entry.title) {
                         Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
