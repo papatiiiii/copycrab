@@ -43,11 +43,11 @@ final class CaptureHistory: ObservableObject {
             case nil: words = ""
             }
             let flat = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            // As many words as fit in about the width of the stats line ("Pinched 1,342 words 🦀"),
+            // As many words as fit in about the width of the stats line ("Pinched 1,342 words this week 🦀"),
             // so the titles never make the menu wider. Resting on a row shows the whole snip.
             let font = NSFont.menuFont(ofSize: 0)
             func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width }
-            let maxWidth: CGFloat = 150
+            let maxWidth: CGFloat = 185
             guard width(flat) > maxWidth else { return flat }
             var title = ""
             for word in flat.split(separator: " ") {
@@ -61,6 +61,11 @@ final class CaptureHistory: ObservableObject {
     }
 
     @Published private(set) var entries: [Entry] = []
+
+    /// The words of a snip with line breaks and spacing ignored, for spotting the same text snipped again.
+    private static func sameTextKey(_ result: StructuredText) -> String {
+        result.plainText(lineBreaks: .join).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
 
     private let file: URL = {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -78,8 +83,10 @@ final class CaptureHistory: ObservableObject {
 
     func add(_ result: StructuredText) {
         guard Prefs.keepHistory, !result.isEmpty else { return }
-        // The same text again moves to the top instead of appearing twice.
-        entries.removeAll { $0.result == result }
+        // The same text again moves to the top instead of appearing twice, even if the snip
+        // came out with different line breaks or spacing this time.
+        let key = Self.sameTextKey(result)
+        entries.removeAll { $0.result == result || Self.sameTextKey($0.result) == key }
         entries.insert(Entry(result: result, date: .now), at: 0)
         entries = Array(entries.prefix(Self.limit))
         save()

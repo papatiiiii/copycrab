@@ -49,12 +49,7 @@ struct MenuContent: View {
 
         if let line = stats.line {
             Divider()
-            // Two lines (the second as the item's small subtitle), so this line doesn't set the menu's width.
-            Button {} label: {
-                Text(line)
-                Text("this week")
-            }
-            .disabled(true)
+            Text(line)   // one quiet grey line
         }
 
         Divider()
