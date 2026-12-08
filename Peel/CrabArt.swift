@@ -51,6 +51,7 @@ enum CrabArt {
     static let white = CGColor(gray: 1, alpha: 1)
     static let line: CGFloat = 3.0          // black outline
     static let halo: CGFloat = line + 5.0   // white sticker outline behind it
+    static let legWidth: CGFloat = 4.2
     static let eyeCentres = [CGPoint(x: 33, y: 28.5), CGPoint(x: 44, y: 28.5)]
 
     static func bitmap(clawOpen: Bool, eyes: CrabCursor.Eyes, pixels: Int) -> NSBitmapImageRep {
@@ -76,9 +77,12 @@ enum CrabArt {
 
     private static func parts(clawOpen open: Bool) -> [(CGPath, fill: CGColor?)] {
         var parts: [(CGPath, fill: CGColor?)] = []
+        // Four little legs, two a side, each a bent "elbow" curving out and down. Mirrored left/right.
         let legs = CGMutablePath()
-        for (a, b) in [((29.0, 50.0), (23.0, 58.0)), ((38.0, 52.0), (36.0, 60.0)), ((49.0, 50.0), (54.0, 57.0))] {
-            legs.move(to: CGPoint(x: a.0, y: a.1)); legs.addLine(to: CGPoint(x: b.0, y: b.1))
+        for mirror in [CGFloat(1), -1] {
+            func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 39 + (x - 39) * mirror, y: y) }
+            legs.move(to: pt(28, 46)); legs.addQuadCurve(to: pt(19.5, 54), control: pt(20, 46.5))
+            legs.move(to: pt(31.5, 50)); legs.addQuadCurve(to: pt(26.5, 58.5), control: pt(26.5, 51))
         }
         parts.append((legs, nil))
         let arms = CGMutablePath()
@@ -100,14 +104,15 @@ enum CrabArt {
         c.setLineCap(.round); c.setLineJoin(.round)
         let parts = parts(clawOpen: clawOpen)
         // White sticker outline around everything.
-        for (path, fill) in parts {
-            c.addPath(path); c.setStrokeColor(white); c.setLineWidth(halo); c.strokePath()
+        for (index, (path, fill)) in parts.enumerated() {
+            c.addPath(path); c.setStrokeColor(white); c.setLineWidth(index == 0 ? legWidth + 5 : halo); c.strokePath()
             if fill != nil { c.addPath(path); c.setFillColor(white); c.fillPath() }
         }
         // Fills, then black outlines, part by part (later parts sit on top).
-        for (path, fill) in parts {
+        for (index, (path, fill)) in parts.enumerated() {
             if let fill { c.addPath(path); c.setFillColor(fill); c.fillPath() }
-            c.addPath(path); c.setStrokeColor(black); c.setLineWidth(line); c.strokePath()
+            // The legs (first part) are chunkier than the outlines.
+            c.addPath(path); c.setStrokeColor(black); c.setLineWidth(index == 0 ? legWidth : line); c.strokePath()
         }
 
         // Eyes.
