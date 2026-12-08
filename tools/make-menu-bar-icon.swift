@@ -4,11 +4,11 @@
 //
 //   swift tools/make-menu-bar-icon.swift [preview.png]
 //
-// Drawn on a 36-unit grid (y down), cropped tight and made 22 pt tall: as big as the menu bar allows.
+// Drawn on a 36-unit grid (y down), cropped tight and made 16 pt tall to sit with other menu bar icons.
 import AppKit
 
 let output = "Peel/Assets.xcassets/MenuBarIcon.imageset"
-let heightPoints: CGFloat = 22
+let heightPoints: CGFloat = 16
 
 func claw(_ c: CGContext, _ ctr: CGPoint, _ r: CGFloat, facing: CGFloat, open: CGFloat) {
     let p = CGMutablePath()
@@ -22,14 +22,14 @@ func drawCrab(_ c: CGContext) {
     for m in [CGFloat(1), -1] {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 18 + (x - 18) * m, y: y) }
         // Arm up to the claw.
-        c.setLineWidth(2.6)
+        c.setLineWidth(2.3)
         // Elbows bend outward, so the arms curve like ( ) rather than standing straight up.
         c.move(to: pt(10, 19)); c.addQuadCurve(to: pt(4.8, 13.5), control: pt(3.4, 19.6)); c.strokePath()
         // Claw: round with a V opening up and slightly inward.
         let facing: CGFloat = m == 1 ? -.pi / 2 + 0.55 : -.pi / 2 - 0.55
         claw(c, pt(5.2, 11.4), 4.1, facing: facing, open: 0.85)
         // Legs.
-        c.setLineWidth(2.4)
+        c.setLineWidth(2.1)
         c.move(to: pt(10.5, 23)); c.addQuadCurve(to: pt(5, 28.5), control: pt(5.5, 23.5)); c.strokePath()
         c.move(to: pt(12.5, 25.5)); c.addQuadCurve(to: pt(9.5, 31), control: pt(9.5, 26.5)); c.strokePath()
     }
