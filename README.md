@@ -10,6 +10,6 @@ A tiny menu bar app for macOS: press **⌃⌥⌘T** (T for text), drag over any 
 ## Run it
 1. Open `Peel.xcodeproj` in Xcode (16 or later) and press ⌘R.
 2. Look for the magnet icon in the menu bar.
-3. The first time, macOS asks you to allow Screen Recording for SnipSnip. Turn it on in System Settings › Privacy & Security › Screen Recording, then quit and reopen SnipSnip.
+3. Press the shortcut and drag over any text. SnipSnip uses macOS's own screenshot crosshair, so it needs no Screen Recording permission. Press Escape to cancel.
 
 Requires macOS 14 Sonoma or later.

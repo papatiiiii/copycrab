@@ -23,7 +23,13 @@ enum TextRecognizer {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
-        request.automaticallyDetectsLanguage = true
+        if Prefs.keepSlovenianAccents {
+            // Vision has no Slovenian; Czech shares č, š and ž, so those accents survive.
+            request.recognitionLanguages = ["cs-CZ", "en-US"]
+            request.automaticallyDetectsLanguage = false
+        } else {
+            request.automaticallyDetectsLanguage = true
+        }
 
         try VNImageRequestHandler(cgImage: image).perform([request])
 
@@ -39,7 +45,12 @@ enum TextRecognizer {
 @available(macOS 26.0, *)
 private enum DocumentReader {
     static func structure(of image: CGImage) async throws -> StructuredText {
-        let observations = try await RecognizeDocumentsRequest().perform(on: image)
+        var request = RecognizeDocumentsRequest()
+        if Prefs.keepSlovenianAccents {
+            request.textRecognitionOptions.automaticallyDetectLanguage = false
+            request.textRecognitionOptions.recognitionLanguages = [Locale.Language(identifier: "cs-CZ"), Locale.Language(identifier: "en-US")]
+        }
+        let observations = try await request.perform(on: image)
         guard let document = observations.first?.document, !document.lists.isEmpty else {
             return StructuredText(blocks: [])
         }

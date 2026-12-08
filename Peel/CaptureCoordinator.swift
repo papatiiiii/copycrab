@@ -1,64 +1,21 @@
 import AppKit
 
-/// Runs one capture: dim the screens, let the user drag a box,
-/// read the text inside it and put it on the clipboard.
+/// Runs one capture: macOS's crosshair lets the person drag a box,
+/// then the text inside it is read and put on the clipboard.
 @MainActor
 final class CaptureCoordinator {
     static let shared = CaptureCoordinator()
 
-    private var overlays: [SelectionWindow] = []
+    private var isCapturing = false
 
     func start() {
-        guard overlays.isEmpty else { return }
-
-        // macOS asks once for Screen Recording permission.
-        guard CGPreflightScreenCaptureAccess() else {
-            CGRequestScreenCaptureAccess()
-            Toast.show(
-                "Allow SnipSnip in System Settings › Privacy & Security › Screen Recording",
-                symbol: "lock.fill"
-            )
-            return
-        }
-
-        NSApp.activate()
-        for screen in NSScreen.screens {
-            let window = SelectionWindow(
-                screen: screen,
-                onSelect: { [weak self] rect in self?.finish(rect: rect, on: screen) },
-                onCancel: { [weak self] in self?.dismissOverlays() }
-            )
-            window.orderFrontRegardless()
-            overlays.append(window)
-        }
-        // The window under the mouse gets the keyboard, so Esc cancels.
-        let mouse = NSEvent.mouseLocation
-        (overlays.first { $0.frame.contains(mouse) } ?? overlays.first)?.makeKey()
-    }
-
-    private func dismissOverlays() {
-        overlays.forEach { $0.orderOut(nil) }
-        overlays.removeAll()
-    }
-
-    private func finish(rect: CGRect, on screen: NSScreen) {
-        dismissOverlays()
-
-        let region = ScreenRegion(
-            displayID: screen.displayID,
-            // AppKit measures from the bottom-left, the screen grabber from the top-left.
-            rect: CGRect(
-                x: rect.minX,
-                y: screen.frame.height - rect.maxY,
-                width: rect.width,
-                height: rect.height
-            ),
-            scale: screen.backingScaleFactor
-        )
+        guard !isCapturing else { return }
+        isCapturing = true
 
         Task {
+            defer { isCapturing = false }
             do {
-                let image = try await ScreenGrabber.capture(region)
+                guard let image = try await ScreenGrabber.captureInteractively() else { return }   // Escape
                 let result = try await TextRecognizer.recognize(image, keepStructure: Prefs.keepStructure)
                 guard !result.isEmpty else { Toast.show("No text found", symbol: "text.magnifyingglass"); return }
                 Clipboard.write(result, keepLineBreaks: Prefs.keepLineBreaks)
@@ -69,11 +26,5 @@ final class CaptureCoordinator {
                 Toast.show("Couldn’t read the screen", symbol: "exclamationmark.triangle.fill")
             }
         }
-    }
-}
-
-extension NSScreen {
-    var displayID: CGDirectDisplayID {
-        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
     }
 }
