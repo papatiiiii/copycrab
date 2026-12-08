@@ -165,27 +165,44 @@ final class SelectionView: NSView {
     /// The size in points, small and light just below-right of the pointer, like ⇧⌘4.
     private func drawSizeLabel(for rect: CGRect) {
         guard let pointer = currentPoint, rect.width > 24 || rect.height > 24 else { return }
-        drawReadout("\(Int(rect.width))  \(Int(rect.height))", at: pointer)
+        drawReadout("\(Int(rect.width)) × \(Int(rect.height))", at: pointer)
     }
 
     /// Black numbers with a white outline, like the crosshair cursor itself.
     private func drawReadout(_ string: String, at pointer: CGPoint) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
-        // Outline first: a thick white stroke only (positive width = outline, no fill).
-        let outline = NSAttributedString(string: string, attributes: [
-            .font: font, .strokeColor: NSColor.white, .strokeWidth: 28,
-        ])
-        let fill = NSAttributedString(string: string, attributes: [
-            .font: font, .foregroundColor: NSColor.black,
-        ])
-        let size = fill.size()
-        var origin = CGPoint(x: pointer.x + 12, y: pointer.y - size.height - 12)
-        if origin.x + size.width > bounds.maxX - 4 { origin.x = pointer.x - size.width - 12 }
+        let outline = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [
+            .font: font, .kern: 0.3, .foregroundColor: NSColor.white, .strokeColor: NSColor.white,
+        ]))
+        let fill = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [
+            .font: font, .kern: 0.3, .foregroundColor: NSColor.black,
+        ]))
+
+        var ascent: CGFloat = 0, descent: CGFloat = 0
+        let width = CGFloat(CTLineGetTypographicBounds(fill, &ascent, &descent, nil))
+        let height = ascent + descent
+        var origin = CGPoint(x: pointer.x + 12, y: pointer.y - height - 12)
+        if origin.x + width > bounds.maxX - 4 { origin.x = pointer.x - width - 12 }
         if origin.y < bounds.minY + 4 { origin.y = pointer.y + 12 }
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current?.cgContext.setLineJoin(.round)
-        outline.draw(at: origin)
-        NSGraphicsContext.restoreGraphicsState()
-        fill.draw(at: origin)
+        // Snap to whole pixels so it stays sharp on non-Retina screens too.
+        let scale = window?.backingScaleFactor ?? 2
+        let baseline = CGPoint(x: round(origin.x * scale) / scale, y: round((origin.y + descent) * scale) / scale)
+
+        context.saveGState()
+        // A crisp, even white outline (about 1pt outside each glyph), round joins, no blur.
+        context.setTextDrawingMode(.fillStroke)
+        context.setLineWidth(2.5)
+        context.setLineJoin(.round)
+        context.setLineCap(.round)
+        context.textPosition = baseline
+        CTLineDraw(outline, context)
+        context.restoreGState()
+
+        context.saveGState()
+        context.setTextDrawingMode(.fill)
+        context.textPosition = baseline
+        CTLineDraw(fill, context)
+        context.restoreGState()
     }
 }
