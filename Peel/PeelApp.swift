@@ -6,8 +6,11 @@ struct PeelApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra("Peel", systemImage: "text.viewfinder") {
+        MenuBarExtra {
             MenuContent()
+        } label: {
+            Image("MenuBarIcon")
+                .accessibilityLabel("Peel")
         }
         Settings {
             SettingsView()
