@@ -4,14 +4,17 @@ import Carbon.HIToolbox
 /// It needs no special permission from the user.
 @MainActor
 final class HotKey {
-    static let key2 = UInt32(kVK_ANSI_2)
-    static let commandShift = UInt32(cmdKey | shiftKey)
+    static let keyT = UInt32(kVK_ANSI_T)
+    /// ⌃⌥⌘, the same modifiers as DripDrip's ⌃⌥⌘C, so the apps share one pattern.
+    static let controlOptionCommand = UInt32(controlKey | optionKey | cmdKey)
 
     private static var handlers: [UInt32: @MainActor () -> Void] = [:]
     private static var nextID: UInt32 = 1
     private static var isHandlerInstalled = false
 
     private var reference: EventHotKeyRef?
+    /// False when another app already uses this shortcut.
+    private(set) var isRegistered = false
 
     init(keyCode: UInt32, modifiers: UInt32, action: @escaping @MainActor () -> Void) {
         let id = HotKey.nextID
@@ -20,7 +23,7 @@ final class HotKey {
         HotKey.installHandlerIfNeeded()
 
         let hotKeyID = EventHotKeyID(signature: OSType(0x5045_454C), id: id) // "PEEL"
-        RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &reference)
+        isRegistered = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &reference) == noErr
     }
 
     private static func installHandlerIfNeeded() {

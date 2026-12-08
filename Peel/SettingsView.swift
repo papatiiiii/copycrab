@@ -19,7 +19,7 @@ struct SettingsView: View {
         Form {
             Section {
                 LabeledContent("Capture shortcut") {
-                    Text("⌘ ⇧ 2").monospaced()
+                    Text("⌃⌥⌘T").monospaced()
                 }
             }
             Section {

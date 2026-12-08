@@ -27,7 +27,7 @@ struct MenuContent: View {
         Button("Capture Text") {
             CaptureCoordinator.shared.start()
         }
-        .keyboardShortcut("2", modifiers: [.command, .shift])
+        .keyboardShortcut("t", modifiers: [.control, .option, .command])
 
         // The last few captures, newest first. Click one to copy it again.
         if keepHistory && !history.entries.isEmpty {
@@ -65,9 +65,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
             return
         }
-        // Global shortcut: ⌘⇧2 works from any app.
-        hotKey = HotKey(keyCode: HotKey.key2, modifiers: HotKey.commandShift) {
+        // Global shortcut: ⌃⌥⌘T (T for text) works from any app.
+        let shortcut = HotKey(keyCode: HotKey.keyT, modifiers: HotKey.controlOptionCommand) {
             CaptureCoordinator.shared.start()
+        }
+        hotKey = shortcut
+        if !shortcut.isRegistered {
+            Toast.show("Another app is using ⌃⌥⌘T. Use Capture Text in the menu.", symbol: "keyboard")
         }
     }
 }
