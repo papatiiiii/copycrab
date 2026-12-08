@@ -43,11 +43,11 @@ final class CaptureHistory: ObservableObject {
             case nil: words = ""
             }
             let flat = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            // As many words as fit in about the width of the stats line ("Pinched 1,342 words this week 🦀"),
+            // As many words as fit in about the width of the stats line ("Pinched 1,342 words this week"),
             // so the titles never make the menu wider. Resting on a row shows the whole snip.
             let font = NSFont.menuFont(ofSize: 0)
             func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width }
-            let maxWidth: CGFloat = 185
+            let maxWidth: CGFloat = 170
             guard width(flat) > maxWidth else { return flat }
             var title = ""
             for word in flat.split(separator: " ") {
