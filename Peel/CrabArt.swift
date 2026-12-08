@@ -16,16 +16,16 @@ enum CrabCursor {
     /// Looking up-left at where you aim.
     static let restingEyes = Eyes.look(dx: -1, dy: -1)
 
-    /// Where the big claw's mouth sits, in points from the image's top-left (32 × 32 pt image).
-    private static let hotSpot = NSPoint(x: 4.5, y: 5.5)
+    /// Where the big claw's mouth sits, in points from the image's top-left.
+    private static let hotSpot = NSPoint(x: 4.5 + CrabArt.paddingPoints, y: 5.5 + CrabArt.paddingPoints)
     private static var cache: [String: NSCursor] = [:]
 
     static func cursor(clawOpen: Bool, eyes: Eyes) -> NSCursor {
         let key = "\(clawOpen)-\(eyes)"
         if let cached = cache[key] { return cached }
-        let image = NSImage(size: NSSize(width: 32, height: 32))
+        let image = NSImage(size: NSSize(width: CrabArt.sizePoints, height: CrabArt.sizePoints))
         for scale in [1, 2, 3] {
-            image.addRepresentation(CrabArt.bitmap(clawOpen: clawOpen, eyes: eyes, pixels: 32 * scale))
+            image.addRepresentation(CrabArt.bitmap(clawOpen: clawOpen, eyes: eyes, scale: scale))
         }
         let cursor = NSCursor(image: image, hotSpot: hotSpot)
         cache[key] = cursor
@@ -45,7 +45,10 @@ enum CrabCursor {
 
 /// The drawing itself, on a 64-unit grid with y pointing down. Also used by tools/make-crab-cursor.swift.
 enum CrabArt {
-    static let grid: CGFloat = 64
+    static let grid: CGFloat = 64            // the crab is drawn on a 64-unit grid = 32 pt
+    /// Clear space around the crab so its white outline never touches the image edge.
+    static let paddingPoints: CGFloat = 2
+    static let sizePoints: CGFloat = 32 + 2 * paddingPoints
     static let coral = CGColor(srgbRed: 1.0, green: 0.36, blue: 0.27, alpha: 1)
     static let black = CGColor(gray: 0.05, alpha: 1)
     static let white = CGColor(gray: 1, alpha: 1)
@@ -54,15 +57,18 @@ enum CrabArt {
     static let legWidth: CGFloat = 4.2
     static let eyeCentres = [CGPoint(x: 33, y: 28.5), CGPoint(x: 44, y: 28.5)]
 
-    static func bitmap(clawOpen: Bool, eyes: CrabCursor.Eyes, pixels: Int) -> NSBitmapImageRep {
+    static func bitmap(clawOpen: Bool, eyes: CrabCursor.Eyes, scale: Int) -> NSBitmapImageRep {
+        let pixels = Int(sizePoints) * scale
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                                    bytesPerRow: 0, bitsPerPixel: 0)!
         let c = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+        let unit = CGFloat(scale) * 32 / grid     // pixels per grid unit
         c.translateBy(x: 0, y: CGFloat(pixels))
-        c.scaleBy(x: CGFloat(pixels) / grid, y: -CGFloat(pixels) / grid)
+        c.scaleBy(x: unit, y: -unit)
+        c.translateBy(x: paddingPoints * grid / 32, y: paddingPoints * grid / 32)
         draw(clawOpen: clawOpen, eyes: eyes, in: c)
-        rep.size = NSSize(width: 32, height: 32)   // set after drawing, so the context above isn't pre-scaled
+        rep.size = NSSize(width: sizePoints, height: sizePoints)   // set after drawing, so the context isn't pre-scaled
         return rep
     }
 
@@ -87,10 +93,10 @@ enum CrabArt {
         parts.append((legs, nil))
         let arms = CGMutablePath()
         arms.move(to: CGPoint(x: 28, y: 40)); arms.addLine(to: CGPoint(x: 20, y: 27))
-        arms.move(to: CGPoint(x: 50, y: 39)); arms.addLine(to: CGPoint(x: 54, y: 34))
+        arms.move(to: CGPoint(x: 50, y: 39)); arms.addLine(to: CGPoint(x: 52.5, y: 34))
         parts.append((arms, nil))
         parts.append((CGPath(ellipseIn: CGRect(x: 23, y: 33, width: 32, height: 20), transform: nil), coral))
-        parts.append((claw(center: CGPoint(x: 55.5, y: 31), radius: 6, facing: -.pi / 2.6, open: open ? 0.9 : 0.25), coral))
+        parts.append((claw(center: CGPoint(x: 53.5, y: 31), radius: 6, facing: -.pi / 2.6, open: open ? 0.9 : 0.25), coral))
         // Big claw, mouth facing up-left: that's where you aim.
         parts.append((claw(center: CGPoint(x: 17, y: 19), radius: 11.5, facing: -.pi * 0.75, open: open ? 0.75 : 0.12), coral))
         for e in eyeCentres {

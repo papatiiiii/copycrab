@@ -15,15 +15,15 @@ MainActor.assumeIsolated {
     NSColor(white: 0.93, alpha: 1).setFill(); NSRect(x: 0, y: 0, width: W, height: H).fill()
     for (i, pose) in poses.enumerated() {
         let x = 20 + i * 150
-        let big = NSImage(size: NSSize(width: 128, height: 128))
-        big.addRepresentation(CrabArt.bitmap(clawOpen: pose.0, eyes: pose.1, pixels: 256))
+        let big = NSImage(size: NSSize(width: CrabArt.sizePoints, height: CrabArt.sizePoints))
+        big.addRepresentation(CrabArt.bitmap(clawOpen: pose.0, eyes: pose.1, scale: 7))
         big.draw(in: NSRect(x: x, y: 112, width: 128, height: 128))
         for (j, bg) in [NSColor.white, NSColor(white: 0.15, alpha: 1)].enumerated() {
             let box = NSRect(x: x + j * 66, y: 30, width: 58, height: 58)
             bg.setFill(); NSBezierPath(roundedRect: box, xRadius: 9, yRadius: 9).fill()
-            let small = NSImage(size: NSSize(width: 32, height: 32))
-            small.addRepresentation(CrabArt.bitmap(clawOpen: pose.0, eyes: pose.1, pixels: 64))
-            small.draw(in: NSRect(x: box.midX - 16, y: box.midY - 16, width: 32, height: 32))
+            let small = NSImage(size: NSSize(width: CrabArt.sizePoints, height: CrabArt.sizePoints))
+            small.addRepresentation(CrabArt.bitmap(clawOpen: pose.0, eyes: pose.1, scale: 2))
+            small.draw(in: NSRect(x: box.midX - 18, y: box.midY - 18, width: 36, height: 36))
         }
     }
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
