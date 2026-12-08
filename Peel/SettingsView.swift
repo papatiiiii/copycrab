@@ -70,14 +70,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .safeAreaInset(edge: .bottom) {
-            // Required by the CC BY licence of the crab sounds. (The scissor snip is CC0: no credit needed.)
-            Link("Crab sounds: “Crab.wav” by augdog, freesound.org · CC BY 4.0",
-                 destination: URL(string: "https://freesound.org/s/201228/")!)
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .padding(.bottom, 10)
-        }
         .tint(Color(nsColor: .systemBlue))
         .frame(width: 380)
         .fixedSize()
