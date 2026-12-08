@@ -1,10 +1,10 @@
-// Draws SnipSnip's menu bar icon: the cursor crab as a silhouette (big claw up, round eyes cut out),
+// Draws SnipSnip's menu bar icon: a cute crab (claws up, four legs, eyes and a smile cut out),
 // and writes the 1x/2x/3x template PNGs into the asset catalog.
 // (The puffy shell alternative lives in tools/make-menu-bar-shell.swift.)
 //
 //   swift tools/make-menu-bar-icon.swift [preview.png]
 //
-// Drawn on the 1x pixel grid (y down), 24 × 16 pt, to sit with other menu bar icons.
+// Drawn on a 36-unit grid (y down), cropped tight and made 16 pt tall to sit with other menu bar icons.
 import AppKit
 
 let output = "Peel/Assets.xcassets/MenuBarIcon.imageset"
@@ -16,49 +16,37 @@ func claw(_ c: CGContext, _ ctr: CGPoint, _ r: CGFloat, facing: CGFloat, open: C
     c.addPath(p); c.fillPath()
 }
 
-/// The cursor crab's pose as a solid silhouette, drawn straight on the 1x pixel grid
-/// (1 unit = 1 pt, 16 tall) so the eyes stay crisp: big claw raised at the top left,
-/// a little one on the right, two round eyes with pupils looking up at the big claw.
 func drawCrab(_ c: CGContext) {
     c.setFillColor(CGColor(gray: 0, alpha: 1)); c.setStrokeColor(CGColor(gray: 0, alpha: 1))
     c.setLineCap(.round); c.setLineJoin(.round)
-    let eyes = [CGPoint(x: 9.5, y: 8.5), CGPoint(x: 15.5, y: 8.5)]
-    func disc(_ p: CGPoint, _ r: CGFloat) -> CGRect { CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r) }
-
-    // Claws, then a clear gap around the eyes so they don't melt into them.
-    claw(c, CGPoint(x: 4, y: 4), 3.8, facing: -.pi * 0.75, open: 0.95)
-    claw(c, CGPoint(x: 21.2, y: 6.2), 2.4, facing: -.pi / 2.3, open: 1.0)
-    c.setBlendMode(.clear)
-    for e in eyes { c.fillEllipse(in: disc(e, 4.5)) }
-    c.setBlendMode(.normal)
-    // Arms down to the body.
-    c.setLineWidth(1.6)
-    c.move(to: CGPoint(x: 4.6, y: 7)); c.addQuadCurve(to: CGPoint(x: 6.5, y: 11.5), control: CGPoint(x: 4.4, y: 10)); c.strokePath()
-    c.move(to: CGPoint(x: 21, y: 8.5)); c.addLine(to: CGPoint(x: 19.3, y: 11)); c.strokePath()
-    // Legs, two a side.
-    c.setLineWidth(1.45)
     for m in [CGFloat(1), -1] {
-        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 12.5 + (x - 12.5) * m, y: y) }
-        c.move(to: pt(7.5, 13.2)); c.addQuadCurve(to: pt(4.8, 15.3), control: pt(5.4, 13.3)); c.strokePath()
-        c.move(to: pt(10, 14)); c.addQuadCurve(to: pt(8.6, 15.4), control: pt(8.6, 14.2)); c.strokePath()
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 18 + (x - 18) * m, y: y) }
+        // Arm up to the claw.
+        c.setLineWidth(2.3)
+        // Elbows bend outward, so the arms curve like ( ) rather than standing straight up.
+        c.move(to: pt(10, 19)); c.addQuadCurve(to: pt(4.8, 13.5), control: pt(3.4, 19.6)); c.strokePath()
+        // Claw: round with a V opening up and slightly inward.
+        let facing: CGFloat = m == 1 ? -.pi / 2 + 0.55 : -.pi / 2 - 0.55
+        claw(c, pt(5.2, 11.4), 4.1, facing: facing, open: 0.85)
+        // Legs.
+        c.setLineWidth(2.1)
+        c.move(to: pt(10.5, 23)); c.addQuadCurve(to: pt(5, 28.5), control: pt(5.5, 23.5)); c.strokePath()
+        c.move(to: pt(12.5, 25.5)); c.addQuadCurve(to: pt(9.5, 31), control: pt(9.5, 26.5)); c.strokePath()
     }
-    // Body, and the eyes' dark rims on top of it.
-    c.fillEllipse(in: CGRect(x: 5, y: 7.5, width: 15, height: 7))
-    for e in eyes { c.fillEllipse(in: disc(e, 3.5)) }
-    // Eye whites cut out, pupils looking up-left at the big claw.
-    c.setBlendMode(.clear)
-    for e in eyes { c.fillEllipse(in: disc(e, 2.5)) }
-    c.setBlendMode(.normal)
-    for e in eyes { c.fillEllipse(in: CGRect(x: e.x - 1.5, y: e.y - 1.5, width: 2, height: 2)) }
-    // Smile, cut out.
-    c.setBlendMode(.clear); c.setLineWidth(1.1)
-    c.addArc(center: CGPoint(x: 12.5, y: 11.2), radius: 1.7, startAngle: 0.45, endAngle: .pi - 0.45, clockwise: false); c.strokePath()
-    c.setBlendMode(.normal)
+    c.fillEllipse(in: CGRect(x: 8, y: 14, width: 20, height: 13.5))
+    do {
+        c.setBlendMode(.clear)
+        c.fillEllipse(in: CGRect(x: 13.1, y: 18.2, width: 2.8, height: 3))
+        c.fillEllipse(in: CGRect(x: 20.1, y: 18.2, width: 2.8, height: 3))
+        c.setLineWidth(1.6)
+        c.addArc(center: CGPoint(x: 18, y: 21.4), radius: 2, startAngle: 0.5, endAngle: .pi - 0.5, clockwise: false); c.strokePath()
+        c.setBlendMode(.normal)
+    }
 }
 
 
 /// The artwork's bounds on the grid.
-let bounds = CGRect(x: 0, y: 0, width: 24, height: 16)
+let bounds = CGRect(x: 0.6, y: 7, width: 34.8, height: 25.2)
 let widthPoints = (heightPoints * bounds.width / bounds.height).rounded()
 
 func draw(_ c: CGContext, pxHeight: CGFloat, pxWidth: CGFloat) {
