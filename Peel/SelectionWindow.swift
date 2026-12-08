@@ -77,60 +77,64 @@ final class SelectionView: NSView {
         }
     }
 
+    /// How the box looks while dragging. Switch here to try another look.
+    enum Style { case screenshot, spotlight, blueFrame }
+    static let style: Style = .screenshot
+
     override func draw(_ dirtyRect: NSRect) {
-        // A light dim over the screen; the chosen area stays fully clear.
-        let dim = NSBezierPath(rect: bounds)
         let rect = selection.map { $0.integral }
-        if let rect {
-            dim.append(NSBezierPath(roundedRect: rect, xRadius: Self.corner, yRadius: Self.corner))
-            dim.windingRule = .evenOdd
+        switch Self.style {
+        case .screenshot:
+            // Like macOS's own ⇧⌘4: the screen isn't dimmed, just a soft grey box.
+            guard let rect else { return }
+            NSColor(white: 0.55, alpha: 0.22).setFill()
+            rect.fill()
+            let edge = NSBezierPath(rect: rect.insetBy(dx: 0.5, dy: 0.5))
+            edge.lineWidth = 1
+            NSColor(white: 1, alpha: 0.45).setStroke()
+            edge.stroke()
+            drawSizeLabel(for: rect)
+
+        case .spotlight:
+            // Everything dimmed except the box, with no outline.
+            let dim = NSBezierPath(rect: bounds)
+            if let rect {
+                dim.append(NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6))
+                dim.windingRule = .evenOdd
+            }
+            NSColor.black.withAlphaComponent(0.38).setFill()
+            dim.fill()
+            if let rect { drawSizeLabel(for: rect) }
+
+        case .blueFrame:
+            guard let rect else { return }
+            let edge = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
+            edge.lineWidth = 2
+            NSColor.systemBlue.setStroke()
+            edge.stroke()
+            drawSizeLabel(for: rect)
         }
-        NSColor.black.withAlphaComponent(0.25).setFill()
-        dim.fill()
-
-        guard let rect else { return }
-
-        // A faint wash of the Mac's blue, so the chosen area reads as "selected".
-        let shape = NSBezierPath(roundedRect: rect, xRadius: Self.corner, yRadius: Self.corner)
-        NSColor.systemBlue.withAlphaComponent(0.08).setFill()
-        shape.fill()
-
-        // A thin light halo outside the blue edge, so it still shows on dark content.
-        let halo = NSBezierPath(roundedRect: rect.insetBy(dx: -1.5, dy: -1.5), xRadius: Self.corner + 1.5, yRadius: Self.corner + 1.5)
-        halo.lineWidth = 1
-        NSColor.white.withAlphaComponent(0.55).setStroke()
-        halo.stroke()
-
-        let edge = NSBezierPath(roundedRect: rect.insetBy(dx: -0.25, dy: -0.25), xRadius: Self.corner, yRadius: Self.corner)
-        edge.lineWidth = 1.5
-        NSColor.systemBlue.setStroke()
-        edge.stroke()
-
-        drawSizeLabel(for: rect)
     }
 
-    private static let corner: CGFloat = 4
-
-    /// A small pill with the size in points, just below and right of the pointer.
+    /// The size in points, small and light just below-right of the pointer, like ⇧⌘4.
     private func drawSizeLabel(for rect: CGRect) {
         guard let pointer = currentPoint, rect.width > 24 || rect.height > 24 else { return }
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.6)
+        shadow.shadowBlurRadius = 2
+        shadow.shadowOffset = .zero
         let text = NSAttributedString(
-            string: "\(Int(rect.width)) × \(Int(rect.height))",
+            string: "\(Int(rect.width))  \(Int(rect.height))",
             attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium),
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
                 .foregroundColor: NSColor.white,
+                .shadow: shadow,
             ]
         )
-        let textSize = text.size()
-        let pill = CGSize(width: ceil(textSize.width) + 14, height: ceil(textSize.height) + 6)
-        var origin = CGPoint(x: pointer.x + 14, y: pointer.y - pill.height - 14)
-        // Keep it on screen near the edges.
-        if origin.x + pill.width > bounds.maxX - 6 { origin.x = pointer.x - pill.width - 14 }
-        if origin.y < bounds.minY + 6 { origin.y = pointer.y + 14 }
-
-        let frame = CGRect(origin: origin, size: pill)
-        NSColor.black.withAlphaComponent(0.72).setFill()
-        NSBezierPath(roundedRect: frame, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
-        text.draw(at: CGPoint(x: frame.minX + 7, y: frame.minY + 3))
+        let size = text.size()
+        var origin = CGPoint(x: pointer.x + 10, y: pointer.y - size.height - 10)
+        if origin.x + size.width > bounds.maxX - 4 { origin.x = pointer.x - size.width - 10 }
+        if origin.y < bounds.minY + 4 { origin.y = pointer.y + 10 }
+        text.draw(at: origin)
     }
 }
