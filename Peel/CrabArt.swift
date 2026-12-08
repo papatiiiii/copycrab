@@ -49,8 +49,6 @@ enum CrabCursor {
         var sitting = false
         /// A proud little hop, 1 pt up.
         var hop = false
-        /// A hat or shades, depending on the date (see Outfit).
-        var outfit: Outfit = .none
     }
 
     static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -217,45 +215,7 @@ enum CrabArt {
         }
         c.restoreGState()
 
-        drawOutfit(pose.outfit, drop: drop, in: c)
         drawExtra(pose.extra, in: c)
-    }
-
-    private static func drawOutfit(_ outfit: Outfit, drop: CGFloat, in c: CGContext) {
-        c.saveGState(); defer { c.restoreGState() }
-        c.translateBy(x: 0, y: drop)
-        switch outfit {
-        case .none: return
-        case .santaHat, .nightcap:
-            let santa = outfit == .santaHat
-            let cloth = santa ? CGColor(srgbRed: 0.86, green: 0.12, blue: 0.16, alpha: 1)
-                              : CGColor(srgbRed: 0.42, green: 0.58, blue: 1, alpha: 1)
-            // The cone, flopping over to the right; a nightcap flops further.
-            let tip = santa ? CGPoint(x: 53, y: 9) : CGPoint(x: 56, y: 19)
-            let cone = CGMutablePath()
-            cone.move(to: CGPoint(x: 30, y: 19))
-            cone.addQuadCurve(to: tip, control: santa ? CGPoint(x: 34, y: -3) : CGPoint(x: 35, y: -2))
-            cone.addQuadCurve(to: CGPoint(x: 48, y: 19), control: santa ? CGPoint(x: 46, y: 8) : CGPoint(x: 47, y: 9))
-            cone.closeSubpath()
-            sticker(cone, fill: cloth, outline: 2.2, in: c)
-            let brim = CGPath(roundedRect: CGRect(x: 28, y: 17, width: 22, height: 5.5), cornerWidth: 2.75, cornerHeight: 2.75, transform: nil)
-            sticker(brim, fill: white, outline: 2, in: c)
-            let r: CGFloat = 3.2
-            sticker(CGPath(ellipseIn: CGRect(x: tip.x - r, y: tip.y - r, width: 2 * r, height: 2 * r), transform: nil), fill: white, outline: 1.8, in: c)
-        case .sunglasses:
-            let lenses = CGMutablePath()
-            for e in eyeCentres {
-                lenses.addRoundedRect(in: CGRect(x: e.x - 5.8, y: e.y - 3.2, width: 11.6, height: 7.6), cornerWidth: 3, cornerHeight: 3)
-            }
-            sticker(lenses, fill: black, outline: 1.6, in: c)
-            c.setStrokeColor(black); c.setLineWidth(2)
-            c.move(to: CGPoint(x: eyeCentres[0].x + 5.8, y: eyeCentres[0].y - 1)); c.addLine(to: CGPoint(x: eyeCentres[1].x - 5.8, y: eyeCentres[1].y - 1))
-            c.strokePath()
-            // A glint.
-            c.setStrokeColor(white); c.setLineWidth(1.3)
-            for e in eyeCentres { c.move(to: CGPoint(x: e.x - 3.4, y: e.y - 0.6)); c.addLine(to: CGPoint(x: e.x - 1.6, y: e.y - 2)) }
-            c.strokePath()
-        }
     }
 
     /// Something drawn as a sticker (white halo, then black outline over `fill`).

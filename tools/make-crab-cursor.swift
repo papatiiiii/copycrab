@@ -1,7 +1,7 @@
 // Preview sheet of SnipSnip's crab cursor poses (the cursor itself is drawn live by Peel/CrabArt.swift).
 // Also checks that no pose touches the edge of the image (it would be clipped).
 //
-//   cp tools/make-crab-cursor.swift /tmp/main.swift && swiftc -o /tmp/crab /tmp/main.swift Peel/CrabArt.swift Peel/CrabMood.swift Peel/StructuredText.swift && /tmp/crab sheet.png
+//   cp tools/make-crab-cursor.swift /tmp/main.swift && swiftc -o /tmp/crab /tmp/main.swift Peel/CrabArt.swift && /tmp/crab sheet.png
 import AppKit
 
 MainActor.assumeIsolated {
@@ -12,8 +12,6 @@ MainActor.assumeIsolated {
         ("yawn", P(eyes: .blink, mouth: .open)), ("doze", P(eyes: .sleepy, mouth: .flat, extra: .zzz(1), sitting: true)), ("doze 2", P(eyes: .sleepy, mouth: .flat, extra: .zzz(2), sitting: true)),
         ("bubble 1", P(extra: .bubble(0))), ("bubble 2", P(extra: .bubble(1))), ("bubble 3", P(extra: .bubble(2))), ("snip", P(clawOpen: false, eyes: .happy)), ("got it", P(clawOpen: false, eyes: .happy, extra: .scrap)), ("got it hop", P(clawOpen: false, eyes: .happy, extra: .scrap, hop: true)),
         ("sad", P(clawOpen: false, eyes: .sad, mouth: .frown)),
-        ("santa", P(outfit: .santaHat)), ("nightcap", P(eyes: .sleepy, mouth: .flat, extra: .zzz(1), sitting: true, outfit: .nightcap)),
-        ("shades", P(outfit: .sunglasses)), ("santa wave", P(eyes: .wink, pawUp: true, outfit: .santaHat)),
     ]
     let cols = 5, cell = 150
     let W = cols * cell + 20, H = (poses.count + cols - 1) / cols * 230 + 20

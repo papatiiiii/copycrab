@@ -9,21 +9,12 @@ struct PeelApp: App {
         MenuBarExtra {
             MenuContent()
         } label: {
-            MenuBarLabel()
+            Image("MenuBarIcon")
+                .accessibilityLabel("SnipSnip")
         }
         Settings {
             SettingsView()
         }
-    }
-}
-
-/// The menu bar crab, whose face changes with what it's doing.
-struct MenuBarLabel: View {
-    @ObservedObject private var crab = MenuBarCrab.shared
-
-    var body: some View {
-        Image(nsImage: crab.image)
-            .accessibilityLabel("SnipSnip")
     }
 }
 
@@ -52,7 +43,7 @@ struct MenuContent: View {
                 ForEach(catchOfTheDay.entries) { entry in
                     Button(entry.title) {
                         Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
-                        Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", symbol: entry.result.hasLists ? "list.bullet" : "checkmark.circle.fill")
+                        Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", crab: .caught)
                     }
                 }
                 Button("Clear History") { history.clear() }
@@ -90,7 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // For checking the look: SnipSnip --show-toast shows the "Copied" pill once at launch.
         if CommandLine.arguments.contains("--show-toast") {
-            Task { @MainActor in Toast.show("Copied", symbol: "checkmark.circle.fill") }
+            Task { @MainActor in
+                let which = CommandLine.arguments.contains("--sad") ? ToastCrab.sad : CommandLine.arguments.contains("--dance") ? .dance : .caught
+                Toast.show(which == .dance ? Quips.crabSpotted : which == .sad ? Quips.noText : "Snipped!", crab: which)
+            }
         }
         // Global shortcut: ⌘⇧2 works from any app.
         hotKey = HotKey(keyCode: HotKey.key2, modifiers: HotKey.commandShift) {

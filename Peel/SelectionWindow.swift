@@ -146,7 +146,7 @@ final class SelectionView: NSView {
             clawOpen = false
             gaze = .happy
             isBlinking = false
-            // One last snip, then the capture goes ahead (the "got it" crab pops up beside the pointer).
+            // One last snip, then the capture goes ahead (the crab shows up again in the notice).
             let select = onSelect
             updateCursor()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { select?(rect) }
@@ -275,11 +275,7 @@ final class SelectionView: NSView {
         return pose
     }
 
-    private let outfit = Outfit.current
-
     private func updateCursor() {
-        var pose = pose
-        pose.outfit = outfit
         let new = CrabCursor.cursor(pose)
         guard new !== cursor else { return }
         cursor = new

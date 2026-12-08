@@ -23,7 +23,7 @@ final class CaptureCoordinator {
 
         previousApp = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
-        CrabCursor.cursor(CrabCursor.Pose(outfit: Outfit.current)).push()
+        CrabCursor.cursor(CrabCursor.Pose()).push()
         for screen in NSScreen.screens {
             let window = SelectionWindow(
                 screen: screen,
@@ -63,9 +63,7 @@ final class CaptureCoordinator {
     }
 
     private func finish(rect: CGRect, on screen: NSScreen) {
-        let releasePoint = NSEvent.mouseLocation
         dismissOverlays()
-        MenuBarCrab.shared.startReading()
 
         let region = ScreenRegion(
             displayID: screen.displayID,
@@ -84,21 +82,20 @@ final class CaptureCoordinator {
                 let image = try await ScreenGrabber.capture(region)
                 let result = try await TextRecognizer.recognize(image, keepStructure: Prefs.keepStructure)
                 guard !result.isEmpty else {
-                    MenuBarCrab.shared.finishReading(.sad)
-                    Toast.show(Quips.noText, symbol: "text.magnifyingglass")
+                    Toast.show(Quips.noText, crab: .sad)
                     return
                 }
                 Clipboard.write(result, keepLineBreaks: Prefs.keepLineBreaks)
                 CaptureHistory.shared.add(result)
                 CrabStats.shared.add(result)
-                MenuBarCrab.shared.finishReading(.happy)
-                // Easter egg: text about crabs gets a little dance instead.
-                let aboutCrabs = result.plainText(keepLineBreaks: false).range(of: "crab", options: .caseInsensitive) != nil
-                CaughtItPopup.show(at: releasePoint, dance: aboutCrabs)
-                Toast.show(Quips.copied(result), symbol: result.hasLists ? "list.bullet" : "checkmark.circle.fill")
+                // Easter egg: snip the word "crab" and the crab in the notice dances (and says why).
+                if result.plainText(keepLineBreaks: false).range(of: "crab", options: .caseInsensitive) != nil {
+                    Toast.show(Quips.crabSpotted, crab: .dance)
+                } else {
+                    Toast.show(Quips.copied(result), crab: .caught)
+                }
                 if Prefs.playSound { NSSound(named: "Pop")?.play() }
             } catch {
-                MenuBarCrab.shared.finishReading(nil)
                 Toast.show(Quips.failed, symbol: "exclamationmark.triangle")
             }
         }

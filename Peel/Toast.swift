@@ -5,11 +5,11 @@ import SwiftUI
 enum Toast {
     private static var panel: NSPanel?
 
-    static func show(_ message: String, symbol: String) {
+    static func show(_ message: String, symbol: String = "", crab: ToastCrab? = nil) {
         panel?.orderOut(nil)
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let host = NSHostingView(rootView: ToastView(message: message, symbol: symbol, animate: !reduceMotion))
+        let host = NSHostingView(rootView: ToastView(message: message, symbol: symbol, crab: crab, animate: !reduceMotion))
         let size = host.fittingSize
         host.frame = NSRect(origin: .zero, size: size)
 
@@ -63,6 +63,7 @@ enum Toast {
 struct ToastView: View {
     let message: String
     let symbol: String
+    var crab: ToastCrab?
     let animate: Bool
     @State private var landed = false
     @State private var bounce = false
@@ -74,20 +75,19 @@ struct ToastView: View {
         // A rounded rectangle with Apple's continuous (squircle) corners, not a full capsule.
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         HStack(spacing: 9) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .semibold))
-                // A white tick on a solid blue disc; other symbols in plain grey.
-                .symbolRenderingMode(symbol == "checkmark.circle.fill" ? .palette : .monochrome)
-                .foregroundStyle(symbol == "checkmark.circle.fill" ? AnyShapeStyle(.white) : AnyShapeStyle(isSuccess ? Color(nsColor: .systemBlue) : .secondary),
-                                 Color(nsColor: .systemBlue))
-                .symbolEffect(.bounce, value: bounce)
+            if let crab {
+                ToastCrabView(kind: crab, animate: animate)
+                    .padding(.vertical, -8)   // the crab is taller than the text; keep the pill slim
+            } else {
+                symbolView
+            }
             Text(message)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: 340)
-        .padding(.leading, 14)
+        .padding(.leading, crab == nil ? 14 : 10)
         .padding(.trailing, 20)
         .padding(.vertical, 12)
         // The same frosted material as macOS menus and popovers, following light and dark mode.
@@ -103,7 +103,7 @@ struct ToastView: View {
         .onAppear {
             if animate {
                 withAnimation(.spring(duration: 0.38, bounce: 0.3)) { landed = true }
-                // The checkmark gives a little bounce just after the pill lands.
+                // The symbol gives a little bounce just after the pill lands.
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(260))
                     bounce.toggle()
@@ -112,6 +112,75 @@ struct ToastView: View {
                 landed = true
             }
         }
+    }
+
+    private var symbolView: some View {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .semibold))
+                // A white tick on a solid blue disc; other symbols in plain grey.
+                .symbolRenderingMode(symbol == "checkmark.circle.fill" ? .palette : .monochrome)
+                .foregroundStyle(symbol == "checkmark.circle.fill" ? AnyShapeStyle(.white) : AnyShapeStyle(isSuccess ? Color(nsColor: .systemBlue) : .secondary),
+                                 Color(nsColor: .systemBlue))
+                .symbolEffect(.bounce, value: bounce)
+    }
+}
+
+/// Which crab the notice shows instead of a symbol.
+enum ToastCrab: Equatable {
+    /// Holding the scrap it snipped, happy, with a little hop as the notice lands.
+    case caught
+    /// Empty claws and a sad face: there was nothing to read.
+    case sad
+    /// The easter egg: a claws-up shuffle.
+    case dance
+}
+
+/// The cursor's crab, in colour, as the notice's icon.
+struct ToastCrabView: View {
+    let kind: ToastCrab
+    let animate: Bool
+    @State private var frame = 0
+    @State private var lift: CGFloat = 0
+
+    private typealias Pose = CrabCursor.Pose
+
+    private var pose: Pose {
+        switch kind {
+        case .caught: return Pose(clawOpen: false, eyes: .happy, extra: .scrap)
+        case .sad: return Pose(clawOpen: false, eyes: .sad, mouth: .frown)
+        case .dance:
+            let even = frame % 2 == 0
+            return Pose(clawOpen: even, eyes: .happy, step: even ? 1 : 2, pawUp: true, lean: even ? -1 : 1)
+        }
+    }
+
+    var body: some View {
+        Image(nsImage: CrabCursor.image(pose))
+            .resizable()
+            .interpolation(.high)
+            .frame(width: 38, height: 38)
+            .offset(y: lift)
+            .accessibilityHidden(true)
+            .task {
+                guard animate else { return }
+                try? await Task.sleep(for: .milliseconds(250))   // once the notice has landed
+                switch kind {
+                case .caught:
+                    // A proud little hop.
+                    withAnimation(.easeOut(duration: 0.13)) { lift = -5 }
+                    try? await Task.sleep(for: .milliseconds(130))
+                    withAnimation(.spring(duration: 0.3, bounce: 0.45)) { lift = 0 }
+                case .sad:
+                    withAnimation(.easeInOut(duration: 0.4)) { lift = 2 }
+                case .dance:
+                    for i in 1...8 {
+                        frame = i
+                        withAnimation(.easeOut(duration: 0.1)) { lift = i % 2 == 0 ? 0 : -3 }
+                        try? await Task.sleep(for: .milliseconds(150))
+                    }
+                    withAnimation(.spring(duration: 0.25)) { lift = 0 }
+                }
+            }
     }
 }
 
