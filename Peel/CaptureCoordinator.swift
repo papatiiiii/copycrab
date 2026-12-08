@@ -62,6 +62,7 @@ final class CaptureCoordinator {
                 let result = try await TextRecognizer.recognize(image, keepStructure: Prefs.keepStructure)
                 guard !result.isEmpty else { Toast.show("No text found", symbol: "text.magnifyingglass"); return }
                 Clipboard.write(result, keepLineBreaks: Prefs.keepLineBreaks)
+                CaptureHistory.shared.add(result)
                 Toast.show(result.hasLists ? "Copied as a list" : "Copied", symbol: "checkmark.circle.fill")
                 if Prefs.playSound { NSSound(named: "Pop")?.play() }
             } catch {

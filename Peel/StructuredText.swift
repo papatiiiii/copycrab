@@ -2,20 +2,20 @@ import Foundation
 
 /// The shape of what was captured: plain paragraphs and lists, in reading order.
 /// This is what lets Peel paste a list as a list instead of one flat blob.
-struct StructuredText: Equatable {
-    enum Block: Equatable {
+struct StructuredText: Equatable, Codable {
+    enum Block: Equatable, Codable {
         case paragraph(lines: [String])
         case list(List)
     }
 
-    struct List: Equatable {
-        enum Kind: Equatable { case bullet, number, letter }
+    struct List: Equatable, Codable {
+        enum Kind: Equatable, Codable { case bullet, number, letter }
         var kind: Kind
         var items: [Item]
         var isOrdered: Bool { kind != .bullet }
     }
 
-    struct Item: Equatable {
+    struct Item: Equatable, Codable {
         /// The marker as it should appear when pasted, e.g. "•", "1.", "b)".
         var marker: String
         var text: String

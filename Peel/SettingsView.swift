@@ -4,6 +4,7 @@ import ServiceManagement
 enum Prefs {
     static var keepLineBreaks: Bool { UserDefaults.standard.object(forKey: "keepLineBreaks") as? Bool ?? true }
     static var keepStructure: Bool { UserDefaults.standard.object(forKey: "keepStructure") as? Bool ?? true }
+    static var keepHistory: Bool { UserDefaults.standard.object(forKey: "keepHistory") as? Bool ?? true }
     static var playSound: Bool { UserDefaults.standard.object(forKey: "playSound") as? Bool ?? true }
 }
 
@@ -11,6 +12,7 @@ struct SettingsView: View {
     @AppStorage("keepLineBreaks") private var keepLineBreaks = true
     @AppStorage("keepStructure") private var keepStructure = true
     @AppStorage("playSound") private var playSound = true
+    @AppStorage("keepHistory") private var keepHistory = true
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -27,6 +29,13 @@ struct SettingsView: View {
                 }
                 Toggle("Keep line breaks", isOn: $keepLineBreaks)
                 Toggle("Play a sound when text is copied", isOn: $playSound)
+                Toggle(isOn: $keepHistory) {
+                    Text("Keep a history of captures")
+                    Text("Your last 10 captures, in the menu. Stored only on this Mac.")
+                }
+                .onChange(of: keepHistory) { _, isOn in
+                    if !isOn { CaptureHistory.shared.clear() }
+                }
             }
             Section {
                 Toggle("Open SnipSnip at login", isOn: $openAtLogin)

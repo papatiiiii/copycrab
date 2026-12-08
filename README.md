@@ -4,7 +4,8 @@ A tiny menu bar app for macOS: press **⌘⇧2**, drag over any part of the scre
 
 - Text is read on your Mac with Apple's Vision framework. Nothing is sent to the internet.
 - Works on anything you can see: images, videos, PDFs, screenshots, locked web pages.
-- Settings: keep or join line breaks, a sound when copied, open at login.
+- Recent captures: your last 10 captures are listed in the menu. Click one to copy it again. Stored only on this Mac, and you can turn it off.
+- Settings: keep lists as lists, keep or join line breaks, a sound when copied, capture history, open at login.
 
 ## Run it
 1. Open `Peel.xcodeproj` in Xcode (16 or later) and press ⌘R.
