@@ -62,17 +62,17 @@ enum CrabCursor {
         return image
     }
 
-    /// The crab with just a thin light edge instead of the thick sticker outline, drawn from scratch at whatever size and screen scale it's shown at.
+    /// The crab with its sticker outline, drawn from scratch at whatever size and screen scale it's shown at.
     static func badge(_ pose: Pose, height: CGFloat) -> NSImage {
         // The crab's own bounds on the grid (claws to toes).
-        let art = CGRect(x: 4, y: 5, width: 59, height: 57)
+        let art = CGRect(x: 1, y: 2, width: 65, height: 61)   // includes the sticker outline
         let size = NSSize(width: (height * art.width / art.height).rounded(), height: height)
         return NSImage(size: size, flipped: true) { rect in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
             let unit = rect.height / art.height
             c.scaleBy(x: unit, y: unit)
             c.translateBy(x: -art.minX, y: -art.minY)
-            CrabArt.draw(pose, haloExtra: 2.4, in: c)
+            CrabArt.draw(pose, haloExtra: 5, in: c)
             return true
         }
     }

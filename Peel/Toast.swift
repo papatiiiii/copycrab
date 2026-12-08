@@ -155,7 +155,7 @@ struct ToastView: View {
         HStack(spacing: 9) {
             if let crab {
                 ToastCrabView(kind: crab, animate: animate)
-                    .padding(.vertical, 0)   // the crab is taller than the text; keep the pill slim
+                    .padding(.vertical, -3)   // the crab is taller than the text; keep the pill slim
             } else {
                 symbolView
             }
@@ -253,7 +253,7 @@ struct ToastCrabView: View {
     }
 
     var body: some View {
-        Image(nsImage: CrabCursor.badge(pose, height: 24))
+        Image(nsImage: CrabCursor.badge(pose, height: 28))
             .offset(y: lift)
             .accessibilityHidden(true)
             .task {
