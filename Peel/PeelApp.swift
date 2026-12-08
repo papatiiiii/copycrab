@@ -32,13 +32,15 @@ struct MenuContent: View {
         // The last few captures, newest first. Click one to copy it again.
         if keepHistory && !history.entries.isEmpty {
             Divider()
-            ForEach(history.entries.prefix(5)) { entry in
-                Button(entry.title) {
-                    Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
-                    Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", symbol: entry.result.hasLists ? "list.bullet" : "checkmark.circle.fill")
+            Section("Recent Captures") {
+                ForEach(history.entries.prefix(5)) { entry in
+                    Button(entry.title) {
+                        Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
+                        Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", symbol: entry.result.hasLists ? "list.bullet" : "checkmark.circle.fill")
+                    }
                 }
+                Button("Clear History") { history.clear() }
             }
-            Button("Clear History") { history.clear() }
         }
 
         Divider()
