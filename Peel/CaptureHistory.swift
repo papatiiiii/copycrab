@@ -42,7 +42,7 @@ final class CaptureHistory: ObservableObject {
             case nil: words = ""
             }
             let flat = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            let limit = 24
+            let limit = 20   // short: resting on a row shows the whole snip
             guard flat.count > limit else { return flat }
             let cut = flat.prefix(limit)
             let atWord = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut

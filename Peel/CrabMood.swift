@@ -73,9 +73,10 @@ final class CrabStats: ObservableObject {
         UserDefaults.standard.set(wordsThisWeek, forKey: wordsKey)
     }
 
+    /// "Pinched 1,342 words 🦀"; the menu puts "this week" underneath, so the menu can stay narrow.
     var line: String? {
         guard wordsThisWeek > 0 else { return nil }
         let number = wordsThisWeek.formatted()
-        return "Pinched \(number) \(wordsThisWeek == 1 ? "word" : "words") this week 🦀"
+        return "Pinched \(number) \(wordsThisWeek == 1 ? "word" : "words") 🦀"
     }
 }
