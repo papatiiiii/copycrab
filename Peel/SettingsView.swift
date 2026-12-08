@@ -10,12 +10,14 @@ enum Prefs {
     static var keepStructure: Bool { UserDefaults.standard.object(forKey: "keepStructure") as? Bool ?? true }
     static var keepHistory: Bool { UserDefaults.standard.object(forKey: "keepHistory") as? Bool ?? true }
     static var playSound: Bool { UserDefaults.standard.object(forKey: "playSound") as? Bool ?? true }
+    static var footsteps: Bool { UserDefaults.standard.bool(forKey: "footsteps") }
 }
 
 struct SettingsView: View {
     @State private var lineBreaks = Prefs.lineBreaks
     @AppStorage("keepStructure") private var keepStructure = true
     @AppStorage("playSound") private var playSound = true
+    @AppStorage("footsteps") private var footsteps = false
     @AppStorage("keepHistory") private var keepHistory = true
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -27,7 +29,15 @@ struct SettingsView: View {
                         .font(.system(.body, design: .rounded).weight(.medium))
                         .foregroundStyle(.secondary)
                 }
-                Toggle("Play a sound when copied", isOn: $playSound)
+                Toggle(isOn: $playSound) {
+                    Text("Crab sounds")
+                    Text("A tap when you start a box, snip-snip when it's copied.")
+                }
+                Toggle(isOn: $footsteps) {
+                    Text("Crab footsteps")
+                    Text("Faint little steps while you drag.")
+                }
+                .disabled(!playSound)
             }
             Section("Text") {
                 Toggle(isOn: $keepStructure) {
@@ -67,6 +77,13 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .safeAreaInset(edge: .bottom) {
+            Link("Sounds: “Crab.wav” by augdog, freesound.org · CC BY 4.0",
+                 destination: URL(string: "https://freesound.org/s/201228/")!)
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .padding(.bottom, 10)
+        }
         .tint(Color(nsColor: .systemBlue))
         .frame(width: 380)
         .fixedSize()

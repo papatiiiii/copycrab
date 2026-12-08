@@ -1,5 +1,4 @@
 import AppKit
-import AudioToolbox
 
 /// Runs one capture: dim the screens, let the user drag a box,
 /// read the text inside it and put it on the clipboard.
@@ -101,6 +100,7 @@ final class CaptureCoordinator {
                 defer { Timing.note("let go → result in notice", since: letGo) }
                 guard !result.isEmpty else {
                     Toast.show(Quips.noText, crab: .sad)
+                    CrabSounds.nothing()
                     return
                 }
                 let mode: LineBreaks = oneLine ? .join : Prefs.lineBreaks
@@ -111,9 +111,9 @@ final class CaptureCoordinator {
                     CrabStats.shared.add(result)
                 }
                 Timing.note("history + stats", since: step)
-                // The pop plays once the notice has its result. (NSSound held up the main thread for ~0.25 s,
-                // delaying the notice; a system sound plays without waiting.)
-                defer { if Prefs.playSound { Self.playPop() } }
+                // "Snip-snip" once the notice has its result. (A system sound: NSSound held up the
+                // main thread for ~0.25 s, delaying the notice.)
+                defer { CrabSounds.snip() }
                 // A snip that is just a web address: copy it stitched back together and offer to open it.
                 if let link = LinkSnip.link(in: result) {
                     if !testing { Clipboard.write(link.text) }
@@ -137,16 +137,6 @@ final class CaptureCoordinator {
 }
 
 extension CaptureCoordinator {
-    /// The "Pop" sound, loaded once at launch.
-    static let pop: SystemSoundID? = {
-        var id: SystemSoundID = 0
-        let url = URL(fileURLWithPath: "/System/Library/Sounds/Pop.aiff") as CFURL
-        return AudioServicesCreateSystemSoundID(url, &id) == noErr ? id : nil
-    }()
-
-    static func playPop() {
-        if let pop { AudioServicesPlaySystemSound(pop) } else { NSSound(named: "Pop")?.play() }
-    }
 
     /// The notice's button: switch the line breaks if that matters, otherwise open a link the snip contains.
     static func noticeAction(for result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {

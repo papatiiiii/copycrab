@@ -126,6 +126,7 @@ final class SelectionView: NSView {
         startPoint = convert(event.locationInWindow, from: nil)
         currentPoint = startPoint
         needsDisplay = true
+        CrabSounds.grab()
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -502,7 +503,10 @@ final class SelectionView: NSView {
     private func walk(by distance: CGFloat) {
         guard !CrabCursor.reduceMotion, distance > 0 else { return }
         walkDistance += distance
-        step = Int(walkDistance / stride) % 2 + 1
+        let newStep = Int(walkDistance / stride) % 2 + 1
+        // Footsteps (if turned on) only while dragging out a box, one per step the crab takes.
+        if newStep != step, startPoint != nil { CrabSounds.step() }
+        step = newStep
         updateCursor()
         standTimer?.invalidate()
         standTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: false) { [weak self] _ in

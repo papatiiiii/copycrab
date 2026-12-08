@@ -123,8 +123,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                            action: which == .sad ? nil : Toast.Action(title: "One line") { "One line ✓" })
             }
         }
-        // Load the pop sound now, so the first snip doesn't wait for it.
-        _ = CaptureCoordinator.pop
+        // Load the crab's sounds now, so the first snip doesn't wait for them.
+        CrabSounds.prepare()
         // Resting on a recent catch in the menu shows the whole snip beside it.
         CatchPreview.shared.start()
         // Global shortcut: ⌘⇧2 works from any app.
