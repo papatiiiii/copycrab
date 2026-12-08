@@ -146,17 +146,10 @@ final class SelectionView: NSView {
             clawOpen = false
             gaze = .happy
             isBlinking = false
+            // One last snip, then the capture goes ahead (the "got it" crab pops up beside the pointer).
             let select = onSelect
-            if CrabCursor.reduceMotion {
-                updateCursor()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { select?(rect) }
-            } else {
-                // Snip, and the claw comes up holding a scrap of text, with a proud little hop.
-            // Kept short so the capture isn't held up.
-                let caught = Pose(clawOpen: false, eyes: .happy, mouth: .smile, extra: .scrap)
-                var hop = caught; hop.hop = true
-                play([(caught, 0.07), (hop, 0.1), (caught, 0.08)]) { select?(rect) }
-            }
+            updateCursor()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { select?(rect) }
         } else {
             startPoint = nil
             currentPoint = nil
@@ -251,9 +244,8 @@ final class SelectionView: NSView {
     private var idleSince: TimeInterval = ProcessInfo.processInfo.systemUptime
     private var isDozing = false
     private var finishing = false
-    /// The bubble easter egg: meant for roughly one capture out of 12.
-    // TEMPORARY: every capture, so Thomas can judge it. Set back to `Int.random(in: 1...12) == 1`.
-    private let blowsBubble = true
+    /// The bubble easter egg: roughly one capture out of 6.
+    private let blowsBubble = Int.random(in: 1...6) == 1
     private var bubbleBlown = false
 
     private var mouseIsHere: Bool {
@@ -283,10 +275,15 @@ final class SelectionView: NSView {
         return pose
     }
 
+    private let outfit = Outfit.current
+
     private func updateCursor() {
+        var pose = pose
+        pose.outfit = outfit
         let new = CrabCursor.cursor(pose)
         guard new !== cursor else { return }
         cursor = new
+        window?.invalidateCursorRects(for: self)
         // With several screens, only the overlay under the pointer drives the cursor.
         if window?.isVisible == true, mouseIsHere { new.set() }
     }
@@ -307,11 +304,33 @@ final class SelectionView: NSView {
         }
     }
 
-    /// Hello! A quick wave and a wink when the capture starts.
+    enum Hello: CaseIterable { case none, pop, peek, wink, clicks, wave }
+    /// Never the same hello twice in a row.
+    private static var lastHello: Hello?
+
+    /// Hello! Often it just appears; otherwise one of a few short greetings, picked at random.
     private func sayHello() {
         guard !CrabCursor.reduceMotion, mouseIsHere else { scheduleIdle(); return }
-        let wave = Pose(eyes: .wink, pawUp: true), down = Pose(eyes: .wink)
-        play([(wave, 0.15), (down, 0.1), (wave, 0.15), (Pose(), 0.05)]) { [weak self] in self?.scheduleIdle() }
+        let weights: [(Hello, Int)] = [(.none, 8), (.pop, 3), (.peek, 3), (.wink, 3), (.clicks, 2), (.wave, 1)]
+        let options = weights.filter { $0.0 == .none || $0.0 != Self.lastHello }
+        var roll = Int.random(in: 0..<options.reduce(0) { $0 + $1.1 })
+        let hello = options.first { roll -= $0.1; return roll < 0 }?.0 ?? .none
+        if hello != .none { Self.lastHello = hello }
+        let frames: [(Pose, TimeInterval)]
+        switch hello {
+        case .none: frames = []
+        case .pop:    // crouched, then up
+            frames = [(Pose(sitting: true), 0.12), (Pose(), 0.08)]
+        case .peek:   // eyes shut, then wide open
+            frames = [(Pose(eyes: .blink), 0.13), (Pose(eyes: .wide), 0.14)]
+        case .wink:
+            frames = [(Pose(eyes: .wink), 0.26)]
+        case .clicks:
+            frames = [(Pose(clawOpen: false), 0.07), (Pose(), 0.07), (Pose(clawOpen: false), 0.07), (Pose(), 0.05)]
+        case .wave:
+            frames = [(Pose(eyes: .wink, pawUp: true), 0.1), (Pose(eyes: .wink), 0.08), (Pose(eyes: .wink, pawUp: true), 0.1)]
+        }
+        play(frames) { [weak self] in self?.scheduleIdle() }
     }
 
     /// Any movement: stop fidgeting, wake up (startled) if dozing, and restart the idle clock.

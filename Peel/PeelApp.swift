@@ -9,8 +9,7 @@ struct PeelApp: App {
         MenuBarExtra {
             MenuContent()
         } label: {
-            Image("MenuBarIcon")
-                .accessibilityLabel("SnipSnip")
+            MenuBarLabel()
         }
         Settings {
             SettingsView()
@@ -18,10 +17,27 @@ struct PeelApp: App {
     }
 }
 
+/// The menu bar crab, whose face changes with what it's doing.
+struct MenuBarLabel: View {
+    @ObservedObject private var crab = MenuBarCrab.shared
+
+    var body: some View {
+        Image(nsImage: crab.image)
+            .accessibilityLabel("SnipSnip")
+    }
+}
+
 struct MenuContent: View {
     @Environment(\.openSettings) private var openSettings
     @ObservedObject private var history = CaptureHistory.shared
     @AppStorage("keepHistory") private var keepHistory = true
+    @ObservedObject private var stats = CrabStats.shared
+
+    /// Today's captures if there are any, otherwise the most recent ones.
+    private var catchOfTheDay: (title: String, entries: [CaptureHistory.Entry]) {
+        let today = history.entries.filter { Calendar.current.isDateInToday($0.date) }
+        return today.isEmpty ? ("Last Catch", Array(history.entries.prefix(5))) : ("Today’s Catch", Array(today.prefix(5)))
+    }
 
     var body: some View {
         Button("Capture Text") {
@@ -32,8 +48,8 @@ struct MenuContent: View {
         // The last few captures, newest first. Click one to copy it again.
         if keepHistory && !history.entries.isEmpty {
             Divider()
-            Section("Recent Snips") {
-                ForEach(history.entries.prefix(5)) { entry in
+            Section(catchOfTheDay.title) {
+                ForEach(catchOfTheDay.entries) { entry in
                     Button(entry.title) {
                         Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
                         Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", symbol: entry.result.hasLists ? "list.bullet" : "checkmark.circle.fill")
@@ -41,6 +57,11 @@ struct MenuContent: View {
                 }
                 Button("Clear History") { history.clear() }
             }
+        }
+
+        if let line = stats.line {
+            Divider()
+            Text(line)
         }
 
         Divider()

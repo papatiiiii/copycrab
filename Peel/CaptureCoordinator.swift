@@ -17,13 +17,13 @@ final class CaptureCoordinator {
         // macOS asks once for Screen Recording permission.
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
-            Toast.show("Allow SnipSnip under Screen Recording in System Settings", symbol: "lock.fill")
+            Toast.show(Quips.noPermission, symbol: "lock.fill")
             return
         }
 
         previousApp = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
-        CrabCursor.cursor(clawOpen: true, eyes: CrabCursor.restingEyes).push()
+        CrabCursor.cursor(CrabCursor.Pose(outfit: Outfit.current)).push()
         for screen in NSScreen.screens {
             let window = SelectionWindow(
                 screen: screen,
@@ -63,7 +63,9 @@ final class CaptureCoordinator {
     }
 
     private func finish(rect: CGRect, on screen: NSScreen) {
+        let releasePoint = NSEvent.mouseLocation
         dismissOverlays()
+        MenuBarCrab.shared.startReading()
 
         let region = ScreenRegion(
             displayID: screen.displayID,
@@ -81,13 +83,23 @@ final class CaptureCoordinator {
             do {
                 let image = try await ScreenGrabber.capture(region)
                 let result = try await TextRecognizer.recognize(image, keepStructure: Prefs.keepStructure)
-                guard !result.isEmpty else { Toast.show("No text found", symbol: "text.magnifyingglass"); return }
+                guard !result.isEmpty else {
+                    MenuBarCrab.shared.finishReading(.sad)
+                    Toast.show(Quips.noText, symbol: "text.magnifyingglass")
+                    return
+                }
                 Clipboard.write(result, keepLineBreaks: Prefs.keepLineBreaks)
                 CaptureHistory.shared.add(result)
-                Toast.show(result.hasLists ? "Copied as list" : "Copied", symbol: result.hasLists ? "list.bullet" : "checkmark.circle.fill")
+                CrabStats.shared.add(result)
+                MenuBarCrab.shared.finishReading(.happy)
+                // Easter egg: text about crabs gets a little dance instead.
+                let aboutCrabs = result.plainText(keepLineBreaks: false).range(of: "crab", options: .caseInsensitive) != nil
+                CaughtItPopup.show(at: releasePoint, dance: aboutCrabs)
+                Toast.show(Quips.copied(result), symbol: result.hasLists ? "list.bullet" : "checkmark.circle.fill")
                 if Prefs.playSound { NSSound(named: "Pop")?.play() }
             } catch {
-                Toast.show("Couldn’t read the screen", symbol: "exclamationmark.triangle")
+                MenuBarCrab.shared.finishReading(nil)
+                Toast.show(Quips.failed, symbol: "exclamationmark.triangle")
             }
         }
     }
