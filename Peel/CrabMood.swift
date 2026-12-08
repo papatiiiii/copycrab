@@ -22,6 +22,16 @@ enum Quips {
     /// The easter egg: the snipped text mentions crabs, so the crab in the notice dances.
     static let crabSpotted = "You snipped a crab! 🦀"
     static let noText = "Nothing to pinch here"
+
+    /// For the first few snips, a hint about ⇧. Once ⇧ has been used, never again.
+    static func shiftTip(usedShift: Bool) -> String? {
+        let key = "shiftTipCount", defaults = UserDefaults.standard
+        let count = defaults.integer(forKey: key)
+        if usedShift { defaults.set(99, forKey: key); return nil }
+        guard count < 5 else { return nil }
+        defaults.set(count + 1, forKey: key)
+        return "Tip: hold ⇧ while dragging for one line"
+    }
     static let noPermission = "I can’t see! Turn on Screen Recording for SnipSnip"
     static let failed = "Couldn’t read the screen. Try again?"
 }
@@ -39,7 +49,7 @@ final class CrabStats: ObservableObject {
     private init() { refresh() }
 
     nonisolated static func wordCount(_ result: StructuredText) -> Int {
-        result.plainText(keepLineBreaks: false).split(whereSeparator: \.isWhitespace).count
+        result.plainText(lineBreaks: .join).split(whereSeparator: \.isWhitespace).count
     }
 
     private static var thisWeek: String {

@@ -2,14 +2,18 @@ import SwiftUI
 import ServiceManagement
 
 enum Prefs {
-    static var keepLineBreaks: Bool { UserDefaults.standard.object(forKey: "keepLineBreaks") as? Bool ?? true }
+    /// Smart unless chosen otherwise (someone who had turned "Keep line breaks" off gets one line).
+    static var lineBreaks: LineBreaks {
+        if let raw = UserDefaults.standard.string(forKey: "lineBreaks"), let mode = LineBreaks(rawValue: raw) { return mode }
+        return UserDefaults.standard.object(forKey: "keepLineBreaks") as? Bool == false ? .join : .smart
+    }
     static var keepStructure: Bool { UserDefaults.standard.object(forKey: "keepStructure") as? Bool ?? true }
     static var keepHistory: Bool { UserDefaults.standard.object(forKey: "keepHistory") as? Bool ?? true }
     static var playSound: Bool { UserDefaults.standard.object(forKey: "playSound") as? Bool ?? true }
 }
 
 struct SettingsView: View {
-    @AppStorage("keepLineBreaks") private var keepLineBreaks = true
+    @State private var lineBreaks = Prefs.lineBreaks
     @AppStorage("keepStructure") private var keepStructure = true
     @AppStorage("playSound") private var playSound = true
     @AppStorage("keepHistory") private var keepHistory = true
@@ -30,7 +34,15 @@ struct SettingsView: View {
                     Text("Keep lists as lists")
                     Text("Bullets and numbers paste as real lists in Notes, Pages, Docs and Word.")
                 }
-                Toggle("Keep line breaks", isOn: $keepLineBreaks)
+                Picker(selection: $lineBreaks) {
+                    Text("Smart").tag(LineBreaks.smart)
+                    Text("Keep all").tag(LineBreaks.keep)
+                    Text("One line").tag(LineBreaks.join)
+                } label: {
+                    Text("Line breaks")
+                    Text("Smart joins lines that only wrapped. Hold ⇧ while dragging for one line.")
+                }
+                .onChange(of: lineBreaks) { _, mode in UserDefaults.standard.set(mode.rawValue, forKey: "lineBreaks") }
             }
             Section("General") {
                 Toggle(isOn: $keepHistory) {

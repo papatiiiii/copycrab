@@ -4,17 +4,18 @@ enum Clipboard {
     /// Puts plain text on the clipboard, plus a rich version when there's a list,
     /// so each app picks the best format it understands.
     @MainActor
-    static func write(_ result: StructuredText, keepLineBreaks: Bool) {
+    static func write(_ result: StructuredText, lineBreaks: LineBreaks) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
 
-        let plain = result.plainText(keepLineBreaks: keepLineBreaks)
-        guard result.hasLists else {
+        let plain = result.plainText(lineBreaks: lineBreaks)
+        // One line is plain text only: a rich list would put the line breaks back.
+        guard result.hasLists, lineBreaks != .join else {
             pasteboard.setString(plain, forType: .string)
             return
         }
 
-        let html = result.html(keepLineBreaks: keepLineBreaks)
+        let html = result.html(lineBreaks: lineBreaks)
         var types: [NSPasteboard.PasteboardType] = [.string, .html]
         let rtf = rtfData(fromHTML: html)
         if rtf != nil { types.insert(.rtf, at: 0) }

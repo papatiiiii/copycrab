@@ -27,7 +27,7 @@ final class CaptureCoordinator {
         for screen in NSScreen.screens {
             let window = SelectionWindow(
                 screen: screen,
-                onSelect: { [weak self] rect in self?.finish(rect: rect, on: screen) },
+                onSelect: { [weak self] rect, oneLine in self?.finish(rect: rect, on: screen, oneLine: oneLine) },
                 onCancel: { [weak self] in self?.dismissOverlays() }
             )
             window.orderFrontRegardless()
@@ -62,7 +62,7 @@ final class CaptureCoordinator {
         previousApp = nil
     }
 
-    private func finish(rect: CGRect, on screen: NSScreen) {
+    private func finish(rect: CGRect, on screen: NSScreen, oneLine: Bool) {
         dismissOverlays()
 
         let region = ScreenRegion(
@@ -85,20 +85,35 @@ final class CaptureCoordinator {
                     Toast.show(Quips.noText, crab: .sad)
                     return
                 }
-                Clipboard.write(result, keepLineBreaks: Prefs.keepLineBreaks)
+                let mode: LineBreaks = oneLine ? .join : Prefs.lineBreaks
+                Clipboard.write(result, lineBreaks: mode)
                 CaptureHistory.shared.add(result)
                 CrabStats.shared.add(result)
                 // Easter egg: snip the word "crab" and the crab in the notice dances (and says why).
-                if result.plainText(keepLineBreaks: false).range(of: "crab", options: .caseInsensitive) != nil {
+                if result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil {
                     Toast.show(Quips.crabSpotted, crab: .dance)
                 } else {
-                    Toast.show(Quips.copied(result), crab: .caught)
+                    Toast.show(oneLine ? "Snipped as one line" : Quips.copied(result), crab: .caught,
+                               tip: Quips.shiftTip(usedShift: oneLine), action: Self.otherVersion(of: result, copiedAs: mode))
                 }
                 if Prefs.playSound { NSSound(named: "Pop")?.play() }
             } catch {
                 Toast.show(Quips.failed, symbol: "exclamationmark.triangle")
             }
         }
+    }
+}
+
+extension CaptureCoordinator {
+    /// The notice's quick fix: "One line" if what was copied has line breaks, "Keep lines" if they were joined.
+    static func otherVersion(of result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {
+        if result.hasLineBreaks(mode) {
+            return Toast.Action(title: "One line") { Clipboard.write(result, lineBreaks: .join); return "One line ✓" }
+        }
+        if result.hasLineBreaks(.keep) {
+            return Toast.Action(title: "Keep lines") { Clipboard.write(result, lineBreaks: .keep); return "Lines kept ✓" }
+        }
+        return nil
     }
 }
 

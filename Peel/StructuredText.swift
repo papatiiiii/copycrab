@@ -22,6 +22,9 @@ struct StructuredText: Equatable, Codable {
     }
 
     var blocks: [Block]
+    /// For each paragraph (by block index), which of its line breaks only came from wrapping.
+    /// Worked out from where the lines sat on screen; missing for older captures.
+    var wraps: [Int: [Bool]]? = nil
 
     var isEmpty: Bool { blocks.isEmpty }
     var hasLists: Bool {
@@ -31,11 +34,23 @@ struct StructuredText: Equatable, Codable {
     // MARK: Output
 
     /// Text for apps that only take plain text: "• item" and "1. item", one per line.
-    func plainText(keepLineBreaks: Bool) -> String {
-        blocks.map { block in
+    func plainText(lineBreaks: LineBreaks) -> String {
+        if lineBreaks == .join {
+            // One line: paragraphs flow on, list items separated by semicolons.
+            let pieces = blocks.enumerated().map { index, block -> String in
+                switch block {
+                case .paragraph(let lines):
+                    return lines.dropFirst().reduce(lines.first ?? "") { LineJoiner.glue($0, $1) }
+                case .list(let list):
+                    return list.items.map(\.text).joined(separator: "; ")
+                }
+            }
+            return pieces.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return blocks.enumerated().map { index, block in
             switch block {
             case .paragraph(let lines):
-                return lines.joined(separator: keepLineBreaks ? "\n" : " ")
+                return paragraphLines(index, lines, lineBreaks).joined(separator: "\n")
             case .list(let list):
                 return list.items.map { "\($0.marker) \($0.text)" }.joined(separator: "\n")
             }
@@ -44,13 +59,22 @@ struct StructuredText: Equatable, Codable {
         .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// A paragraph's lines after joining the ones that only wrapped (in smart mode).
+    private func paragraphLines(_ index: Int, _ lines: [String], _ lineBreaks: LineBreaks) -> [String] {
+        guard lineBreaks == .smart else { return lines }
+        return LineJoiner.join(lines, wraps: wraps?[index] ?? LineJoiner.wraps(text: lines))
+    }
+
+    /// Whether the text has more than one line in this mode.
+    func hasLineBreaks(_ lineBreaks: LineBreaks) -> Bool { plainText(lineBreaks: lineBreaks).contains("\n") }
+
     /// Rich version, so Notes, Pages, Mail, Google Docs and Word paste a real list.
-    func html(keepLineBreaks: Bool) -> String {
-        let body = blocks.map { block -> String in
+    func html(lineBreaks: LineBreaks) -> String {
+        let body = blocks.enumerated().map { index, block -> String in
             switch block {
             case .paragraph(let lines):
-                let separator = keepLineBreaks ? Self.open("br") : " "
-                return Self.element("p", lines.map(Self.escape).joined(separator: separator))
+                let separator = lineBreaks == .join ? " " : Self.open("br")
+                return Self.element("p", paragraphLines(index, lines, lineBreaks).map(Self.escape).joined(separator: separator))
             case .list(let list):
                 let items = list.items.map { Self.element("li", Self.escape($0.text)) }.joined()
                 switch list.kind {

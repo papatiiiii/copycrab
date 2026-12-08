@@ -5,7 +5,13 @@ import SwiftUI
 enum Toast {
     private static var panel: NSPanel?
 
-    static func show(_ message: String, symbol: String = "", crab: ToastCrab? = nil) {
+    /// A small button in the notice, e.g. "One line". `run` does it and returns the text to show instead.
+    struct Action {
+        let title: String
+        let run: @MainActor () -> String
+    }
+
+    static func show(_ message: String, symbol: String = "", crab: ToastCrab? = nil, tip: String? = nil, action: Action? = nil) {
         panel?.orderOut(nil)
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -13,7 +19,7 @@ enum Toast {
         // (Measuring the notice to size the window wasn't reliable: the window could grow
         // downwards afterwards and push the notice off the bottom of the screen.)
         let size = NSSize(width: 420, height: 150)   // also caps the notice at 380 pt wide
-        let host = NSHostingView(rootView: ToastView(message: message, symbol: symbol, crab: crab, animate: !reduceMotion)
+        let host = FirstClickHostingView(rootView: ToastView(message: message, symbol: symbol, crab: crab, tip: tip, action: action, animate: !reduceMotion)
             .frame(width: size.width, height: size.height, alignment: .bottom))
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: size)
@@ -28,7 +34,8 @@ enum Toast {
         newPanel.backgroundColor = .clear
         newPanel.hasShadow = false   // the view draws its own, softer shadow
         newPanel.level = .statusBar
-        newPanel.ignoresMouseEvents = true
+        // Click-through, except while it offers a button (its see-through parts still let clicks pass).
+        newPanel.ignoresMouseEvents = action == nil
         newPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         newPanel.contentView = host
 
@@ -47,7 +54,7 @@ enum Toast {
         }
         panel = newPanel
 
-        let visibleFor: Duration = message.count > 24 ? .seconds(4) : .seconds(1.2)
+        let visibleFor: Duration = message.count > 24 ? .seconds(4) : (action != nil || tip != nil) ? .seconds(3) : .seconds(1.2)
         Task { @MainActor in
             try? await Task.sleep(for: visibleFor)
             guard panel === newPanel else { return }
@@ -67,11 +74,19 @@ enum Toast {
     }
 }
 
+/// Lets the notice's button work on the first click, without making SnipSnip the active app.
+private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 struct ToastView: View {
     let message: String
     let symbol: String
     var crab: ToastCrab?
+    var tip: String?
+    var action: Toast.Action?
     let animate: Bool
+    @State private var confirmation: String?
     @State private var landed = false
     @State private var bounce = false
 
@@ -88,10 +103,25 @@ struct ToastView: View {
             } else {
                 symbolView
             }
-            Text(message)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(confirmation ?? message)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let tip, confirmation == nil {
+                    Text(tip)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let action, confirmation == nil {
+                Button(action.title) { withAnimation(.snappy) { confirmation = action.run() } }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .padding(.leading, 6)
+                    .padding(.trailing, -8)
+            }
         }
         .padding(.leading, crab == nil ? 14 : 10)
         .padding(.trailing, 20)

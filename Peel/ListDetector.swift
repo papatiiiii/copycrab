@@ -12,11 +12,15 @@ enum ListDetector {
 
     static func structure(from lines: [Line]) -> StructuredText {
         var blocks: [StructuredText.Block] = []
-        var paragraph: [String] = []
+        var paragraph: [Line] = []
+        var wraps: [Int: [Bool]] = [:]
         var pending: [(item: StructuredText.Item, kind: StructuredText.List.Kind, box: CGRect, rawLine: String)] = []
 
         func flushParagraph() {
-            if !paragraph.isEmpty { blocks.append(.paragraph(lines: paragraph)) }
+            if !paragraph.isEmpty {
+                wraps[blocks.count] = LineJoiner.wraps(paragraph)
+                blocks.append(.paragraph(lines: paragraph.map(\.text)))
+            }
             paragraph = []
         }
 
@@ -28,7 +32,7 @@ enum ListDetector {
                 flushParagraph()
                 blocks.append(.list(.init(kind: pending[0].kind, items: pending.map(\.item))))
             } else {
-                paragraph.append(contentsOf: pending.map(\.rawLine))
+                paragraph.append(contentsOf: pending.map { Line(text: $0.rawLine, box: $0.box) })
             }
             pending = []
         }
@@ -52,11 +56,11 @@ enum ListDetector {
             }
 
             flushList()
-            paragraph.append(text)
+            paragraph.append(Line(text: text, box: line.box))
         }
         flushList()
         flushParagraph()
-        return StructuredText(blocks: blocks)
+        return StructuredText(blocks: blocks, wraps: wraps)
     }
 
     // MARK: Markers

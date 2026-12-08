@@ -2,7 +2,8 @@ import AppKit
 
 /// A see-through window that covers one screen and lets the user drag a box.
 final class SelectionWindow: NSWindow {
-    init(screen: NSScreen, onSelect: @escaping (CGRect) -> Void, onCancel: @escaping () -> Void) {
+    /// `onSelect` gets the box, and whether ⇧ was held for one line.
+    init(screen: NSScreen, onSelect: @escaping (CGRect, Bool) -> Void, onCancel: @escaping () -> Void) {
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         setFrame(screen.frame, display: false)
         level = .screenSaver
@@ -34,7 +35,22 @@ final class SelectionWindow: NSWindow {
 }
 
 final class SelectionView: NSView {
-    var onSelect: ((CGRect) -> Void)?
+    var onSelect: ((CGRect, Bool) -> Void)?
+    /// ⇧ held: the text comes out as one line. Shown by a little tag beside the crab.
+    private var oneLine = false
+
+    private func noteModifiers(_ flags: NSEvent.ModifierFlags) {
+        let held = flags.contains(.shift)
+        guard held != oneLine else { return }
+        oneLine = held
+        updateCursor()
+        needsDisplay = true
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        noteModifiers(event.modifierFlags)
+        super.flagsChanged(with: event)
+    }
     var onCancel: (() -> Void)?
 
     private var startPoint: CGPoint?
@@ -86,6 +102,8 @@ final class SelectionView: NSView {
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         noteActivity()
+        noteModifiers(event.modifierFlags)
+        if oneLine { needsDisplay = true }
         if let last = hoverPoint {
             let dt = max(event.timestamp - lastMoveTime, 0.004)
             let distance = hypot(point.x - last.x, point.y - last.y)
@@ -113,6 +131,7 @@ final class SelectionView: NSView {
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         noteActivity()
+        noteModifiers(event.modifierFlags)
         if lastDragPoint == nil { lastDragPoint = currentPoint }
         if let last = currentPoint {
             snipDistance += hypot(point.x - last.x, point.y - last.y)
@@ -148,8 +167,9 @@ final class SelectionView: NSView {
             isBlinking = false
             // One last snip, then the capture goes ahead (the crab shows up again in the notice).
             let select = onSelect
+            let asOneLine = event.modifierFlags.contains(.shift)
             updateCursor()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { select?(rect) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { select?(rect, asOneLine) }
         } else {
             startPoint = nil
             currentPoint = nil
@@ -186,6 +206,7 @@ final class SelectionView: NSView {
         // Practically invisible, but enough that every pixel belongs to this window.
         NSColor(white: 0, alpha: 0.004).setFill()
         bounds.fill()
+        defer { drawOneLineTag() }
         switch Self.style {
         case .screenshot:
             // Like macOS's own ⇧⌘4: the screen isn't dimmed, just a soft grey box.
@@ -214,6 +235,18 @@ final class SelectionView: NSView {
             NSColor.systemBlue.setStroke()
             edge.stroke()
         }
+    }
+
+    /// "one line", in black with a white outline (like the crab), just below the crab.
+    private func drawOneLineTag() {
+        guard oneLine, let point = currentPoint ?? hoverPoint else { return }
+        let font = NSFont.systemFont(ofSize: 12, weight: .bold)
+        let text = "one line"
+        let origin = NSPoint(x: (point.x + 26).rounded(), y: (point.y - 44).rounded())
+        (text as NSString).draw(at: origin, withAttributes: [
+            .font: font, .strokeColor: NSColor.white, .strokeWidth: 7.0,
+        ])
+        (text as NSString).draw(at: origin, withAttributes: [.font: font, .foregroundColor: NSColor.black])
     }
 
     // MARK: The crab cursor
@@ -256,7 +289,8 @@ final class SelectionView: NSView {
     /// What the crab looks like right now, from everything going on.
     private var pose: Pose {
         if let act { return act }
-        var pose = Pose(clawOpen: clawOpen, eyes: gaze, step: step, lean: lean)
+        // Holding ⇧, the crab squeezes its claws shut: one line.
+        var pose = Pose(clawOpen: clawOpen && !oneLine, eyes: gaze, step: step, lean: lean)
         if gaze != .happy {
             if ProcessInfo.processInfo.systemUptime < whoaUntil {
                 pose.eyes = .wide; pose.mouth = .open

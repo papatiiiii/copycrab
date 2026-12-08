@@ -16,7 +16,8 @@ enum TextRecognizer {
         if keepStructure {
             return ListDetector.structure(from: lines)
         }
-        return StructuredText(blocks: lines.isEmpty ? [] : [.paragraph(lines: lines.map(\.text))])
+        return StructuredText(blocks: lines.isEmpty ? [] : [.paragraph(lines: lines.map(\.text))],
+                              wraps: lines.isEmpty ? nil : [0: LineJoiner.wraps(lines)])
     }
 
     private static func recognizeLines(_ image: CGImage) throws -> [ListDetector.Line] {

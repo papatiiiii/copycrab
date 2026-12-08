@@ -42,8 +42,9 @@ struct MenuContent: View {
             Section(catchOfTheDay.title) {
                 ForEach(catchOfTheDay.entries) { entry in
                     Button(entry.title) {
-                        Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
-                        Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", crab: .caught)
+                        Clipboard.write(entry.result, lineBreaks: Prefs.lineBreaks)
+                        Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", crab: .caught,
+                                   action: CaptureCoordinator.otherVersion(of: entry.result, copiedAs: Prefs.lineBreaks))
                     }
                 }
                 Button("Clear History") { history.clear() }
@@ -83,7 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--show-toast") {
             Task { @MainActor in
                 let which = CommandLine.arguments.contains("--sad") ? ToastCrab.sad : CommandLine.arguments.contains("--dance") ? .dance : .caught
-                Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .dance ? Quips.crabSpotted : which == .sad ? Quips.noText : "Snipped!", crab: which)
+                Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .dance ? Quips.crabSpotted : which == .sad ? Quips.noText : "Snipped!", crab: which,
+                           tip: which == .caught ? "Tip: hold ⇧ while dragging for one line" : nil,
+                           action: which == .caught ? Toast.Action(title: "One line") { "One line ✓" } : nil)
             }
         }
         // Global shortcut: ⌘⇧2 works from any app.
