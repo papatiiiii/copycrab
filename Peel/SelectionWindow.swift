@@ -96,11 +96,7 @@ final class SelectionView: NSView {
     override func mouseUp(with event: NSEvent) {
         currentPoint = convert(event.locationInWindow, from: nil)
         if let rect = selection, rect.width > 4, rect.height > 4 {
-            // A quick "snip snip!", then the capture goes ahead.
-            snippedShut = true
-            display()
-            let select = onSelect
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { select?(rect) }
+            onSelect?(rect)
         } else {
             startPoint = nil
             currentPoint = nil
@@ -162,19 +158,18 @@ final class SelectionView: NSView {
 
     // MARK: A little word by the pointer
 
-    private var snippedShut = false
 
-    /// "snip?" while waiting, "snip…" while dragging, "snip snip!" when you let go.
+    /// "snip…" while waiting, "snip snip" while dragging.
     private func drawWord() {
         guard let pointer = currentPoint ?? hoverPoint else { return }
-        let word = snippedShut ? "snip snip!" : (selection == nil ? "snip?" : "snip…")
+        let word = selection == nil ? "snip…" : "snip snip"
         drawReadout(word, at: pointer)
     }
 
     /// Black text with a thin white outline, like the crosshair cursor itself.
     private func drawReadout(_ string: String, at pointer: CGPoint) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
-        let font = NSFont.systemFont(ofSize: snippedShut ? 12 : 11, weight: snippedShut ? .bold : .semibold)
+        let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
         let outline = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [
             .font: font, .kern: 0.3, .foregroundColor: NSColor.white, .strokeColor: NSColor.white,
         ]))
@@ -185,9 +180,10 @@ final class SelectionView: NSView {
         var ascent: CGFloat = 0, descent: CGFloat = 0
         let width = CGFloat(CTLineGetTypographicBounds(fill, &ascent, &descent, nil))
         let height = ascent + descent
-        var origin = CGPoint(x: pointer.x + 12, y: pointer.y - height - 12)
-        if origin.x + width > bounds.maxX - 4 { origin.x = pointer.x - width - 12 }
-        if origin.y < bounds.minY + 4 { origin.y = pointer.y + 12 }
+        // Tucked in just below-right of the crosshair.
+        var origin = CGPoint(x: pointer.x + 7, y: pointer.y - height - 5)
+        if origin.x + width > bounds.maxX - 4 { origin.x = pointer.x - width - 7 }
+        if origin.y < bounds.minY + 4 { origin.y = pointer.y + 5 }
         // Snap to whole pixels so it stays sharp on non-Retina screens too.
         let scale = window?.backingScaleFactor ?? 2
         let baseline = CGPoint(x: round(origin.x * scale) / scale, y: round((origin.y + descent) * scale) / scale)
