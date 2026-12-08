@@ -1,4 +1,5 @@
 import AppKit
+import AudioToolbox
 
 /// Runs one capture: dim the screens, let the user drag a box,
 /// read the text inside it and put it on the clipboard.
@@ -63,6 +64,12 @@ final class CaptureCoordinator {
         previousApp = nil
     }
 
+    /// For --snip-test: runs everything after let go on a fixed part of the screen.
+    func finishForTest() {
+        let screen = NSScreen.main!
+        finish(rect: CGRect(x: 200, y: screen.frame.height - 500, width: 700, height: 300), on: screen, oneLine: false)
+    }
+
     private func finish(rect: CGRect, on screen: NSScreen, oneLine: Bool) {
         let letGo = Date.now
         dismissOverlays()
@@ -83,6 +90,7 @@ final class CaptureCoordinator {
         )
 
         Task {
+            Timing.note("capture task started (since let go)", since: letGo)
             do {
                 var step = Date.now
                 let image = try await ScreenGrabber.capture(region)
@@ -96,17 +104,24 @@ final class CaptureCoordinator {
                     return
                 }
                 let mode: LineBreaks = oneLine ? .join : Prefs.lineBreaks
-                CaptureHistory.shared.add(result)
-                CrabStats.shared.add(result)
-                if Prefs.playSound { NSSound(named: "Pop")?.play() }
+                step = Date.now
+                let testing = CommandLine.arguments.contains("--snip-test")   // leaves history and clipboard alone
+                if !testing {
+                    CaptureHistory.shared.add(result)
+                    CrabStats.shared.add(result)
+                }
+                Timing.note("history + stats", since: step)
+                // The pop plays once the notice has its result. (NSSound held up the main thread for ~0.25 s,
+                // delaying the notice; a system sound plays without waiting.)
+                defer { if Prefs.playSound { Self.playPop() } }
                 // A snip that is just a web address: copy it stitched back together and offer to open it.
                 if let link = LinkSnip.link(in: result) {
-                    Clipboard.write(link.text)
+                    if !testing { Clipboard.write(link.text) }
                     Toast.show("Snipped a link", crab: .caught, tip: link.domain, action: Self.open(link.url, title: "Open"))
                     return
                 }
                 step = Date.now
-                Clipboard.write(result, lineBreaks: mode)
+                if !testing { Clipboard.write(result, lineBreaks: mode) }
                 Timing.note("clipboard write", since: step)
                 // Easter egg: snip the word "crab" and the crab in the notice dances. The notice still says
                 // what was copied; the reason for the dance is just the small second line.
@@ -122,6 +137,17 @@ final class CaptureCoordinator {
 }
 
 extension CaptureCoordinator {
+    /// The "Pop" sound, loaded once at launch.
+    static let pop: SystemSoundID? = {
+        var id: SystemSoundID = 0
+        let url = URL(fileURLWithPath: "/System/Library/Sounds/Pop.aiff") as CFURL
+        return AudioServicesCreateSystemSoundID(url, &id) == noErr ? id : nil
+    }()
+
+    static func playPop() {
+        if let pop { AudioServicesPlaySystemSound(pop) } else { NSSound(named: "Pop")?.play() }
+    }
+
     /// The notice's button: switch the line breaks if that matters, otherwise open a link the snip contains.
     static func noticeAction(for result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {
         if let other = otherVersion(of: result, copiedAs: mode) { return other }

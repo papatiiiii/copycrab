@@ -7,26 +7,35 @@ enum TextRecognizer {
         // Plain line reading runs off the main thread, at the same time as the document reader below.
         let reading = Task.detached(priority: .userInitiated) { try recognizeLines(image) }
 
-        // On macOS 26 and later, Apple's document reader can spot lists itself,
-        // even when the bullet glyph is hard to read.
+        // On macOS 26 and later, Apple's document reader can spot lists itself, even when the bullet
+        // glyph is hard to read. It's the slow one (0.2 s to almost 1 s for a big box).
+        var documentReading: Task<StructuredText?, Never>?
         if keepStructure, #available(macOS 26.0, *) {
-            let started = Date.now
-            let structured = try? await DocumentReader.structure(of: image)
-            Timing.note("document reader", since: started)
-            if let structured, structured.hasLists {
-                reading.cancel()
-                return structured
-            }
+            documentReading = Task { try? await DocumentReader.structure(of: image) }
         }
 
-        let started = Date.now
+        var started = Date.now
         let lines = try await reading.value
-        Timing.note("line reader (extra wait)", since: started)
-        if keepStructure {
-            return ListDetector.structure(from: lines)
+        Timing.note("line reader", since: started)
+        guard keepStructure else {
+            return StructuredText(blocks: lines.isEmpty ? [] : [.paragraph(lines: lines.map(\.text))],
+                                  wraps: lines.isEmpty ? nil : [0: LineJoiner.wraps(lines)])
         }
-        return StructuredText(blocks: lines.isEmpty ? [] : [.paragraph(lines: lines.map(\.text))],
-                              wraps: lines.isEmpty ? nil : [0: LineJoiner.wraps(lines)])
+        let fromLines = ListDetector.structure(from: lines)
+
+        // One line, or one paragraph that only wrapped, can't be a list: no need to wait for the document reader.
+        let plainProse = !fromLines.hasLists && (lines.count <= 1 || LineJoiner.wraps(lines).allSatisfy { $0 })
+        if let documentReading, !plainProse {
+            started = Date.now
+            if let structured = await documentReading.value, structured.hasLists {
+                Timing.note("document reader (extra wait)", since: started)
+                return structured
+            }
+            Timing.note("document reader (extra wait)", since: started)
+        } else {
+            documentReading?.cancel()
+        }
+        return fromLines
     }
 
     /// For --bench: the document reader on its own (nil before macOS 26).
@@ -123,6 +132,6 @@ enum Timing {
     static func note(_ step: String, since start: Date) {
         let ms = Int(Date.now.timeIntervalSince(start) * 1000)
         log.notice("\(step, privacy: .public): \(ms) ms")
-        if CommandLine.arguments.contains("--bench") { print("  \(step): \(ms) ms") }
+        if CommandLine.arguments.contains("--bench") || CommandLine.arguments.contains("--snip-test") { print("  \(step): \(ms) ms") }
     }
 }

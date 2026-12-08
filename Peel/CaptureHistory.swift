@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// The last few things SnipSnip captured, newest first, so they can be copied again
 /// from the menu. Only SnipSnip's own captures: nothing else on the clipboard is watched.
@@ -42,11 +42,20 @@ final class CaptureHistory: ObservableObject {
             case nil: words = ""
             }
             let flat = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            let limit = 20   // short: resting on a row shows the whole snip
-            guard flat.count > limit else { return flat }
-            let cut = flat.prefix(limit)
-            let atWord = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
-            return atWord.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)) + "…"
+            // As many words as fit in about the width of the stats line ("Pinched 1,342 words 🦀"),
+            // so the titles never make the menu wider. Resting on a row shows the whole snip.
+            let font = NSFont.menuFont(ofSize: 0)
+            func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width }
+            let maxWidth: CGFloat = 150
+            guard width(flat) > maxWidth else { return flat }
+            var title = ""
+            for word in flat.split(separator: " ") {
+                let longer = title.isEmpty ? String(word) : title + " " + word
+                if width(longer + "…") > maxWidth { break }
+                title = longer
+            }
+            if title.isEmpty { title = String(flat.prefix(16)) }
+            return title.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)) + "…"
         }
     }
 

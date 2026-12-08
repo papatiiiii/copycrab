@@ -104,6 +104,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in await SelfTest.bench(path: CommandLine.arguments[flag + 1]); exit(0) }
             return
         }
+        if CommandLine.arguments.contains("--snip-test") {
+            Task { @MainActor in
+                ScreenGrabber.prepare()
+                try? await Task.sleep(for: .seconds(1))
+                CaptureCoordinator.shared.finishForTest()
+            }
+        }
         // For checking the look: SnipSnip --show-toast shows the "Copied" pill once at launch.
         if CommandLine.arguments.contains("--show-toast") {
             Task { @MainActor in
@@ -121,6 +128,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                            action: which == .sad ? nil : Toast.Action(title: "One line") { "One line ✓" })
             }
         }
+        // Load the pop sound now, so the first snip doesn't wait for it.
+        _ = CaptureCoordinator.pop
         // Resting on a recent catch in the menu shows the whole snip beside it.
         CatchPreview.shared.start()
         // Global shortcut: ⌘⇧2 works from any app.
