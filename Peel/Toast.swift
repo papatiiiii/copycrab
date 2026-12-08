@@ -89,6 +89,39 @@ enum Toast {
     }
 }
 
+/// The notice's small text button: quiet at rest, a soft rounded background and full-strength text on hover,
+/// a touch darker while pressed, with the pointing-hand cursor.
+private struct NoticeButtonStyle: ButtonStyle {
+    let animate: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        Label(configuration: configuration, animate: animate)
+    }
+
+    private struct Label: View {
+        let configuration: ButtonStyleConfiguration
+        let animate: Bool
+        @State private var hovered = false
+
+        var body: some View {
+            let fill = configuration.isPressed ? 0.18 : hovered ? 0.11 : 0.05
+            configuration.label
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(hovered || configuration.isPressed ? .primary : .secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(fill)))
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .animation(animate ? .easeInOut(duration: 0.12) : nil, value: hovered)
+                .animation(animate ? .easeInOut(duration: 0.12) : nil, value: configuration.isPressed)
+                .onHover { inside in
+                    hovered = inside
+                    if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+                }
+        }
+    }
+}
+
 /// Shared between the notice window and its view: where the notice sits, and whether the pointer is on it.
 @MainActor
 final class ToastHover: ObservableObject {
@@ -140,8 +173,7 @@ struct ToastView: View {
             }
             if let action, confirmation == nil {
                 Button(action.title) { withAnimation(.snappy) { confirmation = action.run() } }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(NoticeButtonStyle(animate: animate))
                     .padding(.leading, 6)
                     .padding(.trailing, -8)
             }
