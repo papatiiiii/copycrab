@@ -90,18 +90,21 @@ final class SelectionView: NSView {
 
         guard let rect else { return }
 
-        // A crisp white edge with a soft dark halo, so it reads on light and dark content.
-        let edge = NSBezierPath(roundedRect: rect.insetBy(dx: -0.5, dy: -0.5), xRadius: Self.corner, yRadius: Self.corner)
-        edge.lineWidth = 1
-        NSGraphicsContext.saveGraphicsState()
-        let halo = NSShadow()
-        halo.shadowColor = NSColor.black.withAlphaComponent(0.45)
-        halo.shadowBlurRadius = 3
-        halo.shadowOffset = .zero
-        halo.set()
-        NSColor.white.setStroke()
+        // A faint wash of the Mac's blue, so the chosen area reads as "selected".
+        let shape = NSBezierPath(roundedRect: rect, xRadius: Self.corner, yRadius: Self.corner)
+        NSColor.systemBlue.withAlphaComponent(0.08).setFill()
+        shape.fill()
+
+        // A thin light halo outside the blue edge, so it still shows on dark content.
+        let halo = NSBezierPath(roundedRect: rect.insetBy(dx: -1.5, dy: -1.5), xRadius: Self.corner + 1.5, yRadius: Self.corner + 1.5)
+        halo.lineWidth = 1
+        NSColor.white.withAlphaComponent(0.55).setStroke()
+        halo.stroke()
+
+        let edge = NSBezierPath(roundedRect: rect.insetBy(dx: -0.25, dy: -0.25), xRadius: Self.corner, yRadius: Self.corner)
+        edge.lineWidth = 1.5
+        NSColor.systemBlue.setStroke()
         edge.stroke()
-        NSGraphicsContext.restoreGraphicsState()
 
         drawSizeLabel(for: rect)
     }

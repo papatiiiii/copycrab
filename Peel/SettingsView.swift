@@ -55,6 +55,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .tint(Color(nsColor: .systemBlue))
         .frame(width: 380)
         .fixedSize()
     }

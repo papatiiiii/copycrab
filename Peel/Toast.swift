@@ -64,7 +64,7 @@ private struct ToastView: View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Color(nsColor: .systemBlue))
             Text(message)
                 .font(.system(size: 13, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
