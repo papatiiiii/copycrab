@@ -49,7 +49,9 @@ struct MenuContent: View {
 
         if let line = stats.line {
             Divider()
-            Text(line)   // one quiet grey line
+            Section("This Week") {
+                Text(line)
+            }
         }
 
         Divider()
