@@ -1,61 +1,58 @@
-// Draws SnipSnip's menu bar icon: a puffy, happy scallop shell (dot eyes and a smile cut out),
+// Draws SnipSnip's menu bar icon: a cute crab (claws up, four legs, eyes and a smile cut out),
 // and writes the 1x/2x/3x template PNGs into the asset catalog.
+// (The puffy shell alternative lives in tools/make-menu-bar-shell.swift.)
 //
 //   swift tools/make-menu-bar-icon.swift [preview.png]
 //
-// Geometry is on a 36-unit grid (y down). The image is cropped tight to the shell and made as tall as
-// the menu bar comfortably allows (22 pt), so the icon is as big as it can be.
+// Drawn on a 36-unit grid (y down), cropped tight and made 22 pt tall: as big as the menu bar allows.
 import AppKit
 
 let output = "Peel/Assets.xcassets/MenuBarIcon.imageset"
 let heightPoints: CGFloat = 22
 
-/// Three round, puffy bumps on top, narrowing down to the hinge.
-func shellPath() -> CGPath {
-    let corners = [CGPoint(x: 6.13, y: 17.54), CGPoint(x: 13.55, y: 12.65), CGPoint(x: 22.45, y: 12.65), CGPoint(x: 29.87, y: 17.54)]
+func claw(_ c: CGContext, _ ctr: CGPoint, _ r: CGFloat, facing: CGFloat, open: CGFloat) {
     let p = CGMutablePath()
-    p.move(to: CGPoint(x: 16.40, y: 27.50))
-    p.addLine(to: corners[0])
-    for i in 0..<3 {
-        let p0 = corners[i], p1 = corners[i + 1]
-        // Each bump is a half circle over its chord, bulging outward.
-        let centre = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2)
-        let r = hypot(p1.x - p0.x, p1.y - p0.y) / 2
-        p.addArc(center: centre, radius: r,
-                 startAngle: atan2(p0.y - centre.y, p0.x - centre.x),
-                 endAngle: atan2(p1.y - centre.y, p1.x - centre.x), clockwise: false)
-    }
-    p.addLine(to: CGPoint(x: 19.60, y: 27.50))
-    p.closeSubpath()
-    return p
+    p.move(to: ctr); p.addArc(center: ctr, radius: r, startAngle: facing + open / 2, endAngle: facing - open / 2 + 2 * .pi, clockwise: false); p.closeSubpath()
+    c.addPath(p); c.fillPath()
 }
 
-let hingeBar = CGRect(x: 12, y: 26, width: 12, height: 3.4)
-/// The artwork's exact bounds, with a hair of room for anti-aliasing.
-let bounds = shellPath().boundingBoxOfPath.union(hingeBar).insetBy(dx: -0.3, dy: -0.3)
+func drawCrab(_ c: CGContext) {
+    c.setFillColor(CGColor(gray: 0, alpha: 1)); c.setStrokeColor(CGColor(gray: 0, alpha: 1))
+    c.setLineCap(.round); c.setLineJoin(.round)
+    for m in [CGFloat(1), -1] {
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 18 + (x - 18) * m, y: y) }
+        // Arm up to the claw.
+        c.setLineWidth(2.6)
+        c.move(to: pt(11.5, 17.5)); c.addQuadCurve(to: pt(7, 10), control: pt(7.5, 16)); c.strokePath()
+        // Claw: round with a V opening up and slightly inward.
+        let facing: CGFloat = m == 1 ? -.pi / 2 + 0.45 : -.pi / 2 - 0.45
+        claw(c, pt(6.6, 7.6), 4.4, facing: facing, open: 0.85)
+        // Legs.
+        c.setLineWidth(2.4)
+        c.move(to: pt(10.5, 23)); c.addQuadCurve(to: pt(5, 28.5), control: pt(5.5, 23.5)); c.strokePath()
+        c.move(to: pt(12.5, 25.5)); c.addQuadCurve(to: pt(9.5, 31), control: pt(9.5, 26.5)); c.strokePath()
+    }
+    c.fillEllipse(in: CGRect(x: 8, y: 14, width: 20, height: 13.5))
+    do {
+        c.setBlendMode(.clear)
+        c.fillEllipse(in: CGRect(x: 13.1, y: 18.2, width: 2.8, height: 3))
+        c.fillEllipse(in: CGRect(x: 20.1, y: 18.2, width: 2.8, height: 3))
+        c.setLineWidth(1.6)
+        c.addArc(center: CGPoint(x: 18, y: 21.4), radius: 2, startAngle: 0.5, endAngle: .pi - 0.5, clockwise: false); c.strokePath()
+        c.setBlendMode(.normal)
+    }
+}
+
+
+/// The artwork's bounds on the grid.
+let bounds = CGRect(x: 1.4, y: 2.6, width: 33.2, height: 29.6)
 let widthPoints = (heightPoints * bounds.width / bounds.height).rounded()
 
 func draw(_ c: CGContext, pxHeight: CGFloat, pxWidth: CGFloat) {
     let unit = pxHeight / bounds.height
     c.translateBy(x: 0, y: pxHeight); c.scaleBy(x: unit, y: -unit)    // y down
-    // Centre the artwork horizontally in the (rounded) width.
     c.translateBy(x: -bounds.minX + (pxWidth / unit - bounds.width) / 2, y: -bounds.minY)
-    c.setFillColor(CGColor(gray: 0, alpha: 1)); c.setStrokeColor(CGColor(gray: 0, alpha: 1))
-    c.setLineCap(.round); c.setLineJoin(.round)
-
-    c.addPath(shellPath()); c.fillPath()
-    // Hinge "ears": a rounded bar.
-    c.addPath(CGPath(roundedRect: hingeBar, cornerWidth: 1.5, cornerHeight: 1.5, transform: nil))
-    c.fillPath()
-
-    // The face is cut out of the shell.
-    c.setBlendMode(.clear)
-    for x in [14.4, 21.6] as [CGFloat] {
-        c.fillEllipse(in: CGRect(x: x - 1.6, y: 18.6 - 1.6, width: 3.2, height: 3.2))
-    }
-    c.setLineWidth(1.5)
-    c.move(to: CGPoint(x: 15.9, y: 21.6)); c.addQuadCurve(to: CGPoint(x: 20.1, y: 21.6), control: CGPoint(x: 18, y: 23.8))
-    c.strokePath()
+    drawCrab(c)
 }
 
 func image(scale: CGFloat) -> CGImage {
