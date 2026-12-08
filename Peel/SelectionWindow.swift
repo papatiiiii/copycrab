@@ -168,23 +168,24 @@ final class SelectionView: NSView {
         drawReadout("\(Int(rect.width))  \(Int(rect.height))", at: pointer)
     }
 
+    /// Black numbers with a white outline, like the crosshair cursor itself.
     private func drawReadout(_ string: String, at pointer: CGPoint) {
-        let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.6)
-        shadow.shadowBlurRadius = 2
-        shadow.shadowOffset = .zero
-        let text = NSAttributedString(
-            string: string,
-            attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
-                .foregroundColor: NSColor.white,
-                .shadow: shadow,
-            ]
-        )
-        let size = text.size()
-        var origin = CGPoint(x: pointer.x + 10, y: pointer.y - size.height - 10)
-        if origin.x + size.width > bounds.maxX - 4 { origin.x = pointer.x - size.width - 10 }
-        if origin.y < bounds.minY + 4 { origin.y = pointer.y + 10 }
-        text.draw(at: origin)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        // Outline first: a thick white stroke only (positive width = outline, no fill).
+        let outline = NSAttributedString(string: string, attributes: [
+            .font: font, .strokeColor: NSColor.white, .strokeWidth: 28,
+        ])
+        let fill = NSAttributedString(string: string, attributes: [
+            .font: font, .foregroundColor: NSColor.black,
+        ])
+        let size = fill.size()
+        var origin = CGPoint(x: pointer.x + 12, y: pointer.y - size.height - 12)
+        if origin.x + size.width > bounds.maxX - 4 { origin.x = pointer.x - size.width - 12 }
+        if origin.y < bounds.minY + 4 { origin.y = pointer.y + 12 }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current?.cgContext.setLineJoin(.round)
+        outline.draw(at: origin)
+        NSGraphicsContext.restoreGraphicsState()
+        fill.draw(at: origin)
     }
 }

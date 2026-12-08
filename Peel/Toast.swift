@@ -72,6 +72,7 @@ struct ToastView: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(isSuccess ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .shadow(color: isSuccess ? Color(red: 0.03, green: 0.10, blue: 0.45).opacity(0.5) : .clear, radius: 0.5, y: 0.5)
         .frame(maxWidth: 340)
         .padding(.leading, 12)
         .padding(.trailing, 14)
@@ -96,28 +97,30 @@ struct Glass: ViewModifier {
             content
                 .background {
                     ZStack {
-                        // Real blur of what's behind, always in its "active" look.
-                        ActiveBlur().clipShape(shape)
-                        // See-through blue, nearly flat.
+                        // Deep, rich blue body.
                         shape.fill(LinearGradient(
-                            colors: [Color(red: 0.16, green: 0.56, blue: 1.0).opacity(0.72),
-                                     Color(red: 0.04, green: 0.46, blue: 1.0).opacity(0.80)],
+                            colors: [Color(red: 0.20, green: 0.40, blue: 0.98),
+                                     Color(red: 0.09, green: 0.22, blue: 0.80)],
                             startPoint: .top, endPoint: .bottom))
-                        // A soft wash of light, strongest at the very top.
-                        shape.fill(LinearGradient(
-                            stops: [.init(color: .white.opacity(0.22), location: 0),
-                                    .init(color: .clear, location: 0.6)],
+                        // The glass: a lighter, slightly inset layer with a soft glow from the top.
+                        shape.inset(by: 2.5)
+                            .fill(RadialGradient(
+                                colors: [Color(red: 0.62, green: 0.80, blue: 1.0).opacity(0.45),
+                                         Color(red: 0.45, green: 0.65, blue: 1.0).opacity(0.10)],
+                                center: .top, startRadius: 0, endRadius: 70))
+                        // A soft white sheen over the top part.
+                        shape.inset(by: 1).fill(LinearGradient(
+                            stops: [.init(color: .white.opacity(0.28), location: 0),
+                                    .init(color: .clear, location: 0.48)],
                             startPoint: .top, endPoint: .bottom))
+                        shape.inset(by: 2.5)
+                            .strokeBorder(LinearGradient(
+                                colors: [.white.opacity(0.65), Color(red: 0.7, green: 0.85, blue: 1.0).opacity(0.15)],
+                                startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
                     }
                 }
-                // Glass edge: light catches the top-left and bottom-right of the rim.
-                .overlay(shape.strokeBorder(LinearGradient(
-                    stops: [.init(color: .white.opacity(0.55), location: 0),
-                            .init(color: .white.opacity(0.12), location: 0.45),
-                            .init(color: .white.opacity(0.12), location: 0.6),
-                            .init(color: .white.opacity(0.3), location: 1)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.75))
-                .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
+                .overlay(shape.strokeBorder(Color(red: 0.05, green: 0.14, blue: 0.55).opacity(0.6), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
         } else {
             content
                 .background(.regularMaterial, in: shape)
@@ -125,17 +128,4 @@ struct Glass: ViewModifier {
                 .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
         }
     }
-}
-
-/// A blur of whatever is behind the window, kept in its active (colourful) state
-/// even though the toast window never becomes the active one.
-private struct ActiveBlur: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
