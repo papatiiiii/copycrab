@@ -20,7 +20,7 @@ final class CaptureCoordinator {
         }
 
         NSApp.activate()
-        NSCursor.crosshair.push()
+        CrabCursor.open.push()
         for screen in NSScreen.screens {
             let window = SelectionWindow(
                 screen: screen,

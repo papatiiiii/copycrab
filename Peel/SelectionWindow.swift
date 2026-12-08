@@ -46,7 +46,7 @@ final class SelectionView: NSView {
 
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: cursor) }
 
     /// Where the pointer is before dragging, to show its position like ⇧⌘4 does.
     private var hoverPoint: CGPoint?
@@ -68,10 +68,10 @@ final class SelectionView: NSView {
         }
     }
 
-    override func cursorUpdate(with event: NSEvent) { NSCursor.crosshair.set() }
+    override func cursorUpdate(with event: NSEvent) { cursor.set() }
 
     override func mouseMoved(with event: NSEvent) {
-        NSCursor.crosshair.set()
+        cursor.set()
         hoverPoint = convert(event.locationInWindow, from: nil)
         needsDisplay = true
     }
@@ -89,14 +89,28 @@ final class SelectionView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        currentPoint = convert(event.locationInWindow, from: nil)
+        let point = convert(event.locationInWindow, from: nil)
+        if let last = currentPoint { snipDistance += hypot(point.x - last.x, point.y - last.y) }
+        currentPoint = point
+        // The crab snips as you drag: claw shut for every other stretch of ~14 points.
+        if !CrabCursor.reduceMotion {
+            setCursor(Int(snipDistance / 14) % 2 == 1 ? CrabCursor.shut : CrabCursor.open)
+            restTimer?.invalidate()
+            restTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.setCursor(CrabCursor.open) }
+            }
+        }
         needsDisplay = true
     }
 
     override func mouseUp(with event: NSEvent) {
         currentPoint = convert(event.locationInWindow, from: nil)
+        restTimer?.invalidate()
         if let rect = selection, rect.width > 4, rect.height > 4 {
-            onSelect?(rect)
+            // One last snip, then the capture goes ahead.
+            setCursor(CrabCursor.shut)
+            let select = onSelect
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { select?(rect) }
         } else {
             startPoint = nil
             currentPoint = nil
@@ -126,14 +140,13 @@ final class SelectionView: NSView {
         switch Self.style {
         case .screenshot:
             // Like macOS's own ⇧⌘4: the screen isn't dimmed, just a soft grey box.
-            guard let rect else { drawWord(); return }
+            guard let rect else { return }
             NSColor(white: 0.55, alpha: 0.22).setFill()
             rect.fill()
             let edge = NSBezierPath(rect: rect.insetBy(dx: 0.5, dy: 0.5))
             edge.lineWidth = 1
             NSColor(white: 1, alpha: 0.45).setStroke()
             edge.stroke()
-            drawWord()
 
         case .spotlight:
             // Everything dimmed except the box, with no outline.
@@ -144,7 +157,6 @@ final class SelectionView: NSView {
             }
             NSColor.black.withAlphaComponent(0.38).setFill()
             dim.fill()
-            drawWord()
 
         case .blueFrame:
             guard let rect else { return }
@@ -152,56 +164,29 @@ final class SelectionView: NSView {
             edge.lineWidth = 2
             NSColor.systemBlue.setStroke()
             edge.stroke()
-            drawWord()
         }
     }
 
-    // MARK: A little word by the pointer
+    // MARK: The crab cursor
 
+    private var cursor: NSCursor = CrabCursor.open
+    private var snipDistance: CGFloat = 0
+    private var restTimer: Timer?
 
-    /// "snip…" while waiting, "snip snip" while dragging.
-    private func drawWord() {
-        guard let pointer = currentPoint ?? hoverPoint else { return }
-        let word = selection == nil ? "snip…" : "snip snip"
-        drawReadout(word, at: pointer)
+    private func setCursor(_ new: NSCursor) {
+        guard new !== cursor else { return }
+        cursor = new
+        new.set()
     }
+}
 
-    /// Black text with a thin white outline, like the crosshair cursor itself.
-    private func drawReadout(_ string: String, at pointer: CGPoint) {
-        guard let context = NSGraphicsContext.current?.cgContext else { return }
-        let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
-        let outline = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [
-            .font: font, .kern: 0.3, .foregroundColor: NSColor.white, .strokeColor: NSColor.white,
-        ]))
-        let fill = CTLineCreateWithAttributedString(NSAttributedString(string: string, attributes: [
-            .font: font, .kern: 0.3, .foregroundColor: NSColor.black,
-        ]))
 
-        var ascent: CGFloat = 0, descent: CGFloat = 0
-        let width = CGFloat(CTLineGetTypographicBounds(fill, &ascent, &descent, nil))
-        let height = ascent + descent
-        // Tucked in just below-right of the crosshair.
-        var origin = CGPoint(x: pointer.x + 7, y: pointer.y - height - 5)
-        if origin.x + width > bounds.maxX - 4 { origin.x = pointer.x - width - 7 }
-        if origin.y < bounds.minY + 4 { origin.y = pointer.y + 5 }
-        // Snap to whole pixels so it stays sharp on non-Retina screens too.
-        let scale = window?.backingScaleFactor ?? 2
-        let baseline = CGPoint(x: round(origin.x * scale) / scale, y: round((origin.y + descent) * scale) / scale)
-
-        context.saveGState()
-        // A crisp, even white outline (about 1pt outside each glyph), round joins, no blur.
-        context.setTextDrawingMode(.fillStroke)
-        context.setLineWidth(2.5)
-        context.setLineJoin(.round)
-        context.setLineCap(.round)
-        context.textPosition = baseline
-        CTLineDraw(outline, context)
-        context.restoreGState()
-
-        context.saveGState()
-        context.setTextDrawingMode(.fill)
-        context.textPosition = baseline
-        CTLineDraw(fill, context)
-        context.restoreGState()
-    }
+/// SnipSnip's capture cursor: a little crab whose big claw snips. You aim with the claw's mouth.
+@MainActor
+enum CrabCursor {
+    /// Where the big claw's mouth sits in the 32 × 32 pt image (see tools/make-crab-cursor.swift).
+    private static let hotSpot = NSPoint(x: 4.5, y: 5.5)
+    static let open = NSCursor(image: NSImage(named: "CrabOpen") ?? NSImage(), hotSpot: hotSpot)
+    static let shut = NSCursor(image: NSImage(named: "CrabShut") ?? NSImage(), hotSpot: hotSpot)
+    static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 }
