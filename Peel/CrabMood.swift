@@ -30,7 +30,7 @@ enum Quips {
         if usedShift { defaults.set(99, forKey: key); return nil }
         guard count < 5 else { return nil }
         defaults.set(count + 1, forKey: key)
-        return "Tip: hold ⇧ while dragging for one line"
+        return "Tip: hold ⇧ while dragging for a one-liner"
     }
     static let noPermission = "I can’t see! Turn on Screen Recording for SnipSnip"
     static let failed = "Couldn’t read the screen. Try again?"

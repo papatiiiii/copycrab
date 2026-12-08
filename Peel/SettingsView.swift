@@ -40,7 +40,7 @@ struct SettingsView: View {
                     Text("One line").tag(LineBreaks.join)
                 } label: {
                     Text("Line breaks")
-                    Text("Smart joins lines that only wrapped. Hold ⇧ while dragging for one line.")
+                    Text("Smart joins lines that only wrapped. Hold ⇧ while dragging for a one-liner.")
                 }
                 .onChange(of: lineBreaks) { _, mode in UserDefaults.standard.set(mode.rawValue, forKey: "lineBreaks") }
             }

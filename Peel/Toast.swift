@@ -5,7 +5,7 @@ import SwiftUI
 enum Toast {
     private static var panel: NSPanel?
 
-    /// A small button in the notice, e.g. "One line". `run` does it and returns the text to show instead.
+    /// A small button in the notice, e.g. "One-liner". `run` does it and returns the text to show instead.
     struct Action {
         let title: String
         let run: @MainActor () -> String

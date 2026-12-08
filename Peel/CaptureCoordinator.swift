@@ -92,7 +92,7 @@ final class CaptureCoordinator {
                 // Easter egg: snip the word "crab" and the crab in the notice dances. The notice still says
                 // what was copied; the reason for the dance is just the small second line.
                 let aboutCrabs = result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil
-                Toast.show(oneLine ? "Snipped as one line" : Quips.copied(result), crab: aboutCrabs ? .dance : .caught,
+                Toast.show(oneLine ? "Snipped as a one-liner" : Quips.copied(result), crab: aboutCrabs ? .dance : .caught,
                            tip: aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine),
                            action: Self.otherVersion(of: result, copiedAs: mode))
                 if Prefs.playSound { NSSound(named: "Pop")?.play() }
@@ -104,10 +104,10 @@ final class CaptureCoordinator {
 }
 
 extension CaptureCoordinator {
-    /// The notice's quick fix: "One line" if what was copied has line breaks, "Keep lines" if they were joined.
+    /// The notice's quick fix: "One-liner" if what was copied has line breaks, "Keep lines" if they were joined.
     static func otherVersion(of result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {
         if result.hasLineBreaks(mode) {
-            return Toast.Action(title: "One line") { Clipboard.write(result, lineBreaks: .join); return "One line ✓" }
+            return Toast.Action(title: "One-liner") { Clipboard.write(result, lineBreaks: .join); return "One-liner ✓" }
         }
         if result.hasLineBreaks(.keep) {
             return Toast.Action(title: "Keep lines") { Clipboard.write(result, lineBreaks: .keep); return "Lines kept ✓" }
