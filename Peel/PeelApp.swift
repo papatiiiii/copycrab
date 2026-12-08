@@ -65,6 +65,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
             return
         }
+        // For checking the look: SnipSnip --show-toast shows the "Copied" pill once at launch.
+        if CommandLine.arguments.contains("--show-toast") {
+            Task { @MainActor in Toast.show("Copied", symbol: "checkmark.circle.fill") }
+        }
         // Global shortcut: ⌘⇧2 works from any app.
         hotKey = HotKey(keyCode: HotKey.key2, modifiers: HotKey.commandShift) {
             CaptureCoordinator.shared.start()
