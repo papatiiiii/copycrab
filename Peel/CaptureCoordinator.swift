@@ -19,6 +19,7 @@ final class CaptureCoordinator {
         }
 
         NSApp.activate()
+        NSCursor.crosshair.push()
         for screen in NSScreen.screens {
             let window = SelectionWindow(
                 screen: screen,
@@ -34,6 +35,7 @@ final class CaptureCoordinator {
     }
 
     private func dismissOverlays() {
+        if !overlays.isEmpty { NSCursor.pop() }
         overlays.forEach { $0.orderOut(nil) }
         overlays.removeAll()
     }

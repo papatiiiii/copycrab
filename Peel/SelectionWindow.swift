@@ -9,6 +9,7 @@ final class SelectionWindow: NSWindow {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
+        acceptsMouseMovedEvents = true
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
@@ -43,6 +44,39 @@ final class SelectionView: NSView {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+
+    /// Where the pointer is before dragging, to show its position like ⇧⌘4 does.
+    private var hoverPoint: CGPoint?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.mouseMoved, .mouseEnteredAndExited, .cursorUpdate, .activeAlways, .inVisibleRect],
+            owner: self
+        ))
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window, bounds.contains(window.mouseLocationOutsideOfEventStream) {
+            hoverPoint = window.mouseLocationOutsideOfEventStream
+        }
+    }
+
+    override func cursorUpdate(with event: NSEvent) { NSCursor.crosshair.set() }
+
+    override func mouseMoved(with event: NSEvent) {
+        NSCursor.crosshair.set()
+        hoverPoint = convert(event.locationInWindow, from: nil)
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hoverPoint = nil
+        needsDisplay = true
+    }
 
     override func mouseDown(with event: NSEvent) {
         window?.makeKey()
@@ -86,7 +120,7 @@ final class SelectionView: NSView {
         switch Self.style {
         case .screenshot:
             // Like macOS's own ⇧⌘4: the screen isn't dimmed, just a soft grey box.
-            guard let rect else { return }
+            guard let rect else { drawPointerPosition(); return }
             NSColor(white: 0.55, alpha: 0.22).setFill()
             rect.fill()
             let edge = NSBezierPath(rect: rect.insetBy(dx: 0.5, dy: 0.5))
@@ -116,15 +150,25 @@ final class SelectionView: NSView {
         }
     }
 
+    /// Before dragging: the pointer's position in small white numbers, so it's clear capture is on.
+    private func drawPointerPosition() {
+        guard let point = hoverPoint else { return }
+        drawReadout("\(Int(point.x))  \(Int(bounds.height - point.y))", at: point)
+    }
+
     /// The size in points, small and light just below-right of the pointer, like ⇧⌘4.
     private func drawSizeLabel(for rect: CGRect) {
         guard let pointer = currentPoint, rect.width > 24 || rect.height > 24 else { return }
+        drawReadout("\(Int(rect.width))  \(Int(rect.height))", at: pointer)
+    }
+
+    private func drawReadout(_ string: String, at pointer: CGPoint) {
         let shadow = NSShadow()
         shadow.shadowColor = NSColor.black.withAlphaComponent(0.6)
         shadow.shadowBlurRadius = 2
         shadow.shadowOffset = .zero
         let text = NSAttributedString(
-            string: "\(Int(rect.width))  \(Int(rect.height))",
+            string: string,
             attributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular),
                 .foregroundColor: NSColor.white,
