@@ -76,7 +76,7 @@ final class CrabStats: ObservableObject {
     var line: String? {
         guard wordsThisWeek > 0 else { return nil }
         let number = wordsThisWeek.formatted()
-        // Short, so it doesn't widen the menu: "words" goes without saying.
-        return "Pinched \(number) this week 🦀"
+        // Short, so it doesn't widen the menu.
+        return "\(number) \(wordsThisWeek == 1 ? "word" : "words") this week 🦀"
     }
 }
