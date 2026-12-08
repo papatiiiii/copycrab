@@ -504,7 +504,7 @@ final class SelectionView: NSView {
         guard !CrabCursor.reduceMotion, distance > 0 else { return }
         walkDistance += distance
         let newStep = Int(walkDistance / stride) % 2 + 1
-        // Footsteps (if turned on) only while dragging out a box, one per step the crab takes.
+        // Footsteps only while dragging out a box, one per step the crab takes.
         if newStep != step, startPoint != nil { CrabSounds.step() }
         step = newStep
         updateCursor()

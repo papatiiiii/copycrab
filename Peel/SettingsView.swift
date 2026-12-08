@@ -10,14 +10,12 @@ enum Prefs {
     static var keepStructure: Bool { UserDefaults.standard.object(forKey: "keepStructure") as? Bool ?? true }
     static var keepHistory: Bool { UserDefaults.standard.object(forKey: "keepHistory") as? Bool ?? true }
     static var playSound: Bool { UserDefaults.standard.object(forKey: "playSound") as? Bool ?? true }
-    static var footsteps: Bool { UserDefaults.standard.bool(forKey: "footsteps") }
 }
 
 struct SettingsView: View {
     @State private var lineBreaks = Prefs.lineBreaks
     @AppStorage("keepStructure") private var keepStructure = true
     @AppStorage("playSound") private var playSound = true
-    @AppStorage("footsteps") private var footsteps = false
     @AppStorage("keepHistory") private var keepHistory = true
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -31,13 +29,8 @@ struct SettingsView: View {
                 }
                 Toggle(isOn: $playSound) {
                     Text("Crab sounds")
-                    Text("A tap when you start a box, snip-snip when it's copied.")
+                    Text("A tap as you start a box, little steps while you drag, snip-snip when it's copied.")
                 }
-                Toggle(isOn: $footsteps) {
-                    Text("Crab footsteps")
-                    Text("Faint little steps while you drag.")
-                }
-                .disabled(!playSound)
             }
             Section("Text") {
                 Toggle(isOn: $keepStructure) {

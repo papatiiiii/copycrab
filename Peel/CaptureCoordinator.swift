@@ -25,6 +25,7 @@ final class CaptureCoordinator {
         NSApp.activate()
         CrabCursor.cursor(CrabCursor.Pose()).push()
         ScreenGrabber.prepare()
+        CrabSounds.wake()
         for screen in NSScreen.screens {
             let window = SelectionWindow(
                 screen: screen,
