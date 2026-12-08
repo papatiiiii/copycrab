@@ -75,6 +75,8 @@ final class CaptureCoordinator {
         dismissOverlays()
         // The notice appears the moment you let go and fills in when the text is read.
         Toast.showPending(oneLine ? "Snipping a one-liner…" : "Snipping…")
+        // The snip sounds as you let go, with the claw closing: the notice filling in is the "got it".
+        CrabSounds.snip()
         Timing.note("overlay gone, notice up", since: letGo)
 
         let region = ScreenRegion(
@@ -112,9 +114,6 @@ final class CaptureCoordinator {
                     CrabStats.shared.add(result)
                 }
                 Timing.note("history + stats", since: step)
-                // "Snip-snip" once the notice has its result. (A system sound: NSSound held up the
-                // main thread for ~0.25 s, delaying the notice.)
-                defer { CrabSounds.snip() }
                 // A snip that is just a web address: copy it stitched back together and offer to open it.
                 if let link = LinkSnip.link(in: result) {
                     if !testing { Clipboard.write(link.text) }
