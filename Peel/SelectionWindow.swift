@@ -276,7 +276,7 @@ final class SelectionView: NSView {
         func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
         let size = NSSize(width: snap(textSize.width + 10), height: snap(textSize.height + 4))
         // The crab's little claw ends ~25 pt right of the aim point, its body centre ~16 pt below.
-        let pill = NSRect(x: snap(point.x + 28), y: snap(point.y - 16 - size.height / 2), width: size.width, height: size.height)
+        let pill = NSRect(x: snap(point.x + 29), y: snap(point.y - 16 - size.height / 2), width: size.width, height: size.height)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         if abs(tagScale - 1) > 0.001 {
