@@ -31,13 +31,36 @@ enum CrabSounds {
 
         func start() {
             stopWork?.cancel(); stopWork = nil
-            if !engine.isRunning { try? engine.start() }
+            startEngine()
+        }
+
+        /// Plays through the Mac's sound-effects output (System Settings → Sound → "Play sound effects
+        /// through"), like macOS's own interface sounds. By default that's the selected output, but it can
+        /// be kept on the built-in speakers while music goes to a Bluetooth or AirPlay speaker,
+        /// whose delay (0.2 s to 2 s) would make the snip arrive after the notice.
+        private func startEngine() {
+            guard !engine.isRunning else { return }
+            if var device = Self.soundEffectsDevice(), let unit = engine.outputNode.audioUnit {
+                AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0,
+                                     &device, UInt32(MemoryLayout<AudioDeviceID>.size))
+            }
+            try? engine.start()
+        }
+
+        private static func soundEffectsDevice() -> AudioDeviceID? {
+            var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultSystemOutputDevice,
+                                                     mScope: kAudioObjectPropertyScopeGlobal,
+                                                     mElement: kAudioObjectPropertyElementMain)
+            var device = AudioDeviceID(0)
+            var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+            let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device)
+            return status == noErr && device != 0 ? device : nil
         }
 
         func play(_ name: String, asked: Date) {
             guard let (node, buffer) = nodes[name] else { return }
             let wasRunning = engine.isRunning
-            if !engine.isRunning { try? engine.start() }   // (keeps any planned rest)
+            startEngine()   // (keeps any planned rest)
             node.scheduleBuffer(buffer, at: nil, options: .interrupts)
             if !node.isPlaying { node.play() }
             Timing.note("sound \(name) started (engine was \(wasRunning ? "running" : "off"))", since: asked)
