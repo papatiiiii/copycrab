@@ -84,9 +84,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--show-toast") {
             Task { @MainActor in
                 let which = CommandLine.arguments.contains("--sad") ? ToastCrab.sad : CommandLine.arguments.contains("--dance") ? .dance : .caught
-                Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .dance ? Quips.crabSpotted : which == .sad ? Quips.noText : "Snipped!", crab: which,
-                           tip: which == .caught ? "Tip: hold ⇧ while dragging for one line" : nil,
-                           action: which == .caught ? Toast.Action(title: "One line") { "One line ✓" } : nil)
+                Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .sad ? Quips.noText : "Snipped 12 words", crab: which,
+                           tip: which == .dance ? Quips.crabSpotted : which == .caught ? "Tip: hold ⇧ while dragging for one line" : nil,
+                           action: which == .sad ? nil : Toast.Action(title: "One line") { "One line ✓" })
             }
         }
         // Global shortcut: ⌘⇧2 works from any app.

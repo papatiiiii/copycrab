@@ -89,13 +89,12 @@ final class CaptureCoordinator {
                 Clipboard.write(result, lineBreaks: mode)
                 CaptureHistory.shared.add(result)
                 CrabStats.shared.add(result)
-                // Easter egg: snip the word "crab" and the crab in the notice dances (and says why).
-                if result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil {
-                    Toast.show(Quips.crabSpotted, crab: .dance)
-                } else {
-                    Toast.show(oneLine ? "Snipped as one line" : Quips.copied(result), crab: .caught,
-                               tip: Quips.shiftTip(usedShift: oneLine), action: Self.otherVersion(of: result, copiedAs: mode))
-                }
+                // Easter egg: snip the word "crab" and the crab in the notice dances. The notice still says
+                // what was copied; the reason for the dance is just the small second line.
+                let aboutCrabs = result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil
+                Toast.show(oneLine ? "Snipped as one line" : Quips.copied(result), crab: aboutCrabs ? .dance : .caught,
+                           tip: aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine),
+                           action: Self.otherVersion(of: result, copiedAs: mode))
                 if Prefs.playSound { NSSound(named: "Pop")?.play() }
             } catch {
                 Toast.show(Quips.failed, symbol: "exclamationmark.triangle")

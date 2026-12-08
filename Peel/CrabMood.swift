@@ -20,7 +20,7 @@ enum Quips {
     }
 
     /// The easter egg: the snipped text mentions crabs, so the crab in the notice dances.
-    static let crabSpotted = "You snipped a crab! 🦀"
+    static let crabSpotted = "psst… you snipped a crab 🦀"
     static let noText = "Nothing to pinch here"
 
     /// For the first few snips, a hint about ⇧. Once ⇧ has been used, never again.
