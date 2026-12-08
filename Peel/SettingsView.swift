@@ -1,0 +1,44 @@
+import SwiftUI
+import ServiceManagement
+
+enum Prefs {
+    static var keepLineBreaks: Bool { UserDefaults.standard.object(forKey: "keepLineBreaks") as? Bool ?? true }
+    static var playSound: Bool { UserDefaults.standard.object(forKey: "playSound") as? Bool ?? true }
+}
+
+struct SettingsView: View {
+    @AppStorage("keepLineBreaks") private var keepLineBreaks = true
+    @AppStorage("playSound") private var playSound = true
+    @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Capture shortcut") {
+                    Text("⌘ ⇧ 2").monospaced()
+                }
+            }
+            Section {
+                Toggle("Keep line breaks", isOn: $keepLineBreaks)
+                Toggle("Play a sound when text is copied", isOn: $playSound)
+            }
+            Section {
+                Toggle("Open Peel at login", isOn: $openAtLogin)
+                    .onChange(of: openAtLogin) { _, isOn in
+                        do {
+                            if isOn {
+                                try SMAppService.mainApp.register()
+                            } else {
+                                try SMAppService.mainApp.unregister()
+                            }
+                        } catch {
+                            openAtLogin = SMAppService.mainApp.status == .enabled
+                        }
+                    }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 400)
+        .fixedSize()
+    }
+}
