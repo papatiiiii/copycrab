@@ -62,6 +62,21 @@ enum CrabCursor {
         return image
     }
 
+    /// The crab with just a thin light edge instead of the thick sticker outline, drawn from scratch at whatever size and screen scale it's shown at.
+    static func badge(_ pose: Pose, height: CGFloat) -> NSImage {
+        // The crab's own bounds on the grid (claws to toes).
+        let art = CGRect(x: 4, y: 5, width: 59, height: 57)
+        let size = NSSize(width: (height * art.width / art.height).rounded(), height: height)
+        return NSImage(size: size, flipped: true) { rect in
+            guard let c = NSGraphicsContext.current?.cgContext else { return false }
+            let unit = rect.height / art.height
+            c.scaleBy(x: unit, y: unit)
+            c.translateBy(x: -art.minX, y: -art.minY)
+            CrabArt.draw(pose, haloExtra: 2.4, in: c)
+            return true
+        }
+    }
+
     /// Where the big claw's mouth sits, in points from the image's top-left.
     private static let hotSpot = NSPoint(x: 4.5 + CrabArt.paddingPoints, y: 5.5 + CrabArt.paddingPoints)
 
@@ -89,7 +104,6 @@ enum CrabArt {
     static let black = CGColor(gray: 0.05, alpha: 1)
     static let white = CGColor(gray: 1, alpha: 1)
     static let line: CGFloat = 3.0          // black outline
-    static let halo: CGFloat = line + 5.0   // white sticker outline behind it
     static let legWidth: CGFloat = 4.2
     static let eyeCentres = [CGPoint(x: 33, y: 28.5), CGPoint(x: 44, y: 28.5)]
     /// How far the body sinks when the crab sits down, in grid units (1.5 pt).
@@ -178,13 +192,15 @@ enum CrabArt {
         draw(CrabCursor.Pose(clawOpen: clawOpen, eyes: eyes, step: step), in: c)
     }
 
-    static func draw(_ pose: CrabCursor.Pose, in c: CGContext) {
+    /// `haloExtra`: how much wider the white sticker outline is than the black one. The cursor's is thick so it
+    /// shows on any background; the notice's is a thin edge so the black outline still reads on dark material.
+    static func draw(_ pose: CrabCursor.Pose, haloExtra: CGFloat = 5, in c: CGContext) {
         let eyes = pose.eyes
         c.setLineCap(.round); c.setLineJoin(.round)
         let parts = parts(clawOpen: pose.clawOpen, step: pose.step, pawUp: pose.pawUp, sitting: pose.sitting)
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
-            c.addPath(path); c.setStrokeColor(white); c.setLineWidth(index == 0 ? legWidth + 5 : halo); c.strokePath()
+            c.addPath(path); c.setStrokeColor(white); c.setLineWidth((index == 0 ? legWidth : line) + haloExtra); c.strokePath()
             if fill != nil { c.addPath(path); c.setFillColor(white); c.fillPath() }
         }
         // Fills, then black outlines, part by part (later parts sit on top).

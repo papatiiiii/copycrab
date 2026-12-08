@@ -155,7 +155,7 @@ struct ToastView: View {
         HStack(spacing: 9) {
             if let crab {
                 ToastCrabView(kind: crab, animate: animate)
-                    .padding(.vertical, -8)   // the crab is taller than the text; keep the pill slim
+                    .padding(.vertical, 0)   // the crab is taller than the text; keep the pill slim
             } else {
                 symbolView
             }
@@ -225,7 +225,7 @@ struct ToastView: View {
 
 /// Which crab the notice shows instead of a symbol.
 enum ToastCrab: Equatable {
-    /// Holding the scrap it snipped, happy, with a little hop as the notice lands.
+    /// Happy, little claw raised, with a small hop as the notice lands.
     case caught
     /// Empty claws and a sad face: there was nothing to read.
     case sad
@@ -244,7 +244,7 @@ struct ToastCrabView: View {
 
     private var pose: Pose {
         switch kind {
-        case .caught: return Pose(clawOpen: false, eyes: .happy, extra: .scrap)
+        case .caught: return Pose(eyes: .happy, pawUp: true)   // happy, both claws up
         case .sad: return Pose(clawOpen: false, eyes: .sad, mouth: .frown)
         case .dance:
             let even = frame % 2 == 0
@@ -253,10 +253,7 @@ struct ToastCrabView: View {
     }
 
     var body: some View {
-        Image(nsImage: CrabCursor.image(pose))
-            .resizable()
-            .interpolation(.high)
-            .frame(width: 38, height: 38)
+        Image(nsImage: CrabCursor.badge(pose, height: 24))
             .offset(y: lift)
             .accessibilityHidden(true)
             .task {
@@ -265,7 +262,7 @@ struct ToastCrabView: View {
                 switch kind {
                 case .caught:
                     // A proud little hop.
-                    withAnimation(.easeOut(duration: 0.13)) { lift = -5 }
+                    withAnimation(.easeOut(duration: 0.13)) { lift = -3 }
                     try? await Task.sleep(for: .milliseconds(130))
                     withAnimation(.spring(duration: 0.3, bounce: 0.45)) { lift = 0 }
                 case .sad:
