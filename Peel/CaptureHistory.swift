@@ -26,9 +26,10 @@ final class CaptureHistory: ObservableObject {
         /// The first web link in the snip, if there is one.
         var link: URL? { LinkSnip.firstLink(in: result.plainText(lineBreaks: .keep)) }
 
-        /// The whole snip for the preview beside the menu (up to ~400 characters, line breaks kept).
+        /// The whole snip for the preview beside the menu (up to ~400 characters). Lines that only wrapped
+        /// are joined so sentences flow; paragraphs and list items keep their own lines.
         var preview: String {
-            let text = result.plainText(lineBreaks: .keep)
+            let text = result.plainText(lineBreaks: .smart)
             return text.count > 400 ? String(text.prefix(400)) + "…" : text
         }
 
