@@ -1,7 +1,8 @@
 import AVFoundation
 
-/// The crab's little sounds, cut from "Crab.wav" by augdog (freesound.org/s/201228, CC BY 4.0):
-/// a tap as the claw grabs, "snip-snip" when the text is copied
+/// The crab's little sounds: a tap as the claw grabs and a scuttle when there was nothing to read,
+/// cut from "Crab.wav" by augdog (freesound.org/s/201228, CC BY 4.0), and a real scissor snip when
+/// the text is copied, from "Scissors 2" by R&B Sound Bites (freesound.org/s/795697, CC0)
 /// and a scuttle when there was nothing to read.
 /// Players are loaded at launch and follow the Mac's normal volume (system "alert" sounds were too quiet).
 /// They start on their own queue: starting audio can take 30 ms (0.5 s when the audio device wakes up),

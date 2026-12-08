@@ -29,7 +29,7 @@ struct SettingsView: View {
                 }
                 Toggle(isOn: $playSound) {
                     Text("Crab sounds")
-                    Text("A tap as you start a box, snip-snip when it's copied.")
+                    Text("A tap as you start a box, a snip when it's copied.")
                 }
             }
             Section("Text") {
@@ -71,7 +71,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .safeAreaInset(edge: .bottom) {
-            Link("Sounds: “Crab.wav” by augdog, freesound.org · CC BY 4.0",
+            Link("Sounds: “Crab.wav” by augdog · “Scissors 2” by R&B Sound Bites · freesound.org",
                  destination: URL(string: "https://freesound.org/s/201228/")!)
                 .font(.caption)
                 .foregroundStyle(.tertiary)
