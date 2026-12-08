@@ -29,7 +29,7 @@ struct SettingsView: View {
                 }
                 Toggle(isOn: $playSound) {
                     Text("Crab sounds")
-                    Text("A tap as you start a box, little steps while you drag, snip-snip when it's copied.")
+                    Text("A tap as you start a box, snip-snip when it's copied.")
                 }
             }
             Section("Text") {

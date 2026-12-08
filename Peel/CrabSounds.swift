@@ -1,7 +1,7 @@
 import AVFoundation
 
 /// The crab's little sounds, cut from "Crab.wav" by augdog (freesound.org/s/201228, CC BY 4.0):
-/// a tap as the claw grabs, little footsteps while dragging, "snip-snip" when the text is copied
+/// a tap as the claw grabs, "snip-snip" when the text is copied
 /// and a scuttle when there was nothing to read.
 /// Players are loaded at launch and follow the Mac's normal volume (system "alert" sounds were too quiet).
 /// They start on their own queue: starting audio can take 30 ms (0.5 s when the audio device wakes up),
@@ -10,7 +10,7 @@ import AVFoundation
 enum CrabSounds {
     private static let queue = DispatchQueue(label: "app.snipsnip.sounds", qos: .userInteractive)
 
-    /// A few players per sound, so quick repeats (footsteps) can overlap instead of cutting each other off.
+    /// A few players per sound, so quick repeats can overlap instead of cutting each other off.
     /// Only touched on `queue`.
     private final class Sound: @unchecked Sendable {
         private var players: [AVAudioPlayer] = []
@@ -41,13 +41,13 @@ enum CrabSounds {
 
     private static let snipSound = Sound("snip")   // created on the main actor, then only played on `queue`
     private static let grabSound = Sound("grab")
-    private static let stepSound = Sound("step", voices: 3)
     private static let nothingSound = Sound("nothing")
-    private static var lastStep: TimeInterval = 0
+    /// Its own player, only ever played silently, so a real tap is never muted by the warm-up.
+    private static let warmer = Sound("grab")
 
     /// Loads them at launch, so the first snip doesn't wait.
     static func prepare() {
-        let all = [snipSound, grabSound, stepSound, nothingSound]
+        let all = [snipSound, grabSound, nothingSound, warmer]
         queue.async { _ = all }
     }
 
@@ -59,19 +59,11 @@ enum CrabSounds {
     /// Called as the crab appears: wakes the audio device so the grab tap isn't late.
     static func wake() {
         guard Prefs.playSound else { return }
-        let sound = stepSound
+        let sound = warmer
         queue.async { sound.warmUp() }
     }
 
     static func snip() { play(snipSound) }
     static func grab() { play(grabSound) }
     static func nothing() { play(nothingSound) }
-
-    /// One tap per step of the walking crab while dragging, at most every 0.12 s so a fast drag never buzzes.
-    static func step() {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastStep >= 0.12 else { return }
-        lastStep = now
-        play(stepSound)
-    }
 }
