@@ -67,70 +67,21 @@ struct MenuContent: View {
     }
 }
 
-/// One recent catch in the menu. A click copies it. Holding ⌥ turns the row into "Copy as One Line",
-/// holding ⌘ into "Open Link" (or "Search the Web" when there's no link). Hovering shows the whole snip,
-/// with those two hints at the end.
+/// One recent catch in the menu: a click copies it. Resting on it shows the whole snip beside the menu.
 struct CatchRow: View {
     let entry: CaptureHistory.Entry
 
     var body: some View {
-        let row = Button {
+        Button(entry.title) {
+            if let link = LinkSnip.link(in: entry.result) {
+                Clipboard.write(link.text)
+                Toast.show("Copied link", crab: .caught, tip: link.domain, action: CaptureCoordinator.open(link.url, title: "Open"))
+                return
+            }
             Clipboard.write(entry.result, lineBreaks: Prefs.lineBreaks)
             Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", crab: .caught,
-                       action: CaptureCoordinator.otherVersion(of: entry.result, copiedAs: Prefs.lineBreaks))
-        } label: {
-            // macOS shows the second line as a small grey subtitle.
-            Text(entry.title)
-            Text(entry.whenSnipped)
+                       action: CaptureCoordinator.noticeAction(for: entry.result, copiedAs: Prefs.lineBreaks))
         }
-        .help(entry.preview + "\n\n⌥ copy as one line   ⌘ " + (entry.link != nil ? "open link" : "search the web"))
-
-        if #available(macOS 15.0, *) {
-            row
-                .modifierKeyAlternate(.option) {
-                    Button {
-                        Clipboard.write(entry.result, lineBreaks: .join)
-                        Toast.show("Copied as a one-liner", crab: .caught)
-                    } label: {
-                        Text("Copy as One Line")
-                        Text(entry.title)
-                    }
-                }
-                .modifierKeyAlternate(.command) {
-                    if let link = entry.link {
-                        Button {
-                            NSWorkspace.shared.open(link)
-                        } label: {
-                            Text("Open Link")
-                            Text(link.host() ?? link.absoluteString)
-                        }
-                    } else {
-                        Button {
-                            WebSearch.search(entry.result.plainText(lineBreaks: .join))
-                        } label: {
-                            Text("Search the Web")
-                            Text(entry.title)
-                        }
-                    }
-                }
-        } else {
-            row
-        }
-    }
-}
-
-/// Searches the web with the Mac's own search (Safari's search engine setting), in the default browser.
-enum WebSearch {
-    @MainActor
-    static func search(_ text: String) {
-        let query = String(text.prefix(500))
-        let pasteboard = NSPasteboard.withUniqueName()
-        pasteboard.declareTypes([.string], owner: nil)
-        pasteboard.setString(query, forType: .string)
-        if NSPerformService("Search With Google", pasteboard) { return }
-        var components = URLComponents(string: "https://www.google.com/search")!
-        components.queryItems = [URLQueryItem(name: "q", value: query)]
-        if let url = components.url { NSWorkspace.shared.open(url) }
     }
 }
 
@@ -143,15 +94,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
             return
         }
+        // For timing: SnipSnip --bench IMAGE times screen capture and both ways of running recognition.
+        if let flag = CommandLine.arguments.firstIndex(of: "--bench"), CommandLine.arguments.count > flag + 1 {
+            Task { @MainActor in await SelfTest.bench(path: CommandLine.arguments[flag + 1]); exit(0) }
+            return
+        }
         // For checking the look: SnipSnip --show-toast shows the "Copied" pill once at launch.
         if CommandLine.arguments.contains("--show-toast") {
             Task { @MainActor in
+                if CommandLine.arguments.contains("--pending") {
+                    Toast.showPending("Snipping…")
+                    try? await Task.sleep(for: .seconds(1.5))
+                }
+                if CommandLine.arguments.contains("--link") {
+                    Toast.show("Snipped a link", crab: .caught, tip: "github.com", action: Toast.Action(title: "Open") { "Opened ✓" })
+                    return
+                }
                 let which = CommandLine.arguments.contains("--sad") ? ToastCrab.sad : CommandLine.arguments.contains("--dance") ? .dance : .caught
                 Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .sad ? Quips.noText : "Snipped 12 words", crab: which,
                            tip: which == .dance ? Quips.crabSpotted : which == .caught ? "Tip: hold ⇧ while dragging for a one-liner" : nil,
                            action: which == .sad ? nil : Toast.Action(title: "One line") { "One line ✓" })
             }
         }
+        // Resting on a recent catch in the menu shows the whole snip beside it.
+        CatchPreview.shared.start()
         // Global shortcut: ⌘⇧2 works from any app.
         hotKey = HotKey(keyCode: HotKey.key2, modifiers: HotKey.commandShift) {
             CaptureCoordinator.shared.start()

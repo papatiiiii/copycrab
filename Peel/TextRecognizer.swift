@@ -4,15 +4,24 @@ import Vision
 /// Nothing leaves the Mac.
 enum TextRecognizer {
     static func recognize(_ image: CGImage, keepStructure: Bool) async throws -> StructuredText {
+        // Plain line reading runs off the main thread, at the same time as the document reader below.
+        let reading = Task.detached(priority: .userInitiated) { try recognizeLines(image) }
+
         // On macOS 26 and later, Apple's document reader can spot lists itself,
         // even when the bullet glyph is hard to read.
         if keepStructure, #available(macOS 26.0, *) {
-            if let structured = try? await DocumentReader.structure(of: image), structured.hasLists {
+            let started = Date.now
+            let structured = try? await DocumentReader.structure(of: image)
+            Timing.note("document reader", since: started)
+            if let structured, structured.hasLists {
+                reading.cancel()
                 return structured
             }
         }
 
-        let lines = try recognizeLines(image)
+        let started = Date.now
+        let lines = try await reading.value
+        Timing.note("line reader (extra wait)", since: started)
         if keepStructure {
             return ListDetector.structure(from: lines)
         }
@@ -20,7 +29,13 @@ enum TextRecognizer {
                               wraps: lines.isEmpty ? nil : [0: LineJoiner.wraps(lines)])
     }
 
-    private static func recognizeLines(_ image: CGImage) throws -> [ListDetector.Line] {
+    /// For --bench: the document reader on its own (nil before macOS 26).
+    static func documentReaderAlone(_ image: CGImage) async -> StructuredText? {
+        guard #available(macOS 26.0, *) else { return nil }
+        return try? await DocumentReader.structure(of: image)
+    }
+
+    nonisolated static func recognizeLines(_ image: CGImage) throws -> [ListDetector.Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = true
@@ -95,5 +110,19 @@ private enum DocumentReader {
             // Keep the original numbering; if it couldn't be read, count from 1.
             return trimmed.isEmpty ? "\(index + 1)." : trimmed
         }
+    }
+}
+
+import os
+
+/// Logs how long each step of a snip takes, so slow steps are easy to spot:
+///   log stream --predicate 'subsystem == "app.snipsnip"'
+enum Timing {
+    private static let log = Logger(subsystem: "app.snipsnip", category: "timing")
+
+    static func note(_ step: String, since start: Date) {
+        let ms = Int(Date.now.timeIntervalSince(start) * 1000)
+        log.notice("\(step, privacy: .public): \(ms) ms")
+        if CommandLine.arguments.contains("--bench") { print("  \(step): \(ms) ms") }
     }
 }

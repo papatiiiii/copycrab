@@ -11,8 +11,33 @@ enum Toast {
         let run: @MainActor () -> String
     }
 
+    private static var model: ToastModel?
+
+    /// Shows the notice straight away in a waiting state ("Snipping…"); the next `show` swaps its text
+    /// in place, so the result arrives in the same notice instead of a new one popping up.
+    static func showPending(_ message: String) {
+        show(message, crab: .snipping, pending: true)
+    }
+
     static func show(_ message: String, symbol: String = "", crab: ToastCrab? = nil, tip: String? = nil, action: Action? = nil) {
+        show(message, symbol: symbol, crab: crab, tip: tip, action: action, pending: false)
+    }
+
+    private static func show(_ message: String, symbol: String = "", crab: ToastCrab?, tip: String? = nil, action: Action? = nil, pending: Bool) {
+        let duration: Double = message.count > 24 ? 4 : (action != nil || tip != nil) ? 3 : 1.2
+        // A notice is waiting for this result: change it where it is.
+        if let model, model.isPending, let panel, panel.isVisible {
+            withAnimation(.snappy(duration: 0.28)) {
+                model.message = message; model.symbol = symbol; model.crab = crab
+                model.tip = tip; model.action = action; model.isPending = pending
+            }
+            model.remaining = duration
+            return
+        }
         panel?.orderOut(nil)
+        let newModel = ToastModel(message: message, symbol: symbol, crab: crab, tip: tip, action: action, isPending: pending)
+        newModel.remaining = duration
+        model = newModel
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // A fixed, roomy, see-through window with the notice sitting at its bottom centre.
@@ -20,7 +45,7 @@ enum Toast {
         // downwards afterwards and push the notice off the bottom of the screen.)
         let size = NSSize(width: 420, height: 150)   // also caps the notice at 380 pt wide
         let hover = ToastHover()
-        let host = FirstClickHostingView(rootView: ToastView(message: message, symbol: symbol, crab: crab, tip: tip, action: action, hover: hover, animate: !reduceMotion)
+        let host = FirstClickHostingView(rootView: ToastView(model: newModel, hover: hover, animate: !reduceMotion)
             .frame(width: size.width, height: size.height, alignment: .bottom))
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: size)
@@ -56,10 +81,11 @@ enum Toast {
         panel = newPanel
 
         // Stays up for a moment, and for as long as the pointer rests on it (then 1 s more).
-        var remaining: Double = message.count > 24 ? 4 : (action != nil || tip != nil) ? 3 : 1.2
+        // (A waiting notice doesn't count down, for up to 15 s.)
+        var waited = 0.0
         Task { @MainActor in
             let tick = 0.1
-            while remaining > 0 {
+            while newModel.remaining > 0 {
                 try? await Task.sleep(for: .seconds(tick))
                 guard panel === newPanel else { return }
                 // Where the notice is on screen (the view reports it in the window, top-left origin).
@@ -70,7 +96,8 @@ enum Toast {
                 if hover.isHovered != inside { hover.isHovered = inside }
                 // Only catches the mouse while hovered, so it never blocks clicks around it.
                 newPanel.ignoresMouseEvents = !inside
-                remaining = inside ? max(remaining, 1) : remaining - tick
+                if newModel.isPending, waited < 15 { waited += tick; continue }
+                newModel.remaining = inside ? max(newModel.remaining, 1) : newModel.remaining - tick
             }
             newPanel.ignoresMouseEvents = true
             NSAnimationContext.runAnimationGroup { context in
@@ -122,6 +149,23 @@ private struct NoticeButtonStyle: ButtonStyle {
     }
 }
 
+/// What the notice says. Changing it while the notice is up updates it in place.
+@MainActor
+final class ToastModel: ObservableObject {
+    @Published var message: String
+    @Published var symbol: String
+    @Published var crab: ToastCrab?
+    @Published var tip: String?
+    @Published var action: Toast.Action?
+    @Published var isPending: Bool
+    var remaining: Double = 0
+
+    init(message: String, symbol: String, crab: ToastCrab?, tip: String?, action: Toast.Action?, isPending: Bool) {
+        self.message = message; self.symbol = symbol; self.crab = crab
+        self.tip = tip; self.action = action; self.isPending = isPending
+    }
+}
+
 /// Shared between the notice window and its view: where the notice sits, and whether the pointer is on it.
 @MainActor
 final class ToastHover: ObservableObject {
@@ -135,16 +179,18 @@ private final class FirstClickHostingView<Content: View>: NSHostingView<Content>
 }
 
 struct ToastView: View {
-    let message: String
-    let symbol: String
-    var crab: ToastCrab?
-    var tip: String?
-    var action: Toast.Action?
+    @ObservedObject var model: ToastModel
     @ObservedObject var hover: ToastHover
     let animate: Bool
     @State private var confirmation: String?
     @State private var landed = false
     @State private var bounce = false
+
+    private var message: String { model.message }
+    private var symbol: String { model.symbol }
+    private var crab: ToastCrab? { model.crab }
+    private var tip: String? { model.tip }
+    private var action: Toast.Action? { model.action }
 
     /// "Copied" gets a blue symbol; other messages ("No text found") stay monochrome.
     private var isSuccess: Bool { symbol == "checkmark.circle.fill" || symbol == "list.bullet" }
@@ -162,7 +208,8 @@ struct ToastView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(confirmation ?? message)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(model.isPending ? .secondary : .primary)
+                    .contentTransition(.opacity)
                     .fixedSize(horizontal: false, vertical: true)
                 if let tip, confirmation == nil {
                     Text(tip)
@@ -231,6 +278,8 @@ enum ToastCrab: Equatable {
     case sad
     /// The easter egg: a claws-up shuffle.
     case dance
+    /// Busy reading: eyes on the work, claw clicking.
+    case snipping
 }
 
 /// The cursor's crab, in colour, as the notice's icon.
@@ -249,6 +298,8 @@ struct ToastCrabView: View {
         case .dance:
             let even = frame % 2 == 0
             return Pose(clawOpen: even, eyes: .happy, step: even ? 1 : 2, pawUp: true, lean: even ? -1 : 1)
+        case .snipping:
+            return Pose(clawOpen: frame % 2 == 0, eyes: .focused(dx: 0, dy: 1))
         }
     }
 
@@ -256,8 +307,17 @@ struct ToastCrabView: View {
         Image(nsImage: CrabCursor.badge(pose, height: 28))
             .offset(y: lift)
             .accessibilityHidden(true)
-            .task {
+            .task(id: kind) {
                 guard animate else { return }
+                if kind == .snipping {
+                    // Snip, snip… until the result arrives.
+                    while !Task.isCancelled {
+                        frame += 1
+                        try? await Task.sleep(for: .milliseconds(140))
+                    }
+                    return
+                }
+                frame = 0
                 try? await Task.sleep(for: .milliseconds(250))   // once the notice has landed
                 switch kind {
                 case .caught:
@@ -274,16 +334,18 @@ struct ToastCrabView: View {
                         try? await Task.sleep(for: .milliseconds(150))
                     }
                     withAnimation(.spring(duration: 0.25)) { lift = 0 }
+                case .snipping: break
                 }
             }
     }
 }
 
 /// The system's frosted material, kept in its active look although the toast window never is.
-private struct ActiveMaterial: NSViewRepresentable {
+struct ActiveMaterial: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .popover
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .popover
+        view.material = material
         view.blendingMode = .behindWindow
         view.state = .active
         return view

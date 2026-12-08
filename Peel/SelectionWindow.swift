@@ -165,11 +165,11 @@ final class SelectionView: NSView {
             clawOpen = false
             gaze = .happy
             isBlinking = false
-            // One last snip, then the capture goes ahead (the crab shows up again in the notice).
+            // No waiting: the crab carries on in the notice, which appears right away.
             let select = onSelect
             let asOneLine = event.modifierFlags.contains(.shift)
             updateCursor()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { select?(rect, asOneLine) }
+            select?(rect, asOneLine)
         } else {
             startPoint = nil
             currentPoint = nil

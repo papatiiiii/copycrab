@@ -24,17 +24,12 @@ final class CaptureHistory: ObservableObject {
         }
 
         /// The first web link in the snip, if there is one.
-        var link: URL? {
-            let text = result.plainText(lineBreaks: .keep)
-            guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
-            return detector.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))?.url
-                .flatMap { ["http", "https"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil }
-        }
+        var link: URL? { LinkSnip.firstLink(in: result.plainText(lineBreaks: .keep)) }
 
-        /// The whole snip for the tooltip (up to ~300 characters, line breaks kept).
+        /// The whole snip for the preview beside the menu (up to ~400 characters, line breaks kept).
         var preview: String {
-            let text = result.plainText(lineBreaks: Prefs.lineBreaks)
-            return text.count > 300 ? String(text.prefix(300)) + "…" : text
+            let text = result.plainText(lineBreaks: .keep)
+            return text.count > 400 ? String(text.prefix(400)) + "…" : text
         }
 
         /// A short line for the menu: the first words, without bullets or numbers,

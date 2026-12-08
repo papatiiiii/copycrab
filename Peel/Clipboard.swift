@@ -1,6 +1,13 @@
 import AppKit
 
 enum Clipboard {
+    /// Puts a plain string on the clipboard (a cleaned-up web address, for instance).
+    @MainActor
+    static func write(_ string: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(string, forType: .string)
+    }
+
     /// Puts plain text on the clipboard, plus a rich version when there's a list,
     /// so each app picks the best format it understands.
     @MainActor

@@ -25,4 +25,40 @@ enum SelfTest {
             }
         }
     }
+
+    /// Times each step: the screen capture (cold and prepared ahead), then recognition the old way
+    /// (document reader, then line reader) against the new way (both at once).
+    @MainActor
+    static func bench(path: String) async {
+        guard let image = NSImage(contentsOfFile: path)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            print("Couldn't open \(path)"); return
+        }
+        func ms(_ start: Date) -> Int { Int(Date.now.timeIntervalSince(start) * 1000) }
+        let screen = NSScreen.main!
+        let region = ScreenRegion(displayID: screen.displayID, rect: CGRect(x: 200, y: 200, width: 700, height: 300),
+                                  scale: screen.backingScaleFactor)
+        _ = await TextRecognizer.documentReaderAlone(image)   // warm up
+        _ = try? TextRecognizer.recognizeLines(image)
+        for round in 1...3 {
+            print("round \(round)")
+            var t = Date.now
+            _ = try? await ScreenGrabber.capture(region)
+            print("  capture, asking for displays after let go: \(ms(t)) ms")
+            ScreenGrabber.prepare()
+            try? await Task.sleep(for: .milliseconds(300))   // as if you were still dragging
+            t = Date.now
+            _ = try? await ScreenGrabber.capture(region)
+            print("  capture, displays asked while dragging: \(ms(t)) ms")
+            t = Date.now
+            _ = await TextRecognizer.documentReaderAlone(image)
+            let doc = ms(t)
+            t = Date.now
+            _ = try? TextRecognizer.recognizeLines(image)
+            let lines = ms(t)
+            print("  old: document reader \(doc) ms + line reader \(lines) ms = \(doc + lines) ms")
+            t = Date.now
+            _ = try? await TextRecognizer.recognize(image, keepStructure: true)
+            print("  new: both at once = \(ms(t)) ms")
+        }
+    }
 }

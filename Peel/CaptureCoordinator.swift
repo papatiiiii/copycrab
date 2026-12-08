@@ -24,6 +24,7 @@ final class CaptureCoordinator {
         previousApp = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
         CrabCursor.cursor(CrabCursor.Pose()).push()
+        ScreenGrabber.prepare()
         for screen in NSScreen.screens {
             let window = SelectionWindow(
                 screen: screen,
@@ -63,7 +64,11 @@ final class CaptureCoordinator {
     }
 
     private func finish(rect: CGRect, on screen: NSScreen, oneLine: Bool) {
+        let letGo = Date.now
         dismissOverlays()
+        // The notice appears the moment you let go and fills in when the text is read.
+        Toast.showPending(oneLine ? "Snipping a one-liner…" : "Snipping…")
+        Timing.note("overlay gone, notice up", since: letGo)
 
         let region = ScreenRegion(
             displayID: screen.displayID,
@@ -79,23 +84,36 @@ final class CaptureCoordinator {
 
         Task {
             do {
+                var step = Date.now
                 let image = try await ScreenGrabber.capture(region)
+                Timing.note("screen capture", since: step)
+                step = Date.now
                 let result = try await TextRecognizer.recognize(image, keepStructure: Prefs.keepStructure)
+                Timing.note("text recognition", since: step)
+                defer { Timing.note("let go → result in notice", since: letGo) }
                 guard !result.isEmpty else {
                     Toast.show(Quips.noText, crab: .sad)
                     return
                 }
                 let mode: LineBreaks = oneLine ? .join : Prefs.lineBreaks
-                Clipboard.write(result, lineBreaks: mode)
                 CaptureHistory.shared.add(result)
                 CrabStats.shared.add(result)
+                if Prefs.playSound { NSSound(named: "Pop")?.play() }
+                // A snip that is just a web address: copy it stitched back together and offer to open it.
+                if let link = LinkSnip.link(in: result) {
+                    Clipboard.write(link.text)
+                    Toast.show("Snipped a link", crab: .caught, tip: link.domain, action: Self.open(link.url, title: "Open"))
+                    return
+                }
+                step = Date.now
+                Clipboard.write(result, lineBreaks: mode)
+                Timing.note("clipboard write", since: step)
                 // Easter egg: snip the word "crab" and the crab in the notice dances. The notice still says
                 // what was copied; the reason for the dance is just the small second line.
                 let aboutCrabs = result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil
                 Toast.show(oneLine ? "Snipped as a one-liner" : Quips.copied(result), crab: aboutCrabs ? .dance : .caught,
                            tip: aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine),
-                           action: Self.otherVersion(of: result, copiedAs: mode))
-                if Prefs.playSound { NSSound(named: "Pop")?.play() }
+                           action: Self.noticeAction(for: result, copiedAs: mode))
             } catch {
                 Toast.show(Quips.failed, symbol: "exclamationmark.triangle")
             }
@@ -104,6 +122,16 @@ final class CaptureCoordinator {
 }
 
 extension CaptureCoordinator {
+    /// The notice's button: switch the line breaks if that matters, otherwise open a link the snip contains.
+    static func noticeAction(for result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {
+        if let other = otherVersion(of: result, copiedAs: mode) { return other }
+        return LinkSnip.firstLink(in: result.plainText(lineBreaks: .keep)).map { open($0, title: "Open link") }
+    }
+
+    static func open(_ url: URL, title: String) -> Toast.Action {
+        Toast.Action(title: title) { NSWorkspace.shared.open(url); return "Opened ✓" }
+    }
+
     /// The notice's quick fix: "One line" if what was copied has line breaks, "Keep lines" if they were joined.
     static func otherVersion(of result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {
         if result.hasLineBreaks(mode) {
