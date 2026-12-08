@@ -60,27 +60,47 @@ private struct ToastView: View {
     let animate: Bool
     @State private var shown = false
 
+    /// "Copied" gets blue glass; other messages ("No text found") stay neutral.
+    private var isSuccess: Bool { symbol == "checkmark.circle.fill" || symbol == "list.bullet" }
+
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color(nsColor: .systemBlue))
             Text(message)
                 .font(.system(size: 13, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(isSuccess ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
         .frame(maxWidth: 340)
         .padding(.leading, 14)
         .padding(.trailing, 16)
         .padding(.vertical, 9)
-        .background(.regularMaterial, in: Capsule(style: .continuous))
-        .overlay(Capsule(style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+        .modifier(Glass(blue: isSuccess))
         .scaleEffect(shown || !animate ? 1 : 0.94)
         .padding(20)   // room for the shadow
         .onAppear {
             withAnimation(.spring(duration: 0.28, bounce: 0.25)) { shown = true }
+        }
+    }
+}
+
+/// Glass behind the pill: Liquid Glass on macOS 26, a frosted pill before that. Blue for "Copied".
+private struct Glass: ViewModifier {
+    let blue: Bool
+    private var tint: Color { Color(nsColor: .systemBlue).opacity(0.85) }
+
+    func body(content: Content) -> some View {
+        if #available(macOS 26.0, *) {
+            content
+                .glassEffect(blue ? .regular.tint(tint) : .regular, in: Capsule(style: .continuous))
+                .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+        } else {
+            content
+                .background(.ultraThinMaterial, in: Capsule(style: .continuous))
+                .background(blue ? Color(nsColor: .systemBlue).opacity(0.6) : .clear, in: Capsule(style: .continuous))
+                .overlay(Capsule(style: .continuous).strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
         }
     }
 }
