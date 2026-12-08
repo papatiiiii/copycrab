@@ -83,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--show-toast") {
             Task { @MainActor in
                 let which = CommandLine.arguments.contains("--sad") ? ToastCrab.sad : CommandLine.arguments.contains("--dance") ? .dance : .caught
-                Toast.show(which == .dance ? Quips.crabSpotted : which == .sad ? Quips.noText : "Snipped!", crab: which)
+                Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .dance ? Quips.crabSpotted : which == .sad ? Quips.noText : "Snipped!", crab: which)
             }
         }
         // Global shortcut: ⌘⇧2 works from any app.

@@ -9,8 +9,13 @@ enum Toast {
         panel?.orderOut(nil)
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let host = NSHostingView(rootView: ToastView(message: message, symbol: symbol, crab: crab, animate: !reduceMotion))
-        let size = host.fittingSize
+        // A fixed, roomy, see-through window with the notice sitting at its bottom centre.
+        // (Measuring the notice to size the window wasn't reliable: the window could grow
+        // downwards afterwards and push the notice off the bottom of the screen.)
+        let size = NSSize(width: 420, height: 150)   // also caps the notice at 380 pt wide
+        let host = NSHostingView(rootView: ToastView(message: message, symbol: symbol, crab: crab, animate: !reduceMotion)
+            .frame(width: size.width, height: size.height, alignment: .bottom))
+        host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: size)
 
         let newPanel = NSPanel(
@@ -29,7 +34,9 @@ enum Toast {
 
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         if let area = screen?.visibleFrame {
-            newPanel.setFrameOrigin(NSPoint(x: area.midX - size.width / 2, y: area.minY + 72))
+            // Bottom centre of the screen you're working on, clear of the Dock.
+            // The notice itself ends up ~48 pt above the bottom (its view keeps 28 pt below it for the shadow).
+            newPanel.setFrameOrigin(NSPoint(x: area.midX - size.width / 2, y: area.minY + 20))
         }
 
         newPanel.alphaValue = 0
@@ -86,7 +93,6 @@ struct ToastView: View {
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: 340)
         .padding(.leading, crab == nil ? 14 : 10)
         .padding(.trailing, 20)
         .padding(.vertical, 12)
