@@ -47,6 +47,12 @@ enum Toast {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = reduceMotion ? 0.1 : 0.3
                 newPanel.animator().alphaValue = 0
+                if !reduceMotion {
+                    // Leaves with a small drop.
+                    var origin = newPanel.frame.origin
+                    origin.y -= 6
+                    newPanel.animator().setFrameOrigin(origin)
+                }
             } completionHandler: {
                 newPanel.orderOut(nil)
             }
@@ -58,74 +64,62 @@ struct ToastView: View {
     let message: String
     let symbol: String
     let animate: Bool
-    @State private var shown = false
+    @State private var landed = false
+    @State private var bounce = false
 
-    /// "Copied" gets blue glass; other messages ("No text found") stay neutral.
+    /// "Copied" gets a blue symbol; other messages ("No text found") stay monochrome.
     private var isSuccess: Bool { symbol == "checkmark.circle.fill" || symbol == "list.bullet" }
 
     var body: some View {
-        HStack(spacing: 8) {
+        let shape = Capsule(style: .continuous)
+        HStack(spacing: 7) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .bold))
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(isSuccess ? Color(nsColor: .systemBlue) : .secondary)
+                .symbolRenderingMode(.hierarchical)
+                .symbolEffect(.bounce, value: bounce)
             Text(message)
                 .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(isSuccess ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-        .shadow(color: isSuccess ? Color(red: 0.03, green: 0.10, blue: 0.45).opacity(0.5) : .clear, radius: 0.5, y: 0.5)
         .frame(maxWidth: 340)
-        .padding(.leading, 12)
-        .padding(.trailing, 14)
-        .padding(.vertical, 7)
-        .modifier(Glass(blue: isSuccess))
-        .scaleEffect(shown || !animate ? 1 : 0.94)
-        .padding(20)   // room for the shadow
+        .padding(.leading, 11)
+        .padding(.trailing, 15)
+        .padding(.vertical, 8)
+        // The same frosted material as macOS menus and popovers, following light and dark mode.
+        .background(ActiveMaterial().clipShape(shape))
+        .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
+        // Landing: rises a little from below and settles with a soft spring.
+        .offset(y: landed || !animate ? 0 : 14)
+        .scaleEffect(landed || !animate ? 1 : 0.9, anchor: .bottom)
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 28)   // room for the shadow and the rise
         .onAppear {
-            withAnimation(.spring(duration: 0.28, bounce: 0.25)) { shown = true }
+            if animate {
+                withAnimation(.spring(duration: 0.38, bounce: 0.3)) { landed = true }
+                // The checkmark gives a little bounce just after the pill lands.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(260))
+                    bounce.toggle()
+                }
+            } else {
+                landed = true
+            }
         }
     }
 }
 
-/// Glass behind the pill. "Copied" is blue glass: a see-through blue body, a bright sheen
-/// across the top and a fine light rim. Drawn by hand so it looks the same in any window.
-struct Glass: ViewModifier {
-    let blue: Bool
-
-    func body(content: Content) -> some View {
-        let shape = Capsule(style: .continuous)
-        if blue {
-            content
-                .background {
-                    ZStack {
-                        // Deep, rich blue body.
-                        shape.fill(LinearGradient(
-                            colors: [Color(red: 0.20, green: 0.40, blue: 0.98),
-                                     Color(red: 0.09, green: 0.22, blue: 0.80)],
-                            startPoint: .top, endPoint: .bottom))
-                        // The glass: a lighter, slightly inset layer with a soft glow from the top.
-                        shape.inset(by: 2.5)
-                            .fill(RadialGradient(
-                                colors: [Color(red: 0.62, green: 0.80, blue: 1.0).opacity(0.45),
-                                         Color(red: 0.45, green: 0.65, blue: 1.0).opacity(0.10)],
-                                center: .top, startRadius: 0, endRadius: 70))
-                        // A soft white sheen over the top part.
-                        shape.inset(by: 1).fill(LinearGradient(
-                            stops: [.init(color: .white.opacity(0.28), location: 0),
-                                    .init(color: .clear, location: 0.48)],
-                            startPoint: .top, endPoint: .bottom))
-                        shape.inset(by: 2.5)
-                            .strokeBorder(LinearGradient(
-                                colors: [.white.opacity(0.65), Color(red: 0.7, green: 0.85, blue: 1.0).opacity(0.15)],
-                                startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
-                    }
-                }
-                .overlay(shape.strokeBorder(Color(red: 0.05, green: 0.14, blue: 0.55).opacity(0.6), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
-        } else {
-            content
-                .background(.regularMaterial, in: shape)
-                .overlay(shape.strokeBorder(.white.opacity(0.25), lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
-        }
+/// The system's frosted material, kept in its active look although the toast window never is.
+private struct ActiveMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .popover
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
     }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
