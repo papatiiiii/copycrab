@@ -13,6 +13,30 @@ final class CaptureHistory: ObservableObject {
         var result: StructuredText
         var date: Date
 
+        /// When it was snipped, short and quiet: "just now", "2 min ago", "1 hr ago", or the day.
+        var whenSnipped: String {
+            let seconds = Date.now.timeIntervalSince(date)
+            if seconds < 60 { return "just now" }
+            if seconds < 3600 { return "\(Int(seconds / 60)) min ago" }
+            if Calendar.current.isDateInToday(date) { return "\(Int(seconds / 3600)) hr ago" }
+            if Calendar.current.isDateInYesterday(date) { return "yesterday" }
+            return date.formatted(.dateTime.weekday(.wide))
+        }
+
+        /// The first web link in the snip, if there is one.
+        var link: URL? {
+            let text = result.plainText(lineBreaks: .keep)
+            guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
+            return detector.firstMatch(in: text, range: NSRange(text.startIndex..., in: text))?.url
+                .flatMap { ["http", "https"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil }
+        }
+
+        /// The whole snip for the tooltip (up to ~300 characters, line breaks kept).
+        var preview: String {
+            let text = result.plainText(lineBreaks: Prefs.lineBreaks)
+            return text.count > 300 ? String(text.prefix(300)) + "…" : text
+        }
+
         /// A short line for the menu: the first words, without bullets or numbers,
         /// cut at a word so the menu stays narrow.
         var title: String {

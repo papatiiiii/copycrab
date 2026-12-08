@@ -31,7 +31,7 @@ struct MenuContent: View {
     }
 
     var body: some View {
-        Button("Capture Text") {
+        Button("Snip Text") {
             CaptureCoordinator.shared.start()
         }
         .keyboardShortcut("2", modifiers: [.command, .shift])
@@ -41,11 +41,7 @@ struct MenuContent: View {
             Divider()
             Section(catchOfTheDay.title) {
                 ForEach(catchOfTheDay.entries) { entry in
-                    Button(entry.title) {
-                        Clipboard.write(entry.result, lineBreaks: Prefs.lineBreaks)
-                        Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", crab: .caught,
-                                   action: CaptureCoordinator.otherVersion(of: entry.result, copiedAs: Prefs.lineBreaks))
-                    }
+                    CatchRow(entry: entry)
                 }
                 Button("Clear History") { history.clear() }
             }
@@ -68,6 +64,73 @@ struct MenuContent: View {
             NSApp.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+}
+
+/// One recent catch in the menu. A click copies it. Holding ⌥ turns the row into "Copy as One Line",
+/// holding ⌘ into "Open Link" (or "Search the Web" when there's no link). Hovering shows the whole snip,
+/// with those two hints at the end.
+struct CatchRow: View {
+    let entry: CaptureHistory.Entry
+
+    var body: some View {
+        let row = Button {
+            Clipboard.write(entry.result, lineBreaks: Prefs.lineBreaks)
+            Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", crab: .caught,
+                       action: CaptureCoordinator.otherVersion(of: entry.result, copiedAs: Prefs.lineBreaks))
+        } label: {
+            // macOS shows the second line as a small grey subtitle.
+            Text(entry.title)
+            Text(entry.whenSnipped)
+        }
+        .help(entry.preview + "\n\n⌥ copy as one line   ⌘ " + (entry.link != nil ? "open link" : "search the web"))
+
+        if #available(macOS 15.0, *) {
+            row
+                .modifierKeyAlternate(.option) {
+                    Button {
+                        Clipboard.write(entry.result, lineBreaks: .join)
+                        Toast.show("Copied as a one-liner", crab: .caught)
+                    } label: {
+                        Text("Copy as One Line")
+                        Text(entry.title)
+                    }
+                }
+                .modifierKeyAlternate(.command) {
+                    if let link = entry.link {
+                        Button {
+                            NSWorkspace.shared.open(link)
+                        } label: {
+                            Text("Open Link")
+                            Text(link.host() ?? link.absoluteString)
+                        }
+                    } else {
+                        Button {
+                            WebSearch.search(entry.result.plainText(lineBreaks: .join))
+                        } label: {
+                            Text("Search the Web")
+                            Text(entry.title)
+                        }
+                    }
+                }
+        } else {
+            row
+        }
+    }
+}
+
+/// Searches the web with the Mac's own search (Safari's search engine setting), in the default browser.
+enum WebSearch {
+    @MainActor
+    static func search(_ text: String) {
+        let query = String(text.prefix(500))
+        let pasteboard = NSPasteboard.withUniqueName()
+        pasteboard.declareTypes([.string], owner: nil)
+        pasteboard.setString(query, forType: .string)
+        if NSPerformService("Search With Google", pasteboard) { return }
+        var components = URLComponents(string: "https://www.google.com/search")!
+        components.queryItems = [URLQueryItem(name: "q", value: query)]
+        if let url = components.url { NSWorkspace.shared.open(url) }
     }
 }
 
