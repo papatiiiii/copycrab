@@ -23,10 +23,11 @@ func drawCrab(_ c: CGContext) {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 18 + (x - 18) * m, y: y) }
         // Arm up to the claw.
         c.setLineWidth(2.6)
-        c.move(to: pt(11.5, 17.5)); c.addQuadCurve(to: pt(7, 10), control: pt(7.5, 16)); c.strokePath()
+        // Elbows bend outward, so the arms curve like ( ) rather than standing straight up.
+        c.move(to: pt(10, 19)); c.addQuadCurve(to: pt(4.8, 13.5), control: pt(3.4, 19.6)); c.strokePath()
         // Claw: round with a V opening up and slightly inward.
-        let facing: CGFloat = m == 1 ? -.pi / 2 + 0.45 : -.pi / 2 - 0.45
-        claw(c, pt(6.6, 7.6), 4.4, facing: facing, open: 0.85)
+        let facing: CGFloat = m == 1 ? -.pi / 2 + 0.55 : -.pi / 2 - 0.55
+        claw(c, pt(5.2, 11.4), 4.1, facing: facing, open: 0.85)
         // Legs.
         c.setLineWidth(2.4)
         c.move(to: pt(10.5, 23)); c.addQuadCurve(to: pt(5, 28.5), control: pt(5.5, 23.5)); c.strokePath()
@@ -45,7 +46,7 @@ func drawCrab(_ c: CGContext) {
 
 
 /// The artwork's bounds on the grid.
-let bounds = CGRect(x: 1.4, y: 2.6, width: 33.2, height: 29.6)
+let bounds = CGRect(x: 0.6, y: 7, width: 34.8, height: 25.2)
 let widthPoints = (heightPoints * bounds.width / bounds.height).rounded()
 
 func draw(_ c: CGContext, pxHeight: CGFloat, pxWidth: CGFloat) {
