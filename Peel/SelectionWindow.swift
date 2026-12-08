@@ -63,6 +63,7 @@ final class SelectionView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        scheduleBlink()
         if let window, bounds.contains(window.mouseLocationOutsideOfEventStream) {
             hoverPoint = window.mouseLocationOutsideOfEventStream
         }
@@ -90,16 +91,24 @@ final class SelectionView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        if lastDragPoint == nil { lastDragPoint = currentPoint }
         if let last = currentPoint { snipDistance += hypot(point.x - last.x, point.y - last.y) }
         currentPoint = point
-        // The crab snips as you drag: claw shut for every other stretch of ~14 points.
-        if !CrabCursor.reduceMotion {
-            setCursor(Int(snipDistance / 14) % 2 == 1 ? CrabCursor.shut : CrabCursor.open)
+        // The crab snips as you drag (claw shut every other ~14 points) and watches where you're going.
+        if !CrabCursor.reduceMotion, let last = lastDragPoint {
+            clawOpen = Int(snipDistance / 14) % 2 == 0
+            gaze = CrabCursor.eyes(lookingAlong: point.x - last.x, -(point.y - last.y))
+            updateCursor()
             restTimer?.invalidate()
             restTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.setCursor(CrabCursor.open) }
+                MainActor.assumeIsolated {
+                    self?.clawOpen = true
+                    self?.gaze = CrabCursor.restingEyes
+                    self?.updateCursor()
+                }
             }
         }
+        lastDragPoint = point
         needsDisplay = true
     }
 
@@ -108,7 +117,10 @@ final class SelectionView: NSView {
         restTimer?.invalidate()
         if let rect = selection, rect.width > 4, rect.height > 4 {
             // One last snip, then the capture goes ahead.
-            setCursor(CrabCursor.shut)
+            clawOpen = false
+            gaze = .happy
+            isBlinking = false
+            updateCursor()
             let select = onSelect
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { select?(rect) }
         } else {
@@ -169,24 +181,40 @@ final class SelectionView: NSView {
 
     // MARK: The crab cursor
 
-    private var cursor: NSCursor = CrabCursor.open
+    private var cursor = CrabCursor.cursor(clawOpen: true, eyes: CrabCursor.restingEyes)
+    private var clawOpen = true
+    private var gaze = CrabCursor.restingEyes
+    private var isBlinking = false
     private var snipDistance: CGFloat = 0
+    private var lastDragPoint: CGPoint?
     private var restTimer: Timer?
+    private var blinkTimer: Timer?
 
-    private func setCursor(_ new: NSCursor) {
+    private func updateCursor() {
+        let eyes = isBlinking && gaze != .happy ? .blink : gaze
+        let new = CrabCursor.cursor(clawOpen: clawOpen, eyes: eyes)
         guard new !== cursor else { return }
         cursor = new
-        new.set()
+        if window?.isVisible == true { new.set() }
+    }
+
+    /// Every few seconds the crab blinks. Stops by itself once the capture is over.
+    private func scheduleBlink() {
+        guard !CrabCursor.reduceMotion else { return }
+        blinkTimer?.invalidate()
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: .random(in: 2.5...4.5), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.window?.isVisible == true else { return }
+                self.isBlinking = true
+                self.updateCursor()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) { [weak self] in
+                    guard let self else { return }
+                    self.isBlinking = false
+                    self.updateCursor()
+                    self.scheduleBlink()
+                }
+            }
+        }
     }
 }
 
-
-/// SnipSnip's capture cursor: a little crab whose big claw snips. You aim with the claw's mouth.
-@MainActor
-enum CrabCursor {
-    /// Where the big claw's mouth sits in the 32 × 32 pt image (see tools/make-crab-cursor.swift).
-    private static let hotSpot = NSPoint(x: 4.5, y: 5.5)
-    static let open = NSCursor(image: NSImage(named: "CrabOpen") ?? NSImage(), hotSpot: hotSpot)
-    static let shut = NSCursor(image: NSImage(named: "CrabShut") ?? NSImage(), hotSpot: hotSpot)
-    static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-}

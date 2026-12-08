@@ -1,0 +1,148 @@
+import AppKit
+
+/// SnipSnip's capture cursor: a little crab whose big claw snips. You aim with the claw's mouth.
+/// Drawn in code (not from image files) so every pose — claw, gaze, blink — stays sharp at any scale.
+@MainActor
+enum CrabCursor {
+    enum Eyes: Hashable {
+        /// Pupils shifted towards a direction: dx, dy in -1...1 (y pointing down).
+        case look(dx: Int, dy: Int)
+        case blink
+        /// Happy squint ^ ^, just after a snip.
+        case happy
+    }
+
+    static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    /// Looking up-left at where you aim.
+    static let restingEyes = Eyes.look(dx: -1, dy: -1)
+
+    /// Where the big claw's mouth sits, in points from the image's top-left (32 × 32 pt image).
+    private static let hotSpot = NSPoint(x: 4.5, y: 5.5)
+    private static var cache: [String: NSCursor] = [:]
+
+    static func cursor(clawOpen: Bool, eyes: Eyes) -> NSCursor {
+        let key = "\(clawOpen)-\(eyes)"
+        if let cached = cache[key] { return cached }
+        let image = NSImage(size: NSSize(width: 32, height: 32))
+        for scale in [1, 2, 3] {
+            image.addRepresentation(CrabArt.bitmap(clawOpen: clawOpen, eyes: eyes, pixels: 32 * scale))
+        }
+        let cursor = NSCursor(image: image, hotSpot: hotSpot)
+        cache[key] = cursor
+        return cursor
+    }
+
+    /// Turns a drag movement into a gaze direction.
+    static func eyes(lookingAlong dx: CGFloat, _ dy: CGFloat) -> Eyes {
+        guard hypot(dx, dy) > 0.5 else { return restingEyes }
+        let angle = atan2(dy, dx)
+        let step = Int((angle / (.pi / 4)).rounded())   // 8 directions
+        let directions = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
+        let (x, y) = directions[(step + 8) % 8]
+        return .look(dx: x, dy: y)
+    }
+}
+
+/// The drawing itself, on a 64-unit grid with y pointing down. Also used by tools/make-crab-cursor.swift.
+enum CrabArt {
+    static let grid: CGFloat = 64
+    static let coral = CGColor(srgbRed: 1.0, green: 0.36, blue: 0.27, alpha: 1)
+    static let black = CGColor(gray: 0.05, alpha: 1)
+    static let white = CGColor(gray: 1, alpha: 1)
+    static let line: CGFloat = 3.0          // black outline
+    static let halo: CGFloat = line + 5.0   // white sticker outline behind it
+    static let eyeCentres = [CGPoint(x: 33, y: 28.5), CGPoint(x: 44, y: 28.5)]
+
+    static func bitmap(clawOpen: Bool, eyes: CrabCursor.Eyes, pixels: Int) -> NSBitmapImageRep {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
+                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                   bytesPerRow: 0, bitsPerPixel: 0)!
+        let c = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+        c.translateBy(x: 0, y: CGFloat(pixels))
+        c.scaleBy(x: CGFloat(pixels) / grid, y: -CGFloat(pixels) / grid)
+        draw(clawOpen: clawOpen, eyes: eyes, in: c)
+        rep.size = NSSize(width: 32, height: 32)   // set after drawing, so the context above isn't pre-scaled
+        return rep
+    }
+
+    /// A claw: a round mitten with a V-shaped mouth facing `facing` (radians), open by `open` radians.
+    private static func claw(center c: CGPoint, radius r: CGFloat, facing: CGFloat, open: CGFloat) -> CGPath {
+        let p = CGMutablePath()
+        p.move(to: c)
+        p.addArc(center: c, radius: r, startAngle: facing + open / 2, endAngle: facing - open / 2 + 2 * .pi, clockwise: false)
+        p.closeSubpath()
+        return p
+    }
+
+    private static func parts(clawOpen open: Bool) -> [(CGPath, fill: CGColor?)] {
+        var parts: [(CGPath, fill: CGColor?)] = []
+        let legs = CGMutablePath()
+        for (a, b) in [((29.0, 50.0), (23.0, 58.0)), ((38.0, 52.0), (36.0, 60.0)), ((49.0, 50.0), (54.0, 57.0))] {
+            legs.move(to: CGPoint(x: a.0, y: a.1)); legs.addLine(to: CGPoint(x: b.0, y: b.1))
+        }
+        parts.append((legs, nil))
+        let arms = CGMutablePath()
+        arms.move(to: CGPoint(x: 28, y: 40)); arms.addLine(to: CGPoint(x: 20, y: 27))
+        arms.move(to: CGPoint(x: 50, y: 39)); arms.addLine(to: CGPoint(x: 54, y: 34))
+        parts.append((arms, nil))
+        parts.append((CGPath(ellipseIn: CGRect(x: 23, y: 33, width: 32, height: 20), transform: nil), coral))
+        parts.append((claw(center: CGPoint(x: 55.5, y: 31), radius: 6, facing: -.pi / 2.6, open: open ? 0.9 : 0.25), coral))
+        // Big claw, mouth facing up-left: that's where you aim.
+        parts.append((claw(center: CGPoint(x: 17, y: 19), radius: 11.5, facing: -.pi * 0.75, open: open ? 0.75 : 0.12), coral))
+        for e in eyeCentres {
+            let white: CGColor? = CrabArt.white
+            parts.append((CGPath(ellipseIn: CGRect(x: e.x - 5, y: e.y - 5.5, width: 10, height: 11), transform: nil), white))
+        }
+        return parts
+    }
+
+    static func draw(clawOpen: Bool, eyes: CrabCursor.Eyes, in c: CGContext) {
+        c.setLineCap(.round); c.setLineJoin(.round)
+        let parts = parts(clawOpen: clawOpen)
+        // White sticker outline around everything.
+        for (path, fill) in parts {
+            c.addPath(path); c.setStrokeColor(white); c.setLineWidth(halo); c.strokePath()
+            if fill != nil { c.addPath(path); c.setFillColor(white); c.fillPath() }
+        }
+        // Fills, then black outlines, part by part (later parts sit on top).
+        for (path, fill) in parts {
+            if let fill { c.addPath(path); c.setFillColor(fill); c.fillPath() }
+            c.addPath(path); c.setStrokeColor(black); c.setLineWidth(line); c.strokePath()
+        }
+
+        // Eyes.
+        c.setFillColor(black); c.setStrokeColor(black)
+        switch eyes {
+        case .look(let dx, let dy):
+            let shift = CGFloat(1.7)
+            let length = hypot(CGFloat(dx), CGFloat(dy))
+            let ox = length > 0 ? CGFloat(dx) / length * shift : 0
+            let oy = length > 0 ? CGFloat(dy) / length * shift : 0
+            for e in eyeCentres {
+                c.fillEllipse(in: CGRect(x: e.x + ox - 2.6, y: e.y + oy - 2.8, width: 5.2, height: 5.6))
+            }
+        case .blink:
+            // Lids closed: a coral cover with a black lash line.
+            for e in eyeCentres {
+                let lid = CGRect(x: e.x - 5, y: e.y - 5.5, width: 10, height: 11)
+                c.addEllipse(in: lid); c.setFillColor(coral); c.fillPath()
+                c.addEllipse(in: lid); c.setLineWidth(line); c.strokePath()
+                c.move(to: CGPoint(x: e.x - 3.2, y: e.y + 0.5)); c.addLine(to: CGPoint(x: e.x + 3.2, y: e.y + 0.5))
+                c.setLineWidth(2.2); c.strokePath()
+            }
+            c.setFillColor(black)
+        case .happy:
+            for e in eyeCentres {
+                c.move(to: CGPoint(x: e.x - 3, y: e.y + 1.5))
+                c.addLine(to: CGPoint(x: e.x, y: e.y - 1.8))
+                c.addLine(to: CGPoint(x: e.x + 3, y: e.y + 1.5))
+                c.setLineWidth(2.2); c.strokePath()
+            }
+        }
+
+        // Smile.
+        c.setStrokeColor(black); c.setLineWidth(2.4)
+        c.addArc(center: CGPoint(x: 39, y: 41), radius: 4, startAngle: 0.35, endAngle: .pi - 0.35, clockwise: false)
+        c.strokePath()
+    }
+}
