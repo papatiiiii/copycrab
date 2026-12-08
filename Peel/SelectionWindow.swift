@@ -237,16 +237,27 @@ final class SelectionView: NSView {
         }
     }
 
-    /// "one line", in black with a white outline (like the crab), just below the crab.
+    /// A tiny dark "one line" pill, tucked just right of the crab, level with its body.
     private func drawOneLineTag() {
         guard oneLine, let point = currentPoint ?? hoverPoint else { return }
-        let font = NSFont.systemFont(ofSize: 12, weight: .bold)
-        let text = "one line"
-        let origin = NSPoint(x: (point.x + 26).rounded(), y: (point.y - 44).rounded())
-        (text as NSString).draw(at: origin, withAttributes: [
-            .font: font, .strokeColor: NSColor.white, .strokeWidth: 7.0,
-        ])
-        (text as NSString).draw(at: origin, withAttributes: [.font: font, .foregroundColor: NSColor.black])
+        let text = "one line" as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10.5, weight: .semibold), .foregroundColor: NSColor.white,
+        ]
+        let textSize = text.size(withAttributes: attributes)
+        let scale = window?.backingScaleFactor ?? 1
+        func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
+        let size = NSSize(width: snap(textSize.width + 10), height: snap(textSize.height + 4))
+        // The crab's little claw ends ~25 pt right of the aim point, its body centre ~16 pt below.
+        let pill = NSRect(x: snap(point.x + 28), y: snap(point.y - 16 - size.height / 2), width: size.width, height: size.height)
+        let shape = NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2)
+        NSColor(white: 0.08, alpha: 0.9).setFill()
+        shape.fill()
+        let border = NSBezierPath(roundedRect: pill.insetBy(dx: 0.25, dy: 0.25), xRadius: pill.height / 2 - 0.25, yRadius: pill.height / 2 - 0.25)
+        border.lineWidth = 0.5
+        NSColor(white: 1, alpha: 0.4).setStroke()
+        border.stroke()
+        text.draw(at: NSPoint(x: pill.minX + 5, y: pill.minY + 2), withAttributes: attributes)
     }
 
     // MARK: The crab cursor

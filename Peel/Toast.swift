@@ -19,7 +19,8 @@ enum Toast {
         // (Measuring the notice to size the window wasn't reliable: the window could grow
         // downwards afterwards and push the notice off the bottom of the screen.)
         let size = NSSize(width: 420, height: 150)   // also caps the notice at 380 pt wide
-        let host = FirstClickHostingView(rootView: ToastView(message: message, symbol: symbol, crab: crab, tip: tip, action: action, animate: !reduceMotion)
+        let hover = ToastHover()
+        let host = FirstClickHostingView(rootView: ToastView(message: message, symbol: symbol, crab: crab, tip: tip, action: action, hover: hover, animate: !reduceMotion)
             .frame(width: size.width, height: size.height, alignment: .bottom))
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: size)
@@ -34,8 +35,8 @@ enum Toast {
         newPanel.backgroundColor = .clear
         newPanel.hasShadow = false   // the view draws its own, softer shadow
         newPanel.level = .statusBar
-        // Click-through, except while it offers a button (its see-through parts still let clicks pass).
-        newPanel.ignoresMouseEvents = action == nil
+        // Click-through, except while the pointer is over the notice itself (see below).
+        newPanel.ignoresMouseEvents = true
         newPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         newPanel.contentView = host
 
@@ -54,10 +55,24 @@ enum Toast {
         }
         panel = newPanel
 
-        let visibleFor: Duration = message.count > 24 ? .seconds(4) : (action != nil || tip != nil) ? .seconds(3) : .seconds(1.2)
+        // Stays up for a moment, and for as long as the pointer rests on it (then 1 s more).
+        var remaining: Double = message.count > 24 ? 4 : (action != nil || tip != nil) ? 3 : 1.2
         Task { @MainActor in
-            try? await Task.sleep(for: visibleFor)
-            guard panel === newPanel else { return }
+            let tick = 0.1
+            while remaining > 0 {
+                try? await Task.sleep(for: .seconds(tick))
+                guard panel === newPanel else { return }
+                // Where the notice is on screen (the view reports it in the window, top-left origin).
+                let local = hover.frame
+                let onScreen = NSRect(x: newPanel.frame.minX + local.minX, y: newPanel.frame.maxY - local.maxY,
+                                      width: local.width, height: local.height)
+                let inside = !local.isEmpty && onScreen.contains(NSEvent.mouseLocation)
+                if hover.isHovered != inside { hover.isHovered = inside }
+                // Only catches the mouse while hovered, so it never blocks clicks around it.
+                newPanel.ignoresMouseEvents = !inside
+                remaining = inside ? max(remaining, 1) : remaining - tick
+            }
+            newPanel.ignoresMouseEvents = true
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = reduceMotion ? 0.1 : 0.3
                 newPanel.animator().alphaValue = 0
@@ -74,6 +89,13 @@ enum Toast {
     }
 }
 
+/// Shared between the notice window and its view: where the notice sits, and whether the pointer is on it.
+@MainActor
+final class ToastHover: ObservableObject {
+    @Published var isHovered = false
+    var frame: CGRect = .zero
+}
+
 /// Lets the notice's button work on the first click, without making SnipSnip the active app.
 private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -85,6 +107,7 @@ struct ToastView: View {
     var crab: ToastCrab?
     var tip: String?
     var action: Toast.Action?
+    @ObservedObject var hover: ToastHover
     let animate: Bool
     @State private var confirmation: String?
     @State private var landed = false
@@ -128,6 +151,13 @@ struct ToastView: View {
         .padding(.vertical, 12)
         // The same frosted material as macOS menus and popovers, following light and dark mode.
         .background(ActiveMaterial().clipShape(shape))
+        // A touch brighter while the pointer rests on it (it stays up meanwhile).
+        .background(GeometryReader { geometry in
+            Color.clear
+                .onAppear { hover.frame = geometry.frame(in: .global) }
+                .onChange(of: geometry.frame(in: .global)) { _, frame in hover.frame = frame }
+        })
+        .overlay(shape.fill(Color.white.opacity(hover.isHovered ? 0.07 : 0)).allowsHitTesting(false))
         .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
         // Landing: rises a little from below and settles with a soft spring.
