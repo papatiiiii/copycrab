@@ -50,7 +50,10 @@ struct MenuContent: View {
         if let line = stats.line {
             Divider()
             Section("This Week") {
-                Text(line)
+                // A disabled button rather than a Text: a plain menu item, so it gets the same row height
+                // and spacing under its heading as the catches (a Text row sat lower).
+                Button(line) {}
+                    .disabled(true)
             }
         }
 
