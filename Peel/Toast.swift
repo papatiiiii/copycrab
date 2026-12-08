@@ -75,8 +75,10 @@ struct ToastView: View {
         HStack(spacing: 7) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(isSuccess ? Color(nsColor: .systemBlue) : .secondary)
-                .symbolRenderingMode(.hierarchical)
+                // A white tick on a solid blue disc; other symbols in plain grey.
+                .symbolRenderingMode(symbol == "checkmark.circle.fill" ? .palette : .monochrome)
+                .foregroundStyle(symbol == "checkmark.circle.fill" ? AnyShapeStyle(.white) : AnyShapeStyle(isSuccess ? Color(nsColor: .systemBlue) : .secondary),
+                                 Color(nsColor: .systemBlue))
                 .symbolEffect(.bounce, value: bounce)
             Text(message)
                 .font(.system(size: 13, weight: .semibold))
