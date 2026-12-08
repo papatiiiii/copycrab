@@ -2,69 +2,83 @@ import AVFoundation
 
 /// The crab's little sounds, all CC0 from freesound.org (no credit required): a tap as the claw grabs
 /// and a scuttle when there was nothing to read, from "Crab - Legs" by Vrymaa (freesound.org/s/770031),
-/// and a real scissor snip when the text is copied, from "Scissors 2" by R&B Sound Bites (freesound.org/s/795697)
-/// and a scuttle when there was nothing to read.
-/// Players are loaded at launch and follow the Mac's normal volume (system "alert" sounds were too quiet).
-/// They start on their own queue: starting audio can take 30 ms (0.5 s when the audio device wakes up),
-/// and the crab and the notice shouldn't wait for that.
+/// and a real scissor snip as you let go, from "Scissors 2" by R&B Sound Bites (freesound.org/s/795697).
+///
+/// They play through an audio engine that is started as the crab appears and kept running until a few
+/// seconds after the capture, so each sound starts the moment it's asked for. (Starting audio from cold
+/// can take half a second or more, which made the snip arrive after the notice.) The sounds follow the
+/// Mac's normal volume. Everything audio happens on its own queue, so the crab and the notice never wait.
 @MainActor
 enum CrabSounds {
-    private static let queue = DispatchQueue(label: "app.snipsnip.sounds", qos: .userInteractive)
+    private final class Player: @unchecked Sendable {   // only touched on `queue`
+        let engine = AVAudioEngine()
+        var nodes: [String: (AVAudioPlayerNode, AVAudioPCMBuffer)] = [:]
+        var stopWork: DispatchWorkItem?
 
-    /// A few players per sound, so quick repeats can overlap instead of cutting each other off.
-    /// Only touched on `queue`.
-    private final class Sound: @unchecked Sendable {
-        private var players: [AVAudioPlayer] = []
-        private var next = 0
-        init(_ name: String, voices: Int = 1) {
-            guard let url = Bundle.main.url(forResource: name, withExtension: "wav") else { return }
-            players = (0..<voices).compactMap { _ in try? AVAudioPlayer(contentsOf: url) }
-            players.forEach { $0.prepareToPlay() }
-        }
-        /// Plays silently, so the audio device is awake before the first real tap.
-        func warmUp() {
-            guard let player = players.first else { return }
-            player.volume = 0
-            player.play()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [player] in
-                CrabSounds.queue.async { player.stop(); player.volume = 1 }
+        init(names: [String]) {
+            for name in names {
+                guard let url = Bundle.main.url(forResource: name, withExtension: "wav"),
+                      let file = try? AVAudioFile(forReading: url),
+                      let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)),
+                      (try? file.read(into: buffer)) != nil else { continue }
+                let node = AVAudioPlayerNode()
+                engine.attach(node)
+                engine.connect(node, to: engine.mainMixerNode, format: buffer.format)
+                nodes[name] = (node, buffer)
             }
+            engine.prepare()
         }
 
-        func play() {
-            guard !players.isEmpty else { return }
-            let player = players[next]
-            next = (next + 1) % players.count
-            player.currentTime = 0
-            player.play()
+        func start() {
+            stopWork?.cancel(); stopWork = nil
+            if !engine.isRunning { try? engine.start() }
+        }
+
+        func play(_ name: String) {
+            guard let (node, buffer) = nodes[name] else { return }
+            if !engine.isRunning { try? engine.start() }   // (keeps any planned rest)
+            node.scheduleBuffer(buffer, at: nil, options: .interrupts)
+            if !node.isPlaying { node.play() }
+        }
+
+        /// Lets the audio device rest again a little while after the capture.
+        func rest(after seconds: Double, on queue: DispatchQueue) {
+            stopWork?.cancel()
+            let work = DispatchWorkItem { [self] in
+                nodes.values.forEach { $0.0.stop() }
+                engine.stop()
+            }
+            stopWork = work
+            queue.asyncAfter(deadline: .now() + seconds, execute: work)
         }
     }
 
-    private static let snipSound = Sound("snip")   // created on the main actor, then only played on `queue`
-    private static let grabSound = Sound("grab")
-    private static let nothingSound = Sound("nothing")
-    /// Its own player, only ever played silently, so a real tap is never muted by the warm-up.
-    private static let warmer = Sound("grab")
+    private static let queue = DispatchQueue(label: "app.snipsnip.sounds", qos: .userInteractive)
+    private static let player = Player(names: ["grab", "snip", "nothing"])
 
-    /// Loads them at launch, so the first snip doesn't wait.
-    static func prepare() {
-        let all = [snipSound, grabSound, nothingSound, warmer]
-        queue.async { _ = all }
-    }
+    /// Loads the sounds at launch.
+    static func prepare() { _ = player }
 
-    private static func play(_ sound: Sound) {
-        guard Prefs.playSound else { return }
-        queue.async { sound.play() }
-    }
-
-    /// Called as the crab appears: wakes the audio device so the grab tap isn't late.
+    /// As the crab appears: start the audio so the first tap is on time.
     static func wake() {
         guard Prefs.playSound else { return }
-        let sound = warmer
-        queue.async { sound.warmUp() }
+        let player = player
+        queue.async { player.start() }
     }
 
-    static func snip() { play(snipSound) }
-    static func grab() { play(grabSound) }
-    static func nothing() { play(nothingSound) }
+    /// Once the capture is over (the "nothing found" scuttle may still be to come).
+    static func rest() {
+        let player = player, queue = queue
+        queue.async { player.rest(after: 4, on: queue) }
+    }
+
+    private static func play(_ name: String) {
+        guard Prefs.playSound else { return }
+        let player = player
+        queue.async { player.play(name) }
+    }
+
+    static func grab() { play("grab") }
+    static func snip() { play("snip") }
+    static func nothing() { play("nothing") }
 }

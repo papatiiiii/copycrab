@@ -52,6 +52,7 @@ final class CaptureCoordinator {
         resignObserver = nil
         overlays.forEach { $0.tearDown(); $0.orderOut(nil) }
         overlays.removeAll()
+        CrabSounds.rest()
         // Put the normal pointer back straight away, and hand focus back to the app you were in,
         // so the crab doesn't linger until the next click.
         NSCursor.pop()
