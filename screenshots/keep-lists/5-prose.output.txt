@@ -1,0 +1,11 @@
+--- plain text ---
+The forecast this week looks cold across the region.
+1. Not every sentence that starts with a number is a list item, and
+this one is not.
+-5°C today
+Tomorrow should be a little warmer, with some sun in
+the afternoon.
+--- html ---
+<meta charset="utf-8">
+<p>The forecast this week looks cold across the region.</p>
+<p>1. Not every sentence that starts with a number is a list item, and<br>this one is not.<br>-5°C today<br>Tomorrow should be a little warmer, with some sun in<br>the afternoon.</p>

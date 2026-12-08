@@ -1,0 +1,12 @@
+--- plain text ---
+Packing list
+• Passport and tickets
+• Phone charger
+• Rain jacket
+• Sunglasses
+Remember to check the weather forecast the night before you leave.
+--- html ---
+<meta charset="utf-8">
+<p>Packing list</p>
+<ul><li>Passport and tickets</li><li>Phone charger</li><li>Rain jacket</li><li>Sunglasses</li></ul>
+<p>Remember to check the weather forecast the night before you leave.</p>

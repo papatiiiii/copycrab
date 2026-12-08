@@ -59,15 +59,10 @@ final class CaptureCoordinator {
         Task {
             do {
                 let image = try await ScreenGrabber.capture(region)
-                let text = try await TextRecognizer.recognize(image, keepLineBreaks: Prefs.keepLineBreaks)
-
-                guard !text.isEmpty else {
-                    Toast.show("No text found", symbol: "text.magnifyingglass")
-                    return
-                }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-                Toast.show("Copied", symbol: "checkmark.circle.fill")
+                let result = try await TextRecognizer.recognize(image, keepStructure: Prefs.keepStructure)
+                guard !result.isEmpty else { Toast.show("No text found", symbol: "text.magnifyingglass"); return }
+                Clipboard.write(result, keepLineBreaks: Prefs.keepLineBreaks)
+                Toast.show(result.hasLists ? "Copied as a list" : "Copied", symbol: "checkmark.circle.fill")
                 if Prefs.playSound { NSSound(named: "Pop")?.play() }
             } catch {
                 Toast.show("Couldn’t read the screen", symbol: "exclamationmark.triangle.fill")

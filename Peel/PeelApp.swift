@@ -43,6 +43,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // For testing without the screen: Peel --read IMAGE prints what would be copied.
+        if let flag = CommandLine.arguments.firstIndex(of: "--read"), CommandLine.arguments.count > flag + 1 {
+            SelfTest.read(path: CommandLine.arguments[flag + 1])
+            return
+        }
         // Global shortcut: ⌘⇧2 works from any app.
         hotKey = HotKey(keyCode: HotKey.key2, modifiers: HotKey.commandShift) {
             CaptureCoordinator.shared.start()

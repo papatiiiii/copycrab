@@ -1,0 +1,9 @@
+--- plain text ---
+Continue from the previous page:
+4. Preheat the oven
+5. Mix the flour and sugar
+6. Add the eggs
+--- html ---
+<meta charset="utf-8">
+<p>Continue from the previous page:</p>
+<ol start="4"><li>Preheat the oven</li><li>Mix the flour and sugar</li><li>Add the eggs</li></ol>

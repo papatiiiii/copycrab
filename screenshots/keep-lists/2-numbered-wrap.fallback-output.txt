@@ -1,0 +1,9 @@
+--- plain text ---
+1. Open the app
+2. Choose a photo from your library, or take a new one with the camera if you prefer
+3. Drag a box around the text
+4. Wait for the toast
+5. Paste anywhere
+--- html ---
+<meta charset="utf-8">
+<ol><li>Open the app</li><li>Choose a photo from your library, or take a new one with the camera if you prefer</li><li>Drag a box around the text</li><li>Wait for the toast</li><li>Paste anywhere</li></ol>

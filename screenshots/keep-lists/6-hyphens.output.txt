@@ -1,0 +1,8 @@
+--- plain text ---
+• Milk
+• Bread
+• Butter
+• Coffee beans
+--- html ---
+<meta charset="utf-8">
+<ul><li>Milk</li><li>Bread</li><li>Butter</li><li>Coffee beans</li></ul>

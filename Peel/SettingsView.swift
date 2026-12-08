@@ -3,11 +3,13 @@ import ServiceManagement
 
 enum Prefs {
     static var keepLineBreaks: Bool { UserDefaults.standard.object(forKey: "keepLineBreaks") as? Bool ?? true }
+    static var keepStructure: Bool { UserDefaults.standard.object(forKey: "keepStructure") as? Bool ?? true }
     static var playSound: Bool { UserDefaults.standard.object(forKey: "playSound") as? Bool ?? true }
 }
 
 struct SettingsView: View {
     @AppStorage("keepLineBreaks") private var keepLineBreaks = true
+    @AppStorage("keepStructure") private var keepStructure = true
     @AppStorage("playSound") private var playSound = true
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -19,6 +21,10 @@ struct SettingsView: View {
                 }
             }
             Section {
+                Toggle(isOn: $keepStructure) {
+                    Text("Keep lists as lists")
+                    Text("Bullets and numbers paste as real lists in Notes, Pages, Docs and Word.")
+                }
                 Toggle("Keep line breaks", isOn: $keepLineBreaks)
                 Toggle("Play a sound when text is copied", isOn: $playSound)
             }

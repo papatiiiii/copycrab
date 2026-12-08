@@ -1,0 +1,7 @@
+--- plain text ---
+a) Red apples
+b) Green pears
+c) Yellow bananas
+--- html ---
+<meta charset="utf-8">
+<ol type="a"><li>Red apples</li><li>Green pears</li><li>Yellow bananas</li></ol>
