@@ -7,6 +7,7 @@ final class CaptureCoordinator {
     static let shared = CaptureCoordinator()
 
     private var overlays: [SelectionWindow] = []
+    private var resignObserver: NSObjectProtocol?
 
     func start() {
         guard overlays.isEmpty else { return }
@@ -29,6 +30,12 @@ final class CaptureCoordinator {
             window.orderFrontRegardless()
             overlays.append(window)
         }
+        // Switching to another app (⌘Tab, a click in the Dock) cancels the capture.
+        resignObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dismissOverlays() }
+        }
         // The window under the mouse gets the keyboard, so Esc cancels.
         let mouse = NSEvent.mouseLocation
         (overlays.first { $0.frame.contains(mouse) } ?? overlays.first)?.makeKey()
@@ -36,6 +43,8 @@ final class CaptureCoordinator {
 
     private func dismissOverlays() {
         if !overlays.isEmpty { NSCursor.pop() }
+        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+        resignObserver = nil
         overlays.forEach { $0.orderOut(nil) }
         overlays.removeAll()
     }

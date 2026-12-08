@@ -10,6 +10,9 @@ final class SelectionWindow: NSWindow {
         backgroundColor = .clear
         hasShadow = false
         acceptsMouseMovedEvents = true
+        // A see-through window normally lets clicks fall through to the apps below.
+        // This one must catch the drag even though it draws nothing until then.
+        ignoresMouseEvents = false
         isReleasedWhenClosed = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
@@ -117,6 +120,9 @@ final class SelectionView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let rect = selection.map { $0.integral }
+        // Practically invisible, but enough that every pixel belongs to this window.
+        NSColor(white: 0, alpha: 0.004).setFill()
+        bounds.fill()
         switch Self.style {
         case .screenshot:
             // Like macOS's own ⇧⌘4: the screen isn't dimmed, just a soft grey box.
