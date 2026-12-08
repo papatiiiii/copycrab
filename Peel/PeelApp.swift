@@ -24,33 +24,21 @@ struct MenuContent: View {
     @AppStorage("keepHistory") private var keepHistory = true
 
     var body: some View {
-        if keepHistory {
-            Section("Recent Captures") {
-                if history.entries.isEmpty {
-                    Text("No captures yet")
-                }
-                ForEach(history.entries) { entry in
-                    Button {
-                        Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
-                        Toast.show(entry.result.hasLists ? "Copied as a list" : "Copied", symbol: "checkmark.circle.fill")
-                    } label: {
-                        Label("\(entry.title)   \(CaptureHistory.shortTime(entry.date))", systemImage: entry.symbol)
-                    }
-                }
-            }
-            Divider()
-        }
-
         Button("Capture Text") {
             CaptureCoordinator.shared.start()
         }
         .keyboardShortcut("2", modifiers: [.command, .shift])
 
-        if keepHistory {
-            Button("Clear History") {
-                history.clear()
+        // The last few captures, newest first. Click one to copy it again.
+        if keepHistory && !history.entries.isEmpty {
+            Divider()
+            ForEach(history.entries.prefix(5)) { entry in
+                Button(entry.title) {
+                    Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
+                    Toast.show(entry.result.hasLists ? "Copied as a list" : "Copied", symbol: "checkmark.circle.fill")
+                }
             }
-            .disabled(history.entries.isEmpty)
+            Button("Clear History") { history.clear() }
         }
 
         Divider()

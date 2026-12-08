@@ -13,14 +13,22 @@ final class CaptureHistory: ObservableObject {
         var result: StructuredText
         var date: Date
 
-        /// One line for the menu: the start of the text, with an ellipsis when it's cut.
+        /// A short line for the menu: the first words, without bullets or numbers,
+        /// cut at a word so the menu stays narrow.
         var title: String {
-            let flat = result.plainText(keepLineBreaks: false)
-                .replacingOccurrences(of: "\n", with: " ")
-                .trimmingCharacters(in: .whitespaces)
-            return flat.count > 40 ? flat.prefix(40).trimmingCharacters(in: .whitespaces) + "…" : flat
+            let words: String
+            switch result.blocks.first {
+            case .list(let list): words = list.items.map(\.text).joined(separator: ", ")
+            case .paragraph(let lines): words = lines.joined(separator: " ")
+            case nil: words = ""
+            }
+            let flat = words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            let limit = 24
+            guard flat.count > limit else { return flat }
+            let cut = flat.prefix(limit)
+            let atWord = cut.lastIndex(of: " ").map { cut[..<$0] } ?? cut
+            return atWord.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces)) + "…"
         }
-        var symbol: String { result.hasLists ? "list.bullet" : "text.alignleft" }
     }
 
     @Published private(set) var entries: [Entry] = []
@@ -56,14 +64,5 @@ final class CaptureHistory: ObservableObject {
     private func save() {
         guard let data = try? JSONEncoder().encode(entries) else { return }
         try? data.write(to: file, options: .atomic)
-    }
-
-    /// "now", "5 min", "2 hr", "Mon": short enough to sit beside the text.
-    static func shortTime(_ date: Date) -> String {
-        let seconds = Date.now.timeIntervalSince(date)
-        if seconds < 60 { return "now" }
-        if seconds < 3600 { return "\(Int(seconds / 60)) min" }
-        if seconds < 86_400 { return "\(Int(seconds / 3600)) hr" }
-        return date.formatted(.dateTime.weekday(.abbreviated))
     }
 }
