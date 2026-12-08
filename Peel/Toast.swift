@@ -71,24 +71,25 @@ struct ToastView: View {
     private var isSuccess: Bool { symbol == "checkmark.circle.fill" || symbol == "list.bullet" }
 
     var body: some View {
-        let shape = Capsule(style: .continuous)
-        HStack(spacing: 7) {
+        // A rounded rectangle with Apple's continuous (squircle) corners, not a full capsule.
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        HStack(spacing: 9) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 19, weight: .semibold))
                 // A white tick on a solid blue disc; other symbols in plain grey.
                 .symbolRenderingMode(symbol == "checkmark.circle.fill" ? .palette : .monochrome)
                 .foregroundStyle(symbol == "checkmark.circle.fill" ? AnyShapeStyle(.white) : AnyShapeStyle(isSuccess ? Color(nsColor: .systemBlue) : .secondary),
                                  Color(nsColor: .systemBlue))
                 .symbolEffect(.bounce, value: bounce)
             Text(message)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: 340)
-        .padding(.leading, 11)
-        .padding(.trailing, 15)
-        .padding(.vertical, 8)
+        .padding(.leading, 14)
+        .padding(.trailing, 20)
+        .padding(.vertical, 12)
         // The same frosted material as macOS menus and popovers, following light and dark mode.
         .background(ActiveMaterial().clipShape(shape))
         .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
