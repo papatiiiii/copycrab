@@ -25,6 +25,12 @@ final class SelectionWindow: NSWindow {
     }
 
     override var canBecomeKey: Bool { true }
+
+    /// Stops the crab's timers and gives up the custom cursor.
+    func tearDown() {
+        (contentView as? SelectionView)?.tearDown()
+        contentView?.discardCursorRects()
+    }
 }
 
 final class SelectionView: NSView {
@@ -210,6 +216,12 @@ final class SelectionView: NSView {
                 self?.updateCursor()
             }
         }
+    }
+
+    func tearDown() {
+        [restTimer, standTimer, blinkTimer].forEach { $0?.invalidate() }
+        restTimer = nil; standTimer = nil; blinkTimer = nil
+        trackingAreas.forEach(removeTrackingArea)
     }
 
     private func updateCursor() {

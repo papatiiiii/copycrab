@@ -8,6 +8,8 @@ final class CaptureCoordinator {
 
     private var overlays: [SelectionWindow] = []
     private var resignObserver: NSObjectProtocol?
+    /// The app you were in when the capture started; it gets focus back afterwards.
+    private var previousApp: NSRunningApplication?
 
     func start() {
         guard overlays.isEmpty else { return }
@@ -19,6 +21,7 @@ final class CaptureCoordinator {
             return
         }
 
+        previousApp = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
         CrabCursor.cursor(clawOpen: true, eyes: CrabCursor.restingEyes).push()
         for screen in NSScreen.screens {
@@ -45,13 +48,18 @@ final class CaptureCoordinator {
         guard !overlays.isEmpty else { return }
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
-        overlays.forEach { $0.orderOut(nil) }
+        overlays.forEach { $0.tearDown(); $0.orderOut(nil) }
         overlays.removeAll()
         // Put the normal pointer back straight away, and hand focus back to the app you were in,
         // so the crab doesn't linger until the next click.
         NSCursor.pop()
         NSCursor.arrow.set()
-        NSApp.deactivate()
+        if let previousApp, previousApp != NSRunningApplication.current {
+            previousApp.activate()
+        } else {
+            NSApp.deactivate()
+        }
+        previousApp = nil
     }
 
     private func finish(rect: CGRect, on screen: NSScreen) {
