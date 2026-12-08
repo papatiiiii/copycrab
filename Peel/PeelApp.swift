@@ -47,15 +47,13 @@ struct MenuContent: View {
             }
         }
 
-        Divider()
-
-        // The weekly count as the small grey heading over Settings and Quit: smaller text than a row,
-        // so the menu can stay narrower.
         if let line = stats.line {
-            Section(line) { appButtons }
-        } else {
-            appButtons
+            Divider()
+            Text(line)   // one quiet grey line
         }
+
+        Divider()
+        appButtons
     }
 
     @ViewBuilder private var appButtons: some View {
