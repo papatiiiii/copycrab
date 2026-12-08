@@ -1,4 +1,4 @@
-# Peel
+# SnipSnip
 
 A tiny menu bar app for macOS: press **⌘⇧2**, drag over any part of the screen, and the text inside it is copied to your clipboard.
 
@@ -8,7 +8,7 @@ A tiny menu bar app for macOS: press **⌘⇧2**, drag over any part of the scre
 
 ## Run it
 1. Open `Peel.xcodeproj` in Xcode (16 or later) and press ⌘R.
-2. Look for the viewfinder icon in the menu bar.
-3. The first time, macOS asks you to allow Screen Recording for Peel. Turn it on in System Settings › Privacy & Security › Screen Recording, then quit and reopen Peel.
+2. Look for the magnet icon in the menu bar.
+3. The first time, macOS asks you to allow Screen Recording for SnipSnip. Turn it on in System Settings › Privacy & Security › Screen Recording, then quit and reopen SnipSnip.
 
 Requires macOS 14 Sonoma or later.

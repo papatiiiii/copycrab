@@ -29,7 +29,7 @@ struct SettingsView: View {
                 Toggle("Play a sound when text is copied", isOn: $playSound)
             }
             Section {
-                Toggle("Open Peel at login", isOn: $openAtLogin)
+                Toggle("Open SnipSnip at login", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, isOn in
                         do {
                             if isOn {

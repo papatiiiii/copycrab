@@ -15,7 +15,7 @@ final class CaptureCoordinator {
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
             Toast.show(
-                "Allow Peel in System Settings › Privacy & Security › Screen Recording",
+                "Allow SnipSnip in System Settings › Privacy & Security › Screen Recording",
                 symbol: "lock.fill"
             )
             return

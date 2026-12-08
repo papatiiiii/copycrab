@@ -1,6 +1,6 @@
 import AppKit
 
-/// `Peel.app/Contents/MacOS/Peel --read picture.png` prints what Peel would copy
+/// `SnipSnip.app/Contents/MacOS/SnipSnip --read picture.png` prints what SnipSnip would copy
 /// for that picture, then quits. Handy for checking list detection without the screen.
 enum SelfTest {
     @MainActor

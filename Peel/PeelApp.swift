@@ -10,7 +10,7 @@ struct PeelApp: App {
             MenuContent()
         } label: {
             Image("MenuBarIcon")
-                .accessibilityLabel("Peel")
+                .accessibilityLabel("SnipSnip")
         }
         Settings {
             SettingsView()
@@ -35,7 +35,7 @@ struct MenuContent: View {
         }
         .keyboardShortcut(",")
 
-        Button("Quit Peel") {
+        Button("Quit SnipSnip") {
             NSApp.terminate(nil)
         }
         .keyboardShortcut("q")
@@ -46,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // For testing without the screen: Peel --read IMAGE prints what would be copied.
+        // For testing without the screen: SnipSnip --read IMAGE prints what would be copied.
         if let flag = CommandLine.arguments.firstIndex(of: "--read"), CommandLine.arguments.count > flag + 1 {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
             return
