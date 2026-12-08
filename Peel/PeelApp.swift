@@ -35,7 +35,7 @@ struct MenuContent: View {
             ForEach(history.entries.prefix(5)) { entry in
                 Button(entry.title) {
                     Clipboard.write(entry.result, keepLineBreaks: Prefs.keepLineBreaks)
-                    Toast.show(entry.result.hasLists ? "Copied as a list" : "Copied", symbol: "checkmark.circle.fill")
+                    Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", symbol: entry.result.hasLists ? "list.bullet" : "checkmark.circle.fill")
                 }
             }
             Button("Clear History") { history.clear() }

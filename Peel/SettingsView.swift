@@ -17,28 +17,30 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                LabeledContent("Capture shortcut") {
-                    Text("⌘ ⇧ 2").monospaced()
+            Section("Capture") {
+                LabeledContent("Shortcut") {
+                    Text("⇧⌘2")
+                        .font(.system(.body, design: .rounded).weight(.medium))
+                        .foregroundStyle(.secondary)
                 }
+                Toggle("Play a sound when copied", isOn: $playSound)
             }
-            Section {
+            Section("Text") {
                 Toggle(isOn: $keepStructure) {
                     Text("Keep lists as lists")
                     Text("Bullets and numbers paste as real lists in Notes, Pages, Docs and Word.")
                 }
                 Toggle("Keep line breaks", isOn: $keepLineBreaks)
-                Toggle("Play a sound when text is copied", isOn: $playSound)
+            }
+            Section("General") {
                 Toggle(isOn: $keepHistory) {
-                    Text("Keep a history of captures")
-                    Text("Your last 10 captures, in the menu. Stored only on this Mac.")
+                    Text("Remember recent captures")
+                    Text("Your last 10, in the menu. Stored only on this Mac.")
                 }
                 .onChange(of: keepHistory) { _, isOn in
                     if !isOn { CaptureHistory.shared.clear() }
                 }
-            }
-            Section {
-                Toggle("Open SnipSnip at login", isOn: $openAtLogin)
+                Toggle("Open at login", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, isOn in
                         do {
                             if isOn {
@@ -53,7 +55,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 400)
+        .frame(width: 380)
         .fixedSize()
     }
 }

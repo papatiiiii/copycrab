@@ -78,19 +78,56 @@ final class SelectionView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        // Dim everything except the selected box.
+        // A light dim over the screen; the chosen area stays fully clear.
         let dim = NSBezierPath(rect: bounds)
-        if let rect = selection {
-            dim.appendRect(rect)
+        let rect = selection.map { $0.integral }
+        if let rect {
+            dim.append(NSBezierPath(roundedRect: rect, xRadius: Self.corner, yRadius: Self.corner))
             dim.windingRule = .evenOdd
         }
-        NSColor.black.withAlphaComponent(0.32).setFill()
+        NSColor.black.withAlphaComponent(0.25).setFill()
         dim.fill()
 
-        guard let rect = selection else { return }
-        let outline = NSBezierPath(roundedRect: rect, xRadius: 3, yRadius: 3)
-        outline.lineWidth = 2
-        NSColor.controlAccentColor.setStroke()
-        outline.stroke()
+        guard let rect else { return }
+
+        // A crisp white edge with a soft dark halo, so it reads on light and dark content.
+        let edge = NSBezierPath(roundedRect: rect.insetBy(dx: -0.5, dy: -0.5), xRadius: Self.corner, yRadius: Self.corner)
+        edge.lineWidth = 1
+        NSGraphicsContext.saveGraphicsState()
+        let halo = NSShadow()
+        halo.shadowColor = NSColor.black.withAlphaComponent(0.45)
+        halo.shadowBlurRadius = 3
+        halo.shadowOffset = .zero
+        halo.set()
+        NSColor.white.setStroke()
+        edge.stroke()
+        NSGraphicsContext.restoreGraphicsState()
+
+        drawSizeLabel(for: rect)
+    }
+
+    private static let corner: CGFloat = 4
+
+    /// A small pill with the size in points, just below and right of the pointer.
+    private func drawSizeLabel(for rect: CGRect) {
+        guard let pointer = currentPoint, rect.width > 24 || rect.height > 24 else { return }
+        let text = NSAttributedString(
+            string: "\(Int(rect.width)) × \(Int(rect.height))",
+            attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .medium),
+                .foregroundColor: NSColor.white,
+            ]
+        )
+        let textSize = text.size()
+        let pill = CGSize(width: ceil(textSize.width) + 14, height: ceil(textSize.height) + 6)
+        var origin = CGPoint(x: pointer.x + 14, y: pointer.y - pill.height - 14)
+        // Keep it on screen near the edges.
+        if origin.x + pill.width > bounds.maxX - 6 { origin.x = pointer.x - pill.width - 14 }
+        if origin.y < bounds.minY + 6 { origin.y = pointer.y + 14 }
+
+        let frame = CGRect(origin: origin, size: pill)
+        NSColor.black.withAlphaComponent(0.72).setFill()
+        NSBezierPath(roundedRect: frame, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+        text.draw(at: CGPoint(x: frame.minX + 7, y: frame.minY + 3))
     }
 }

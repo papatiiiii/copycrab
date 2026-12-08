@@ -14,10 +14,7 @@ final class CaptureCoordinator {
         // macOS asks once for Screen Recording permission.
         guard CGPreflightScreenCaptureAccess() else {
             CGRequestScreenCaptureAccess()
-            Toast.show(
-                "Allow SnipSnip in System Settings › Privacy & Security › Screen Recording",
-                symbol: "lock.fill"
-            )
+            Toast.show("Allow SnipSnip under Screen Recording in System Settings", symbol: "lock.fill")
             return
         }
 
@@ -63,10 +60,10 @@ final class CaptureCoordinator {
                 guard !result.isEmpty else { Toast.show("No text found", symbol: "text.magnifyingglass"); return }
                 Clipboard.write(result, keepLineBreaks: Prefs.keepLineBreaks)
                 CaptureHistory.shared.add(result)
-                Toast.show(result.hasLists ? "Copied as a list" : "Copied", symbol: "checkmark.circle.fill")
+                Toast.show(result.hasLists ? "Copied as list" : "Copied", symbol: result.hasLists ? "list.bullet" : "checkmark.circle.fill")
                 if Prefs.playSound { NSSound(named: "Pop")?.play() }
             } catch {
-                Toast.show("Couldn’t read the screen", symbol: "exclamationmark.triangle.fill")
+                Toast.show("Couldn’t read the screen", symbol: "exclamationmark.triangle")
             }
         }
     }

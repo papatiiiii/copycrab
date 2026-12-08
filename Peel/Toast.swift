@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A small floating message near the top of the screen, like "Copied".
+/// A small floating HUD near the bottom of the screen, like "Copied".
 @MainActor
 enum Toast {
     private static var panel: NSPanel?
@@ -8,7 +8,8 @@ enum Toast {
     static func show(_ message: String, symbol: String) {
         panel?.orderOut(nil)
 
-        let host = NSHostingView(rootView: ToastView(message: message, symbol: symbol))
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let host = NSHostingView(rootView: ToastView(message: message, symbol: symbol, animate: !reduceMotion))
         let size = host.fittingSize
         host.frame = NSRect(origin: .zero, size: size)
 
@@ -20,7 +21,7 @@ enum Toast {
         )
         newPanel.isOpaque = false
         newPanel.backgroundColor = .clear
-        newPanel.hasShadow = true
+        newPanel.hasShadow = false   // the view draws its own, softer shadow
         newPanel.level = .statusBar
         newPanel.ignoresMouseEvents = true
         newPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -28,23 +29,23 @@ enum Toast {
 
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         if let area = screen?.visibleFrame {
-            newPanel.setFrameOrigin(NSPoint(x: area.midX - size.width / 2, y: area.maxY - size.height - 28))
+            newPanel.setFrameOrigin(NSPoint(x: area.midX - size.width / 2, y: area.minY + 72))
         }
 
         newPanel.alphaValue = 0
         newPanel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.15
+            context.duration = reduceMotion ? 0 : 0.18
             newPanel.animator().alphaValue = 1
         }
         panel = newPanel
 
-        let visibleFor: Duration = message.count > 20 ? .seconds(4) : .seconds(1.3)
+        let visibleFor: Duration = message.count > 24 ? .seconds(4) : .seconds(1.2)
         Task { @MainActor in
             try? await Task.sleep(for: visibleFor)
             guard panel === newPanel else { return }
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.3
+                context.duration = reduceMotion ? 0.1 : 0.3
                 newPanel.animator().alphaValue = 0
             } completionHandler: {
                 newPanel.orderOut(nil)
@@ -56,20 +57,30 @@ enum Toast {
 private struct ToastView: View {
     let message: String
     let symbol: String
+    let animate: Bool
+    @State private var shown = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.tint)
+                .font(.system(size: 15, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
             Text(message)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: 360)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .padding(8)
+        .foregroundStyle(.primary)
+        .frame(maxWidth: 340)
+        .padding(.leading, 14)
+        .padding(.trailing, 16)
+        .padding(.vertical, 9)
+        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .overlay(Capsule(style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+        .scaleEffect(shown || !animate ? 1 : 0.94)
+        .padding(20)   // room for the shadow
+        .onAppear {
+            withAnimation(.spring(duration: 0.28, bounce: 0.25)) { shown = true }
+        }
     }
 }
