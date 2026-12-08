@@ -1,30 +1,45 @@
 // Preview sheet of SnipSnip's crab cursor poses (the cursor itself is drawn live by Peel/CrabArt.swift).
+// Also checks that no pose touches the edge of the image (it would be clipped).
 //
-//   swiftc -o /tmp/crab tools/make-crab-cursor.swift Peel/CrabArt.swift && /tmp/crab sheet.png
+//   cp tools/make-crab-cursor.swift /tmp/main.swift && swiftc -o /tmp/crab /tmp/main.swift Peel/CrabArt.swift && /tmp/crab sheet.png
 import AppKit
 
 MainActor.assumeIsolated {
-    let poses: [(Bool, CrabCursor.Eyes)] = [
-        (true, CrabCursor.restingEyes), (false, .look(dx: 1, dy: 0)), (true, .look(dx: 0, dy: 1)),
-        (true, .blink), (false, .happy),
+    typealias P = CrabCursor.Pose
+    let poses: [(String, P)] = [
+        ("rest", P()), ("blink", P(eyes: .blink)), ("walk", P(step: 1)), ("lean L", P(step: 2, lean: -1)), ("lean R", P(step: 1, lean: 1)),
+        ("wave", P(eyes: .wink, pawUp: true)), ("whoa", P(eyes: .wide, mouth: .open)), ("focus", P(eyes: .focused(dx: -1, dy: -1), mouth: .flat)),
+        ("yawn", P(eyes: .blink, mouth: .open)), ("doze", P(eyes: .sleepy, mouth: .flat, extra: .zzz(1))), ("doze 2", P(eyes: .sleepy, mouth: .flat, extra: .zzz(2))),
+        ("bubble", P(extra: .bubble(1))), ("snip", P(clawOpen: false, eyes: .happy)), ("ta-da", P(eyes: .happy, pawUp: true, extra: .sparkle)),
+        ("sad", P(clawOpen: false, eyes: .sad, mouth: .frown)),
     ]
-    let W = 150 * poses.count + 20, H = 260
+    let cols = 5, cell = 150
+    let W = cols * cell + 20, H = (poses.count + cols - 1) / cols * 230 + 20
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: W, pixelsHigh: H, bitsPerSample: 8, samplesPerPixel: 4,
                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
     NSColor(white: 0.93, alpha: 1).setFill(); NSRect(x: 0, y: 0, width: W, height: H).fill()
-    for (i, pose) in poses.enumerated() {
-        let x = 20 + i * 150
+    for (i, (name, pose)) in poses.enumerated() {
+        let x = 20 + i % cols * cell, y = H - 230 * (i / cols + 1)
         let big = NSImage(size: NSSize(width: CrabArt.sizePoints, height: CrabArt.sizePoints))
-        big.addRepresentation(CrabArt.bitmap(clawOpen: pose.0, eyes: pose.1, scale: 7))
-        big.draw(in: NSRect(x: x, y: 112, width: 128, height: 128))
+        let bigRep = CrabArt.bitmap(pose, scale: 7)
+        big.addRepresentation(bigRep)
+        NSColor.white.setFill(); NSRect(x: x, y: y + 92, width: 128, height: 128).fill()
+        big.draw(in: NSRect(x: x, y: y + 92, width: 128, height: 128))
         for (j, bg) in [NSColor.white, NSColor(white: 0.15, alpha: 1)].enumerated() {
-            let box = NSRect(x: x + j * 66, y: 30, width: 58, height: 58)
+            let box = NSRect(x: x + j * 66, y: y + 26, width: 58, height: 58)
             bg.setFill(); NSBezierPath(roundedRect: box, xRadius: 9, yRadius: 9).fill()
             let small = NSImage(size: NSSize(width: CrabArt.sizePoints, height: CrabArt.sizePoints))
-            small.addRepresentation(CrabArt.bitmap(clawOpen: pose.0, eyes: pose.1, scale: 2))
+            small.addRepresentation(CrabArt.bitmap(pose, scale: 2))
             small.draw(in: NSRect(x: box.midX - 18, y: box.midY - 18, width: 36, height: 36))
         }
+        (name as NSString).draw(at: NSPoint(x: x, y: y + 6), withAttributes: [.font: NSFont.systemFont(ofSize: 13)])
+        // Edge check.
+        let n = bigRep.pixelsWide
+        var touching = 0
+        for k in 0..<n { for (px, py) in [(k, 0), (k, n - 1), (0, k), (n - 1, k)] where bigRep.colorAt(x: px, y: py)!.alphaComponent > 0.02 { touching += 1 } }
+        if touching > 0 { print("\(name): \(touching) edge pixels") }
     }
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
+    print("ok")
 }

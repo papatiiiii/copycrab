@@ -69,9 +69,15 @@ final class SelectionView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        guard window != nil else { return }
         scheduleBlink()
         if let window, bounds.contains(window.mouseLocationOutsideOfEventStream) {
             hoverPoint = window.mouseLocationOutsideOfEventStream
+        }
+        // Wait a beat, so the window is on screen before the first frame.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self, !self.finishing else { return }
+            self.sayHello()
         }
     }
 
@@ -79,7 +85,14 @@ final class SelectionView: NSView {
 
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        if let last = hoverPoint { walk(by: hypot(point.x - last.x, point.y - last.y)) }
+        noteActivity()
+        if let last = hoverPoint {
+            let dt = max(event.timestamp - lastMoveTime, 0.004)
+            let distance = hypot(point.x - last.x, point.y - last.y)
+            react(toSpeed: distance / dt, dx: point.x - last.x)
+            walk(by: distance)
+        }
+        lastMoveTime = event.timestamp
         hoverPoint = point
         cursor.set()
     }
@@ -91,6 +104,7 @@ final class SelectionView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeKey()
+        noteActivity()
         startPoint = convert(event.locationInWindow, from: nil)
         currentPoint = startPoint
         needsDisplay = true
@@ -98,6 +112,7 @@ final class SelectionView: NSView {
 
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        noteActivity()
         if lastDragPoint == nil { lastDragPoint = currentPoint }
         if let last = currentPoint {
             snipDistance += hypot(point.x - last.x, point.y - last.y)
@@ -127,12 +142,20 @@ final class SelectionView: NSView {
         restTimer?.invalidate()
         if let rect = selection, rect.width > 4, rect.height > 4 {
             // One last snip, then the capture goes ahead.
+            finishing = true
+            stopIdle()
             clawOpen = false
             gaze = .happy
             isBlinking = false
-            updateCursor()
             let select = onSelect
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { select?(rect) }
+            if CrabCursor.reduceMotion {
+                updateCursor()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { select?(rect) }
+            } else {
+                // Snip, then claws up: ta-da! (kept short so the capture isn't held up)
+                play([(Pose(clawOpen: false, eyes: .happy), 0.07),
+                      (Pose(eyes: .happy, pawUp: true, extra: .sparkle), 0.17)]) { select?(rect) }
+            }
         } else {
             startPoint = nil
             currentPoint = nil
@@ -140,11 +163,21 @@ final class SelectionView: NSView {
         }
     }
 
-    override func rightMouseDown(with event: NSEvent) { onCancel?() }
+    override func rightMouseDown(with event: NSEvent) { cancel() }
+
+    /// A quick sad face, then the capture is called off.
+    private func cancel() {
+        guard !finishing else { return }
+        finishing = true
+        stopIdle()
+        if CrabCursor.reduceMotion { onCancel?(); return }
+        let cancel = onCancel
+        play([(Pose(clawOpen: false, eyes: .sad, mouth: .frown), 0.22)]) { cancel?() }
+    }
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { // Esc
-            onCancel?()
+            cancel()
         } else {
             super.keyDown(with: event)
         }
@@ -191,6 +224,8 @@ final class SelectionView: NSView {
 
     // MARK: The crab cursor
 
+    typealias Pose = CrabCursor.Pose
+
     private var cursor = CrabCursor.cursor(clawOpen: true, eyes: CrabCursor.restingEyes)
     private var clawOpen = true
     private var gaze = CrabCursor.restingEyes
@@ -202,34 +237,186 @@ final class SelectionView: NSView {
     private var step = 0
     private var walkDistance: CGFloat = 0
     private var standTimer: Timer?
+    private var lean = 0
+    private var lastMoveTime: TimeInterval = 0
+    /// Steps are this many points apart: shorter when scrambling, longer when tiptoeing.
+    private var stride: CGFloat = 9
+    /// Wide "whoa" eyes after a fast flick, until this time.
+    private var whoaUntil: TimeInterval = 0
+    /// A little act playing (hello, fidget, ta-da…): while set, it's what the cursor shows.
+    private var act: Pose?
+    private var actTimer: Timer?
+    private var idleTimer: Timer?
+    private var idleSince: TimeInterval = ProcessInfo.processInfo.systemUptime
+    private var isDozing = false
+    private var finishing = false
+    /// The bubble easter egg shows up in roughly one capture out of 12.
+    private let blowsBubble = Int.random(in: 1...12) == 1
 
-    /// The legs scuttle as the pointer moves: a step every ~9 points, standing again once it stops.
+    private var mouseIsHere: Bool {
+        guard let window else { return false }
+        return NSMouseInRect(NSEvent.mouseLocation, window.frame, false)
+    }
+
+    /// What the crab looks like right now, from everything going on.
+    private var pose: Pose {
+        if let act { return act }
+        var pose = Pose(clawOpen: clawOpen, eyes: gaze, step: step, lean: lean)
+        if gaze != .happy {
+            if ProcessInfo.processInfo.systemUptime < whoaUntil {
+                pose.eyes = .wide; pose.mouth = .open
+            } else if let rect = selection, startPoint != nil {
+                // Big catch: whoa. Tiny box: concentrating.
+                let screenArea = max(bounds.width * bounds.height, 1)
+                if rect.width * rect.height > screenArea * 0.35 {
+                    pose.eyes = .wide; pose.mouth = .open
+                } else if rect.width > 4, rect.height > 4, max(rect.width, rect.height) < 70 {
+                    if case .look(let dx, let dy) = gaze { pose.eyes = .focused(dx: dx, dy: dy) }
+                    pose.mouth = .flat
+                }
+            }
+            if isBlinking, pose.eyes != .wide { pose.eyes = .blink }
+        }
+        return pose
+    }
+
+    private func updateCursor() {
+        let new = CrabCursor.cursor(pose)
+        guard new !== cursor else { return }
+        cursor = new
+        // With several screens, only the overlay under the pointer drives the cursor.
+        if window?.isVisible == true, mouseIsHere { new.set() }
+    }
+
+    /// Plays poses one after another, then goes back to normal (or runs `then`).
+    private func play(_ frames: [(Pose, TimeInterval)], then: (() -> Void)? = nil) {
+        actTimer?.invalidate()
+        guard let (first, duration) = frames.first else {
+            act = nil
+            updateCursor()
+            then?()
+            return
+        }
+        act = first
+        updateCursor()
+        actTimer = Timer.scheduledTimer(withTimeInterval: duration, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.play(Array(frames.dropFirst()), then: then) }
+        }
+    }
+
+    /// Hello! A quick wave and a wink when the capture starts.
+    private func sayHello() {
+        guard !CrabCursor.reduceMotion, mouseIsHere else { scheduleIdle(); return }
+        let wave = Pose(eyes: .wink, pawUp: true), down = Pose(eyes: .wink)
+        play([(wave, 0.15), (down, 0.1), (wave, 0.15), (Pose(), 0.05)]) { [weak self] in self?.scheduleIdle() }
+    }
+
+    /// Any movement: stop fidgeting, wake up (startled) if dozing, and restart the idle clock.
+    private func noteActivity() {
+        guard !finishing else { return }
+        idleSince = ProcessInfo.processInfo.systemUptime
+        guard !CrabCursor.reduceMotion else { return }
+        if isDozing {
+            isDozing = false
+            play([(Pose(eyes: .wide, mouth: .open), 0.3)])
+        } else if act != nil, actTimer?.isValid == true {
+            actTimer?.invalidate()
+            act = nil
+            updateCursor()
+        }
+        scheduleIdle()
+    }
+
+    private func stopIdle() {
+        idleTimer?.invalidate(); idleTimer = nil
+        isDozing = false
+    }
+
+    /// While the pointer rests: fidgets every couple of seconds, a yawn at ~6 s, dozing off at ~8 s.
+    private func scheduleIdle() {
+        guard !CrabCursor.reduceMotion, !finishing else { return }
+        idleTimer?.invalidate()
+        idleTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.idleTick() }
+        }
+    }
+
+    private func idleTick() {
+        guard !finishing, window?.isVisible == true, mouseIsHere, startPoint == nil else { scheduleIdle(); return }
+        let idle = ProcessInfo.processInfo.systemUptime - idleSince
+        if idle >= 7.5 {
+            doze(frame: 0)
+            return
+        }
+        if idle >= 5.5 {
+            play([(Pose(eyes: .blink, mouth: .open), 0.6), (Pose(eyes: .sleepy), 0.4)])
+        } else {
+            fidget(second: idle >= 3.5)
+        }
+        scheduleIdle()
+    }
+
+    private func fidget(second: Bool) {
+        if second, blowsBubble {
+            play([(Pose(extra: .bubble(0)), 0.3), (Pose(extra: .bubble(1)), 0.3), (Pose(extra: .bubble(2)), 0.3)])
+            return
+        }
+        switch Int.random(in: 0...2) {
+        case 0:   // look around
+            play([(Pose(eyes: .look(dx: -1, dy: 0)), 0.32), (Pose(eyes: .look(dx: 1, dy: 0)), 0.32), (Pose(eyes: .look(dx: 0, dy: 0)), 0.12)])
+        case 1:   // click, click
+            let shut = Pose(clawOpen: false), open = Pose()
+            play([(shut, 0.08), (open, 0.09), (shut, 0.08), (open, 0.05)])
+        default:  // little shuffle side to side
+            play([(Pose(step: 1, lean: -1), 0.11), (Pose(step: 2), 0.11), (Pose(step: 1, lean: 1), 0.11), (Pose(step: 2), 0.11)])
+        }
+    }
+
+    /// Asleep: tiny z's floating up, until the pointer moves.
+    private func doze(frame: Int) {
+        guard !finishing, window?.isVisible == true else { return }
+        isDozing = true
+        act = Pose(eyes: .sleepy, mouth: .flat, extra: frame == 0 ? .none : .zzz(frame - 1))
+        updateCursor()
+        actTimer?.invalidate()
+        actTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isDozing else { return }
+                self.doze(frame: (frame + 1) % 4)
+            }
+        }
+    }
+
+    /// Fast flicks: wide eyes and scrambling legs. Slow moves: calm tiptoeing. Leans into sideways moves.
+    private func react(toSpeed speed: CGFloat, dx: CGFloat) {
+        guard !CrabCursor.reduceMotion else { return }
+        if speed > 2400 { whoaUntil = ProcessInfo.processInfo.systemUptime + 0.3 }
+        stride = speed > 1400 ? 6 : speed < 220 ? 14 : 9
+        lean = speed > 350 && abs(dx) > 1.5 ? (dx > 0 ? 1 : -1) : 0
+    }
+
+    /// The legs scuttle as the pointer moves: a step every few points, standing again once it stops.
     private func walk(by distance: CGFloat) {
         guard !CrabCursor.reduceMotion, distance > 0 else { return }
         walkDistance += distance
-        step = Int(walkDistance / 9) % 2 + 1
+        step = Int(walkDistance / stride) % 2 + 1
         updateCursor()
         standTimer?.invalidate()
         standTimer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.step = 0
+                self?.lean = 0
                 self?.updateCursor()
             }
         }
     }
 
     func tearDown() {
-        [restTimer, standTimer, blinkTimer].forEach { $0?.invalidate() }
-        restTimer = nil; standTimer = nil; blinkTimer = nil
+        finishing = true
+        isDozing = false
+        [restTimer, standTimer, blinkTimer, actTimer, idleTimer].forEach { $0?.invalidate() }
+        restTimer = nil; standTimer = nil; blinkTimer = nil; actTimer = nil; idleTimer = nil
         trackingAreas.forEach(removeTrackingArea)
-    }
-
-    private func updateCursor() {
-        let eyes = isBlinking && gaze != .happy ? .blink : gaze
-        let new = CrabCursor.cursor(clawOpen: clawOpen, eyes: eyes, step: step)
-        guard new !== cursor else { return }
-        cursor = new
-        if window?.isVisible == true { new.set() }
     }
 
     /// Every few seconds the crab blinks. Stops by itself once the capture is over.
@@ -238,11 +425,11 @@ final class SelectionView: NSView {
         blinkTimer?.invalidate()
         blinkTimer = Timer.scheduledTimer(withTimeInterval: .random(in: 2.5...4.5), repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.window?.isVisible == true else { return }
+                guard let self, self.window?.isVisible == true, !self.finishing else { return }
                 self.isBlinking = true
                 self.updateCursor()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) { [weak self] in
-                    guard let self else { return }
+                    guard let self, !self.finishing else { return }
                     self.isBlinking = false
                     self.updateCursor()
                     self.scheduleBlink()
@@ -251,4 +438,3 @@ final class SelectionView: NSView {
         }
     }
 }
-

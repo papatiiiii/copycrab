@@ -10,6 +10,40 @@ enum CrabCursor {
         case blink
         /// Happy squint ^ ^, just after a snip.
         case happy
+        /// Small pupils in big whites: startled, or "whoa".
+        case wide
+        /// Lids half down, still looking along dx, dy: concentrating on a small box.
+        case focused(dx: Int, dy: Int)
+        /// Heavy lids, nearly asleep.
+        case sleepy
+        /// Lids slanting down at the outer corners, looking down.
+        case sad
+        /// One eye looking at the claw, the other a happy ^.
+        case wink
+    }
+
+    enum Mouth: Hashable { case smile, frown, open, flat }
+    enum Extra: Hashable {
+        case none
+        /// Floating z's while dozing, frames 0...2.
+        case zzz(Int)
+        /// A bubble drifting up, frames 0...2.
+        case bubble(Int)
+        case sparkle
+    }
+
+    /// Everything a single cursor frame can show.
+    struct Pose: Hashable {
+        var clawOpen = true
+        var eyes: Eyes = .look(dx: -1, dy: -1)
+        /// 0 standing, 1 and 2 the two halves of a scuttle.
+        var step = 0
+        /// The little claw raised, as in a wave.
+        var pawUp = false
+        var mouth: Mouth = .smile
+        var extra: Extra = .none
+        /// Leaning sideways: -1 left, 0 upright, 1 right. Turns around the hotspot, so aiming never shifts.
+        var lean = 0
     }
 
     static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -18,18 +52,19 @@ enum CrabCursor {
 
     /// Where the big claw's mouth sits, in points from the image's top-left.
     private static let hotSpot = NSPoint(x: 4.5 + CrabArt.paddingPoints, y: 5.5 + CrabArt.paddingPoints)
-    private static var cache: [String: NSCursor] = [:]
 
-    /// `step`: 0 standing, 1 and 2 the two halves of a scuttle.
+    private static var cache: [Pose: NSCursor] = [:]
+
     static func cursor(clawOpen: Bool, eyes: Eyes, step: Int = 0) -> NSCursor {
-        let key = "\(clawOpen)-\(eyes)-\(step)"
-        if let cached = cache[key] { return cached }
+        cursor(Pose(clawOpen: clawOpen, eyes: eyes, step: step))
+    }
+
+    static func cursor(_ pose: Pose) -> NSCursor {
+        if let cached = cache[pose] { return cached }
         let image = NSImage(size: NSSize(width: CrabArt.sizePoints, height: CrabArt.sizePoints))
-        for scale in [1, 2, 3] {
-            image.addRepresentation(CrabArt.bitmap(clawOpen: clawOpen, eyes: eyes, step: step, scale: scale))
-        }
+        for scale in [1, 2, 3] { image.addRepresentation(CrabArt.bitmap(pose, scale: scale)) }
         let cursor = NSCursor(image: image, hotSpot: hotSpot)
-        cache[key] = cursor
+        cache[pose] = cursor
         return cursor
     }
 
@@ -59,6 +94,13 @@ enum CrabArt {
     static let eyeCentres = [CGPoint(x: 33, y: 28.5), CGPoint(x: 44, y: 28.5)]
 
     static func bitmap(clawOpen: Bool, eyes: CrabCursor.Eyes, step: Int = 0, scale: Int) -> NSBitmapImageRep {
+        bitmap(CrabCursor.Pose(clawOpen: clawOpen, eyes: eyes, step: step), scale: scale)
+    }
+
+    /// The hotspot (the big claw's mouth) on the grid; leaning turns around it.
+    static let aim = CGPoint(x: 9, y: 11)
+
+    static func bitmap(_ pose: CrabCursor.Pose, scale: Int) -> NSBitmapImageRep {
         let pixels = Int(sizePoints) * scale
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
@@ -68,7 +110,10 @@ enum CrabArt {
         c.translateBy(x: 0, y: CGFloat(pixels))
         c.scaleBy(x: unit, y: -unit)
         c.translateBy(x: paddingPoints * grid / 32, y: paddingPoints * grid / 32)
-        draw(clawOpen: clawOpen, eyes: eyes, step: step, in: c)
+        if pose.lean != 0 {
+            c.translateBy(x: aim.x, y: aim.y); c.rotate(by: CGFloat(pose.lean) * 0.07); c.translateBy(x: -aim.x, y: -aim.y)
+        }
+        draw(pose, in: c)
         rep.size = NSSize(width: sizePoints, height: sizePoints)   // set after drawing, so the context isn't pre-scaled
         return rep
     }
@@ -82,7 +127,7 @@ enum CrabArt {
         return p
     }
 
-    private static func parts(clawOpen open: Bool, step: Int) -> [(CGPath, fill: CGColor?)] {
+    private static func parts(clawOpen open: Bool, step: Int, pawUp: Bool) -> [(CGPath, fill: CGColor?)] {
         var parts: [(CGPath, fill: CGColor?)] = []
         // Four little legs, two a side, each a bent "elbow" curving out and down. Mirrored left/right.
         // While walking, one side steps (upper leg reaches out, lower leg tucks in) and then the other.
@@ -101,10 +146,15 @@ enum CrabArt {
         parts.append((legs, nil))
         let arms = CGMutablePath()
         arms.move(to: CGPoint(x: 28, y: 40)); arms.addLine(to: CGPoint(x: 20, y: 27))
-        arms.move(to: CGPoint(x: 50, y: 39)); arms.addLine(to: CGPoint(x: 52.5, y: 34))
+        if pawUp {
+            arms.move(to: CGPoint(x: 50, y: 39)); arms.addQuadCurve(to: CGPoint(x: 55, y: 26), control: CGPoint(x: 57, y: 35))
+        } else {
+            arms.move(to: CGPoint(x: 50, y: 39)); arms.addLine(to: CGPoint(x: 52.5, y: 34))
+        }
         parts.append((arms, nil))
         parts.append((CGPath(ellipseIn: CGRect(x: 23, y: 33, width: 32, height: 20), transform: nil), coral))
-        parts.append((claw(center: CGPoint(x: 53.5, y: 31), radius: 6, facing: -.pi / 2.6, open: open ? 0.9 : 0.25), coral))
+        let paw = pawUp ? CGPoint(x: 55.5, y: 21.5) : CGPoint(x: 53.5, y: 31)
+        parts.append((claw(center: paw, radius: 6, facing: pawUp ? -.pi / 2 : -.pi / 2.6, open: open ? 0.9 : 0.25), coral))
         // Big claw, mouth facing up-left: that's where you aim.
         parts.append((claw(center: CGPoint(x: 17, y: 19), radius: 11.5, facing: -.pi * 0.75, open: open ? 0.75 : 0.12), coral))
         for e in eyeCentres {
@@ -115,8 +165,13 @@ enum CrabArt {
     }
 
     static func draw(clawOpen: Bool, eyes: CrabCursor.Eyes, step: Int = 0, in c: CGContext) {
+        draw(CrabCursor.Pose(clawOpen: clawOpen, eyes: eyes, step: step), in: c)
+    }
+
+    static func draw(_ pose: CrabCursor.Pose, in c: CGContext) {
+        let eyes = pose.eyes
         c.setLineCap(.round); c.setLineJoin(.round)
-        let parts = parts(clawOpen: clawOpen, step: step)
+        let parts = parts(clawOpen: pose.clawOpen, step: pose.step, pawUp: pose.pawUp)
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth(index == 0 ? legWidth + 5 : halo); c.strokePath()
@@ -130,38 +185,121 @@ enum CrabArt {
         }
 
         // Eyes.
-        c.setFillColor(black); c.setStrokeColor(black)
-        switch eyes {
-        case .look(let dx, let dy):
-            let shift = CGFloat(1.7)
+        for (i, e) in eyeCentres.enumerated() { drawEye(eyes, at: e, left: i == 0, in: c) }
+
+        // Mouth.
+        c.setStrokeColor(black); c.setFillColor(black); c.setLineWidth(2.4)
+        switch pose.mouth {
+        case .smile:
+            c.addArc(center: CGPoint(x: 39, y: 41), radius: 4, startAngle: 0.35, endAngle: .pi - 0.35, clockwise: false)
+            c.strokePath()
+        case .frown:
+            c.addArc(center: CGPoint(x: 39, y: 48), radius: 4, startAngle: .pi + 0.5, endAngle: 2 * .pi - 0.5, clockwise: false)
+            c.strokePath()
+        case .open:
+            c.fillEllipse(in: CGRect(x: 36.6, y: 41.5, width: 4.8, height: 5.4))
+        case .flat:
+            c.move(to: CGPoint(x: 36, y: 44)); c.addLine(to: CGPoint(x: 42, y: 44)); c.strokePath()
+        }
+
+        drawExtra(pose.extra, in: c)
+    }
+
+    /// Something drawn as a sticker (white halo, then black outline over `fill`).
+    private static func sticker(_ path: CGPath, fill: CGColor?, outline: CGFloat = 2.2, in c: CGContext) {
+        c.addPath(path); c.setStrokeColor(white); c.setLineWidth(outline + 4); c.strokePath()
+        if let fill { c.addPath(path); c.setFillColor(fill); c.fillPath() }
+        c.addPath(path); c.setStrokeColor(black); c.setLineWidth(outline); c.strokePath()
+    }
+
+    private static func drawExtra(_ extra: CrabCursor.Extra, in c: CGContext) {
+        switch extra {
+        case .none: break
+        case .zzz(let frame):
+            func z(_ x: CGFloat, _ y: CGFloat, _ s: CGFloat) -> CGPath {
+                let p = CGMutablePath()
+                p.move(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x + s, y: y))
+                p.addLine(to: CGPoint(x: x, y: y + s)); p.addLine(to: CGPoint(x: x + s, y: y + s))
+                return p
+            }
+            let lift = CGFloat(frame) * 2
+            sticker(z(47, 15 - lift, 4.5), fill: nil, outline: 2, in: c)
+            if frame > 0 { sticker(z(54, 6 - lift / 2, 6), fill: nil, outline: 2, in: c) }
+        case .bubble(let frame):
+            let spots = [(CGPoint(x: 47, y: 23), CGFloat(2.2)), (CGPoint(x: 50, y: 14), 2.8), (CGPoint(x: 53, y: 5.5), 3.4)]
+            let (ctr, r) = spots[min(max(frame, 0), 2)]
+            sticker(CGPath(ellipseIn: CGRect(x: ctr.x - r, y: ctr.y - r, width: 2 * r, height: 2 * r), transform: nil),
+                    fill: CGColor(srgbRed: 0.85, green: 0.95, blue: 1, alpha: 1), outline: 1.8, in: c)
+        case .sparkle:
+            func star(_ ctr: CGPoint, _ outer: CGFloat) -> CGPath {
+                let p = CGMutablePath()
+                for k in 0..<8 {
+                    let a = CGFloat(k) * .pi / 4 - .pi / 2
+                    let r = k % 2 == 0 ? outer : outer * 0.36
+                    let q = CGPoint(x: ctr.x + cos(a) * r, y: ctr.y + sin(a) * r)
+                    k == 0 ? p.move(to: q) : p.addLine(to: q)
+                }
+                p.closeSubpath()
+                return p
+            }
+            sticker(star(CGPoint(x: 41, y: 12), 6), fill: CGColor(srgbRed: 1, green: 0.82, blue: 0.2, alpha: 1), outline: 1.8, in: c)
+            sticker(star(CGPoint(x: 50, y: 5), 3.6), fill: CGColor(srgbRed: 1, green: 0.82, blue: 0.2, alpha: 1), outline: 1.6, in: c)
+        }
+    }
+
+    private static func drawEye(_ eyes: CrabCursor.Eyes, at e: CGPoint, left: Bool, in c: CGContext) {
+        let white = CGRect(x: e.x - 5, y: e.y - 5.5, width: 10, height: 11)
+        func pupil(_ dx: Int, _ dy: Int, size: CGFloat = 1, shift: CGFloat = 1.7) {
             let length = hypot(CGFloat(dx), CGFloat(dy))
             let ox = length > 0 ? CGFloat(dx) / length * shift : 0
             let oy = length > 0 ? CGFloat(dy) / length * shift : 0
-            for e in eyeCentres {
-                c.fillEllipse(in: CGRect(x: e.x + ox - 2.6, y: e.y + oy - 2.8, width: 5.2, height: 5.6))
-            }
+            c.setFillColor(black)
+            c.fillEllipse(in: CGRect(x: e.x + ox - 2.6 * size, y: e.y + oy - 2.8 * size, width: 5.2 * size, height: 5.6 * size))
+        }
+        func happy() {
+            c.move(to: CGPoint(x: e.x - 3, y: e.y + 1.5)); c.addLine(to: CGPoint(x: e.x, y: e.y - 1.8))
+            c.addLine(to: CGPoint(x: e.x + 3, y: e.y + 1.5))
+            c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
+        }
+        /// A coral lid over the top of the eye, down to `outer` / `inner` (y at the outer and inner edge).
+        func lid(outer: CGFloat, inner: CGFloat) {
+            let outerX = left ? white.minX - 1 : white.maxX + 1
+            let innerX = left ? white.maxX + 1 : white.minX - 1
+            c.saveGState()
+            c.addEllipse(in: white); c.clip()
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: outerX, y: white.minY - 1)); p.addLine(to: CGPoint(x: innerX, y: white.minY - 1))
+            p.addLine(to: CGPoint(x: innerX, y: inner)); p.addLine(to: CGPoint(x: outerX, y: outer)); p.closeSubpath()
+            c.addPath(p); c.setFillColor(coral); c.fillPath()
+            c.move(to: CGPoint(x: outerX, y: outer)); c.addLine(to: CGPoint(x: innerX, y: inner))
+            c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
+            c.restoreGState()
+            c.addEllipse(in: white); c.setStrokeColor(black); c.setLineWidth(line); c.strokePath()
+        }
+        switch eyes {
+        case .look(let dx, let dy):
+            pupil(dx, dy)
         case .blink:
             // Lids closed: a coral cover with a black lash line.
-            for e in eyeCentres {
-                let lid = CGRect(x: e.x - 5, y: e.y - 5.5, width: 10, height: 11)
-                c.addEllipse(in: lid); c.setFillColor(coral); c.fillPath()
-                c.addEllipse(in: lid); c.setLineWidth(line); c.strokePath()
-                c.move(to: CGPoint(x: e.x - 3.2, y: e.y + 0.5)); c.addLine(to: CGPoint(x: e.x + 3.2, y: e.y + 0.5))
-                c.setLineWidth(2.2); c.strokePath()
-            }
-            c.setFillColor(black)
+            c.addEllipse(in: white); c.setFillColor(coral); c.fillPath()
+            c.addEllipse(in: white); c.setStrokeColor(black); c.setLineWidth(line); c.strokePath()
+            c.move(to: CGPoint(x: e.x - 3.2, y: e.y + 0.5)); c.addLine(to: CGPoint(x: e.x + 3.2, y: e.y + 0.5))
+            c.setLineWidth(2.2); c.strokePath()
         case .happy:
-            for e in eyeCentres {
-                c.move(to: CGPoint(x: e.x - 3, y: e.y + 1.5))
-                c.addLine(to: CGPoint(x: e.x, y: e.y - 1.8))
-                c.addLine(to: CGPoint(x: e.x + 3, y: e.y + 1.5))
-                c.setLineWidth(2.2); c.strokePath()
-            }
+            happy()
+        case .wide:
+            pupil(0, 0, size: 0.62)
+        case .focused(let dx, let dy):
+            pupil(dx, dy)
+            lid(outer: e.y - 1.2, inner: e.y - 1.2)
+        case .sleepy:
+            pupil(0, 1, shift: 2)
+            lid(outer: e.y + 1, inner: e.y + 1)
+        case .sad:
+            pupil(0, 1)
+            lid(outer: e.y - 0.5, inner: e.y - 4.5)
+        case .wink:
+            if left { pupil(-1, -1) } else { happy() }
         }
-
-        // Smile.
-        c.setStrokeColor(black); c.setLineWidth(2.4)
-        c.addArc(center: CGPoint(x: 39, y: 41), radius: 4, startAngle: 0.35, endAngle: .pi - 0.35, clockwise: false)
-        c.strokePath()
     }
 }
