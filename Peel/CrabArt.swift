@@ -29,7 +29,8 @@ enum CrabCursor {
         case zzz(Int)
         /// A bubble drifting up, frames 0...2.
         case bubble(Int)
-        case sparkle
+        /// A snipped scrap of paper held up in the big claw: got it!
+        case scrap
     }
 
     /// Everything a single cursor frame can show.
@@ -44,6 +45,10 @@ enum CrabCursor {
         var extra: Extra = .none
         /// Leaning sideways: -1 left, 0 upright, 1 right. Turns around the hotspot, so aiming never shifts.
         var lean = 0
+        /// Sat down (dozing): body lower, legs folded, little claw resting by its side. The big claw stays put.
+        var sitting = false
+        /// A proud little hop, 1 pt up.
+        var hop = false
     }
 
     static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -67,16 +72,6 @@ enum CrabCursor {
         cache[pose] = cursor
         return cursor
     }
-
-    /// Turns a drag movement into a gaze direction.
-    static func eyes(lookingAlong dx: CGFloat, _ dy: CGFloat) -> Eyes {
-        guard hypot(dx, dy) > 0.5 else { return restingEyes }
-        let angle = atan2(dy, dx)
-        let step = Int((angle / (.pi / 4)).rounded())   // 8 directions
-        let directions = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
-        let (x, y) = directions[(step + 8) % 8]
-        return .look(dx: x, dy: y)
-    }
 }
 
 /// The drawing itself, on a 64-unit grid with y pointing down. Also used by tools/make-crab-cursor.swift.
@@ -92,6 +87,8 @@ enum CrabArt {
     static let halo: CGFloat = line + 5.0   // white sticker outline behind it
     static let legWidth: CGFloat = 4.2
     static let eyeCentres = [CGPoint(x: 33, y: 28.5), CGPoint(x: 44, y: 28.5)]
+    /// How far the body sinks when the crab sits down, in grid units (1.5 pt).
+    static let sitDrop: CGFloat = 3
 
     static func bitmap(clawOpen: Bool, eyes: CrabCursor.Eyes, step: Int = 0, scale: Int) -> NSBitmapImageRep {
         bitmap(CrabCursor.Pose(clawOpen: clawOpen, eyes: eyes, step: step), scale: scale)
@@ -110,6 +107,7 @@ enum CrabArt {
         c.translateBy(x: 0, y: CGFloat(pixels))
         c.scaleBy(x: unit, y: -unit)
         c.translateBy(x: paddingPoints * grid / 32, y: paddingPoints * grid / 32)
+        if pose.hop { c.translateBy(x: 0, y: -2) }
         if pose.lean != 0 {
             c.translateBy(x: aim.x, y: aim.y); c.rotate(by: CGFloat(pose.lean) * 0.07); c.translateBy(x: -aim.x, y: -aim.y)
         }
@@ -127,7 +125,7 @@ enum CrabArt {
         return p
     }
 
-    private static func parts(clawOpen open: Bool, step: Int, pawUp: Bool) -> [(CGPath, fill: CGColor?)] {
+    private static func parts(clawOpen open: Bool, step: Int, pawUp: Bool, sitting: Bool) -> [(CGPath, fill: CGColor?)] {
         var parts: [(CGPath, fill: CGColor?)] = []
         // Four little legs, two a side, each a bent "elbow" curving out and down. Mirrored left/right.
         // While walking, one side steps (upper leg reaches out, lower leg tucks in) and then the other.
@@ -135,7 +133,10 @@ enum CrabArt {
         for mirror in [CGFloat(1), -1] {
             func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 39 + (x - 39) * mirror, y: y) }
             let stepping = (step == 1 && mirror == 1) || (step == 2 && mirror == -1)
-            if stepping {
+            if sitting {
+                legs.move(to: pt(28, 49)); legs.addQuadCurve(to: pt(19, 54), control: pt(21.5, 49))
+                legs.move(to: pt(32, 53)); legs.addQuadCurve(to: pt(25.5, 57), control: pt(27, 54))
+            } else if stepping {
                 legs.move(to: pt(28, 46)); legs.addQuadCurve(to: pt(17.5, 49.5), control: pt(22, 42.5))
                 legs.move(to: pt(31.5, 50)); legs.addQuadCurve(to: pt(31.5, 59.5), control: pt(29, 54))
             } else {
@@ -146,20 +147,24 @@ enum CrabArt {
         parts.append((legs, nil))
         let arms = CGMutablePath()
         arms.move(to: CGPoint(x: 28, y: 40)); arms.addLine(to: CGPoint(x: 20, y: 27))
-        if pawUp {
+        if sitting {
+            arms.move(to: CGPoint(x: 50, y: 44)); arms.addLine(to: CGPoint(x: 53, y: 47))
+        } else if pawUp {
             arms.move(to: CGPoint(x: 50, y: 39)); arms.addQuadCurve(to: CGPoint(x: 55, y: 26), control: CGPoint(x: 57, y: 35))
         } else {
             arms.move(to: CGPoint(x: 50, y: 39)); arms.addLine(to: CGPoint(x: 52.5, y: 34))
         }
         parts.append((arms, nil))
-        parts.append((CGPath(ellipseIn: CGRect(x: 23, y: 33, width: 32, height: 20), transform: nil), coral))
-        let paw = pawUp ? CGPoint(x: 55.5, y: 21.5) : CGPoint(x: 53.5, y: 31)
-        parts.append((claw(center: paw, radius: 6, facing: pawUp ? -.pi / 2 : -.pi / 2.6, open: open ? 0.9 : 0.25), coral))
+        let drop: CGFloat = sitting ? sitDrop : 0
+        parts.append((CGPath(ellipseIn: CGRect(x: 23, y: 33 + drop, width: 32, height: 20), transform: nil), coral))
+        let paw = sitting ? CGPoint(x: 55, y: 49) : pawUp ? CGPoint(x: 55.5, y: 21.5) : CGPoint(x: 53.5, y: 31)
+        let pawFacing: CGFloat = sitting ? -.pi / 5 : pawUp ? -.pi / 2 : -.pi / 2.6
+        parts.append((claw(center: paw, radius: 6, facing: pawFacing, open: open && !sitting ? 0.9 : 0.25), coral))
         // Big claw, mouth facing up-left: that's where you aim.
         parts.append((claw(center: CGPoint(x: 17, y: 19), radius: 11.5, facing: -.pi * 0.75, open: open ? 0.75 : 0.12), coral))
         for e in eyeCentres {
             let white: CGColor? = CrabArt.white
-            parts.append((CGPath(ellipseIn: CGRect(x: e.x - 5, y: e.y - 5.5, width: 10, height: 11), transform: nil), white))
+            parts.append((CGPath(ellipseIn: CGRect(x: e.x - 5, y: e.y - 5.5 + drop, width: 10, height: 11), transform: nil), white))
         }
         return parts
     }
@@ -171,7 +176,7 @@ enum CrabArt {
     static func draw(_ pose: CrabCursor.Pose, in c: CGContext) {
         let eyes = pose.eyes
         c.setLineCap(.round); c.setLineJoin(.round)
-        let parts = parts(clawOpen: pose.clawOpen, step: pose.step, pawUp: pose.pawUp)
+        let parts = parts(clawOpen: pose.clawOpen, step: pose.step, pawUp: pose.pawUp, sitting: pose.sitting)
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth(index == 0 ? legWidth + 5 : halo); c.strokePath()
@@ -185,10 +190,12 @@ enum CrabArt {
         }
 
         // Eyes.
-        for (i, e) in eyeCentres.enumerated() { drawEye(eyes, at: e, left: i == 0, in: c) }
+        let drop: CGFloat = pose.sitting ? sitDrop : 0
+        for (i, e) in eyeCentres.enumerated() { drawEye(eyes, at: CGPoint(x: e.x, y: e.y + drop), left: i == 0, in: c) }
 
         // Mouth.
         c.setStrokeColor(black); c.setFillColor(black); c.setLineWidth(2.4)
+        c.saveGState(); c.translateBy(x: 0, y: drop)
         switch pose.mouth {
         case .smile:
             c.addArc(center: CGPoint(x: 39, y: 41), radius: 4, startAngle: 0.35, endAngle: .pi - 0.35, clockwise: false)
@@ -201,6 +208,7 @@ enum CrabArt {
         case .flat:
             c.move(to: CGPoint(x: 36, y: 44)); c.addLine(to: CGPoint(x: 42, y: 44)); c.strokePath()
         }
+        c.restoreGState()
 
         drawExtra(pose.extra, in: c)
     }
@@ -226,24 +234,21 @@ enum CrabArt {
             sticker(z(47, 15 - lift, 4.5), fill: nil, outline: 2, in: c)
             if frame > 0 { sticker(z(54, 6 - lift / 2, 6), fill: nil, outline: 2, in: c) }
         case .bubble(let frame):
-            let spots = [(CGPoint(x: 47, y: 23), CGFloat(2.2)), (CGPoint(x: 50, y: 14), 2.8), (CGPoint(x: 53, y: 5.5), 3.4)]
+            let spots = [(CGPoint(x: 51, y: 20), CGFloat(2.6)), (CGPoint(x: 54, y: 12), 3.2), (CGPoint(x: 56, y: 4.5), 3.8)]
             let (ctr, r) = spots[min(max(frame, 0), 2)]
             sticker(CGPath(ellipseIn: CGRect(x: ctr.x - r, y: ctr.y - r, width: 2 * r, height: 2 * r), transform: nil),
                     fill: CGColor(srgbRed: 0.85, green: 0.95, blue: 1, alpha: 1), outline: 1.8, in: c)
-        case .sparkle:
-            func star(_ ctr: CGPoint, _ outer: CGFloat) -> CGPath {
-                let p = CGMutablePath()
-                for k in 0..<8 {
-                    let a = CGFloat(k) * .pi / 4 - .pi / 2
-                    let r = k % 2 == 0 ? outer : outer * 0.36
-                    let q = CGPoint(x: ctr.x + cos(a) * r, y: ctr.y + sin(a) * r)
-                    k == 0 ? p.move(to: q) : p.addLine(to: q)
-                }
-                p.closeSubpath()
-                return p
-            }
-            sticker(star(CGPoint(x: 41, y: 12), 6), fill: CGColor(srgbRed: 1, green: 0.82, blue: 0.2, alpha: 1), outline: 1.8, in: c)
-            sticker(star(CGPoint(x: 50, y: 5), 3.6), fill: CGColor(srgbRed: 1, green: 0.82, blue: 0.2, alpha: 1), outline: 1.6, in: c)
+        case .scrap:
+            // A little torn-off page with two lines of "text", sticking out of the shut claw's mouth.
+            c.saveGState()
+            c.translateBy(x: 8, y: 9); c.rotate(by: -0.55)
+            let page = CGPath(roundedRect: CGRect(x: -6.5, y: -4.5, width: 13, height: 9), cornerWidth: 1.2, cornerHeight: 1.2, transform: nil)
+            sticker(page, fill: white, outline: 1.8, in: c)
+            c.setStrokeColor(black); c.setLineWidth(1.4)
+            c.move(to: CGPoint(x: -3.6, y: -1.4)); c.addLine(to: CGPoint(x: 3.6, y: -1.4))
+            c.move(to: CGPoint(x: -3.6, y: 1.6)); c.addLine(to: CGPoint(x: 1.6, y: 1.6))
+            c.strokePath()
+            c.restoreGState()
         }
     }
 

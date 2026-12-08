@@ -119,10 +119,9 @@ final class SelectionView: NSView {
             walk(by: hypot(point.x - last.x, point.y - last.y))
         }
         currentPoint = point
-        // The crab snips as you drag (claw shut every other ~14 points) and watches where you're going.
-        if !CrabCursor.reduceMotion, let last = lastDragPoint {
+        // The crab snips as you drag (claw shut every other ~14 points), eyes steady on its claw.
+        if !CrabCursor.reduceMotion {
             clawOpen = Int(snipDistance / 14) % 2 == 0
-            gaze = CrabCursor.eyes(lookingAlong: point.x - last.x, -(point.y - last.y))
             updateCursor()
             restTimer?.invalidate()
             restTimer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: false) { [weak self] _ in
@@ -152,9 +151,11 @@ final class SelectionView: NSView {
                 updateCursor()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { select?(rect) }
             } else {
-                // Snip, then claws up: ta-da! (kept short so the capture isn't held up)
-                play([(Pose(clawOpen: false, eyes: .happy), 0.07),
-                      (Pose(eyes: .happy, pawUp: true, extra: .sparkle), 0.17)]) { select?(rect) }
+                // Snip, and the claw comes up holding a scrap of text, with a proud little hop.
+            // Kept short so the capture isn't held up.
+                let caught = Pose(clawOpen: false, eyes: .happy, mouth: .smile, extra: .scrap)
+                var hop = caught; hop.hop = true
+                play([(caught, 0.07), (hop, 0.1), (caught, 0.08)]) { select?(rect) }
             }
         } else {
             startPoint = nil
@@ -250,8 +251,10 @@ final class SelectionView: NSView {
     private var idleSince: TimeInterval = ProcessInfo.processInfo.systemUptime
     private var isDozing = false
     private var finishing = false
-    /// The bubble easter egg shows up in roughly one capture out of 12.
-    private let blowsBubble = Int.random(in: 1...12) == 1
+    /// The bubble easter egg: meant for roughly one capture out of 12.
+    // TEMPORARY: every capture, so Thomas can judge it. Set back to `Int.random(in: 1...12) == 1`.
+    private let blowsBubble = true
+    private var bubbleBlown = false
 
     private var mouseIsHere: Bool {
         guard let window else { return false }
@@ -357,7 +360,8 @@ final class SelectionView: NSView {
     }
 
     private func fidget(second: Bool) {
-        if second, blowsBubble {
+        if blowsBubble, !bubbleBlown {
+            bubbleBlown = true
             play([(Pose(extra: .bubble(0)), 0.3), (Pose(extra: .bubble(1)), 0.3), (Pose(extra: .bubble(2)), 0.3)])
             return
         }
@@ -372,11 +376,11 @@ final class SelectionView: NSView {
         }
     }
 
-    /// Asleep: tiny z's floating up, until the pointer moves.
+    /// Asleep: sat down, tiny z's floating up, until the pointer moves (then it pops up, startled).
     private func doze(frame: Int) {
         guard !finishing, window?.isVisible == true else { return }
         isDozing = true
-        act = Pose(eyes: .sleepy, mouth: .flat, extra: frame == 0 ? .none : .zzz(frame - 1))
+        act = Pose(eyes: .sleepy, mouth: .flat, extra: frame == 0 ? .none : .zzz(frame - 1), sitting: true)
         updateCursor()
         actTimer?.invalidate()
         actTimer = Timer.scheduledTimer(withTimeInterval: 0.45, repeats: false) { [weak self] _ in

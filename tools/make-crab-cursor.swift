@@ -9,8 +9,8 @@ MainActor.assumeIsolated {
     let poses: [(String, P)] = [
         ("rest", P()), ("blink", P(eyes: .blink)), ("walk", P(step: 1)), ("lean L", P(step: 2, lean: -1)), ("lean R", P(step: 1, lean: 1)),
         ("wave", P(eyes: .wink, pawUp: true)), ("whoa", P(eyes: .wide, mouth: .open)), ("focus", P(eyes: .focused(dx: -1, dy: -1), mouth: .flat)),
-        ("yawn", P(eyes: .blink, mouth: .open)), ("doze", P(eyes: .sleepy, mouth: .flat, extra: .zzz(1))), ("doze 2", P(eyes: .sleepy, mouth: .flat, extra: .zzz(2))),
-        ("bubble", P(extra: .bubble(1))), ("snip", P(clawOpen: false, eyes: .happy)), ("ta-da", P(eyes: .happy, pawUp: true, extra: .sparkle)),
+        ("yawn", P(eyes: .blink, mouth: .open)), ("doze", P(eyes: .sleepy, mouth: .flat, extra: .zzz(1), sitting: true)), ("doze 2", P(eyes: .sleepy, mouth: .flat, extra: .zzz(2), sitting: true)),
+        ("bubble 1", P(extra: .bubble(0))), ("bubble 2", P(extra: .bubble(1))), ("bubble 3", P(extra: .bubble(2))), ("snip", P(clawOpen: false, eyes: .happy)), ("got it", P(clawOpen: false, eyes: .happy, extra: .scrap)), ("got it hop", P(clawOpen: false, eyes: .happy, extra: .scrap, hop: true)),
         ("sad", P(clawOpen: false, eyes: .sad, mouth: .frown)),
     ]
     let cols = 5, cell = 150
