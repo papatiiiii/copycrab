@@ -34,11 +34,13 @@ enum CrabSounds {
             if !engine.isRunning { try? engine.start() }
         }
 
-        func play(_ name: String) {
+        func play(_ name: String, asked: Date) {
             guard let (node, buffer) = nodes[name] else { return }
+            let wasRunning = engine.isRunning
             if !engine.isRunning { try? engine.start() }   // (keeps any planned rest)
             node.scheduleBuffer(buffer, at: nil, options: .interrupts)
             if !node.isPlaying { node.play() }
+            Timing.note("sound \(name) started (engine was \(wasRunning ? "running" : "off"))", since: asked)
         }
 
         /// Lets the audio device rest again a little while after the capture.
@@ -62,8 +64,8 @@ enum CrabSounds {
     /// As the crab appears: start the audio so the first tap is on time.
     static func wake() {
         guard Prefs.playSound else { return }
-        let player = player
-        queue.async { player.start() }
+        let player = player, asked = Date.now
+        queue.async { player.start(); Timing.note("audio engine ready", since: asked) }
     }
 
     /// Once the capture is over (the "nothing found" scuttle may still be to come).
@@ -74,8 +76,8 @@ enum CrabSounds {
 
     private static func play(_ name: String) {
         guard Prefs.playSound else { return }
-        let player = player
-        queue.async { player.play(name) }
+        let player = player, asked = Date.now
+        queue.async { player.play(name, asked: asked) }
     }
 
     static func grab() { play("grab") }

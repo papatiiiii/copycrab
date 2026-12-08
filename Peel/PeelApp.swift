@@ -102,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--snip-test") {
             Task { @MainActor in
                 ScreenGrabber.prepare()
+                CrabSounds.wake()
                 try? await Task.sleep(for: .seconds(1))
                 CaptureCoordinator.shared.finishForTest()
             }
