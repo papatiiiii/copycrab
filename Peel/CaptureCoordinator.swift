@@ -104,10 +104,10 @@ final class CaptureCoordinator {
 }
 
 extension CaptureCoordinator {
-    /// The notice's quick fix: "One-liner" if what was copied has line breaks, "Keep lines" if they were joined.
+    /// The notice's quick fix: "One line" if what was copied has line breaks, "Keep lines" if they were joined.
     static func otherVersion(of result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {
         if result.hasLineBreaks(mode) {
-            return Toast.Action(title: "One-liner") { Clipboard.write(result, lineBreaks: .join); return "One-liner ✓" }
+            return Toast.Action(title: "One line") { Clipboard.write(result, lineBreaks: .join); return "One line ✓" }
         }
         if result.hasLineBreaks(.keep) {
             return Toast.Action(title: "Keep lines") { Clipboard.write(result, lineBreaks: .keep); return "Lines kept ✓" }
