@@ -128,8 +128,7 @@ final class CaptureCoordinator {
                 // what was copied; the reason for the dance is just the small second line.
                 let aboutCrabs = result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil
                 Toast.show(oneLine ? "Snipped as a one-liner" : Quips.copied(result), crab: aboutCrabs ? .dance : .caught,
-                           // Useful lines first; today's greeting only when the line is free.
-                           tip: aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine) ?? Greeting.takeDailyLine(),
+                           tip: aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine),
                            action: Self.noticeAction(for: result, copiedAs: mode))
             } catch {
                 Toast.show(Quips.failed, symbol: "exclamationmark.triangle")

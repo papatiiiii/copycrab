@@ -38,8 +38,7 @@ enum Quips {
 
 // MARK: - Daily hello
 
-/// Once a day the crab says hello: a wave the first time it appears, and a greeting on the
-/// notice's small second line for the first snip (unless that line has something more useful).
+/// Once a day the crab says hello: a wave and a little "hi!" the first time it appears.
 @MainActor
 enum Greeting {
     private static var today: String {
@@ -50,23 +49,11 @@ enum Greeting {
     /// True once per day: the first time the crab appears. Marks it as used.
     static func takeDailyWave() -> Bool { take("helloWaveDay") }
 
-    /// The greeting for today's first snip, or nil if it has been shown already. Marks it as shown.
-    static func takeDailyLine() -> String? { take("helloLineDay") ? line : nil }
-
     private static func take(_ key: String) -> Bool {
         let defaults = UserDefaults.standard
         guard defaults.string(forKey: key) != today else { return false }
         defaults.set(today, forKey: key)
         return true
-    }
-
-    private static var line: String {
-        switch Calendar.current.component(.hour, from: .now) {
-        case 4..<12: return "Morning! ☀️"
-        case 12..<17: return "Afternoon! 🌤"
-        case 17..<22: return "Evening! 🌙"
-        default: return "Late one, huh? 🌙"
-        }
     }
 }
 

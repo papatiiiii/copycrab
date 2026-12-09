@@ -31,6 +31,8 @@ enum CrabCursor {
         case bubble(Int)
         /// A snipped scrap of paper held up in the big claw: got it!
         case scrap
+        /// "hi!" floating beside the crab: the once-a-day hello.
+        case hi
     }
 
     /// Everything a single cursor frame can show.
@@ -57,7 +59,7 @@ enum CrabCursor {
 
     /// A pose as a sharp image at every screen scale.
     static func image(_ pose: Pose) -> NSImage {
-        let image = NSImage(size: NSSize(width: CrabArt.sizePoints, height: CrabArt.sizePoints))
+        let image = NSImage(size: NSSize(width: CrabArt.widthPoints(pose), height: CrabArt.sizePoints))
         for scale in [1, 2, 3] { image.addRepresentation(CrabArt.bitmap(pose, scale: scale)) }
         return image
     }
@@ -100,6 +102,8 @@ enum CrabArt {
     /// Clear space around the crab so its white outline never touches the image edge.
     static let paddingPoints: CGFloat = 2
     static let sizePoints: CGFloat = 32 + 2 * paddingPoints
+    /// Wider for the "hi!" frames, which say it to the right of the crab (the hotspot doesn't move).
+    static func widthPoints(_ pose: CrabCursor.Pose) -> CGFloat { pose.extra == .hi ? sizePoints + 15 : sizePoints }
     static let coral = CGColor(srgbRed: 1.0, green: 0.36, blue: 0.27, alpha: 1)
     static let black = CGColor(gray: 0.05, alpha: 1)
     static let white = CGColor(gray: 1, alpha: 1)
@@ -118,7 +122,7 @@ enum CrabArt {
 
     static func bitmap(_ pose: CrabCursor.Pose, scale: Int) -> NSBitmapImageRep {
         let pixels = Int(sizePoints) * scale
-        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(widthPoints(pose)) * scale, pixelsHigh: pixels, bitsPerSample: 8,
                                    samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                                    bytesPerRow: 0, bitsPerPixel: 0)!
         let c = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
@@ -259,6 +263,20 @@ enum CrabArt {
             let (ctr, r) = spots[min(max(frame, 0), 2)]
             sticker(CGPath(ellipseIn: CGRect(x: ctr.x - r, y: ctr.y - r, width: 2 * r, height: 2 * r), transform: nil),
                     fill: CGColor(srgbRed: 0.85, green: 0.95, blue: 1, alpha: 1), outline: 1.8, in: c)
+        case .hi:
+            // Hand-drawn strokes like the z's, beside the crab's raised claw, big enough to read at cursor size.
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: 69, y: 1)); p.addLine(to: CGPoint(x: 69, y: 19))                        // h stem
+            p.move(to: CGPoint(x: 69, y: 11.5)); p.addQuadCurve(to: CGPoint(x: 76.5, y: 12), control: CGPoint(x: 73, y: 6.5))
+            p.addLine(to: CGPoint(x: 76.5, y: 19))                                                         // h arch
+            p.move(to: CGPoint(x: 82, y: 10)); p.addLine(to: CGPoint(x: 82, y: 19))                       // i
+            p.move(to: CGPoint(x: 88, y: 1)); p.addLine(to: CGPoint(x: 88, y: 12.5))                      // !
+            sticker(p, fill: nil, outline: 2.8, in: c)
+            for dot in [CGPoint(x: 82, y: 4.5), CGPoint(x: 88, y: 18)] {
+                let r: CGFloat = 1.9
+                sticker(CGPath(ellipseIn: CGRect(x: dot.x - r, y: dot.y - r, width: 2 * r, height: 2 * r), transform: nil),
+                        fill: black, outline: 0.8, in: c)
+            }
         case .scrap:
             // A little torn-off page with two lines of "text", sticking out of the shut claw's mouth.
             c.saveGState()

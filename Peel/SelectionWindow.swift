@@ -392,11 +392,10 @@ final class SelectionView: NSView {
     /// Hello! Often it just appears; otherwise one of a few short greetings, picked at random.
     private func sayHello() {
         guard !CrabCursor.reduceMotion, mouseIsHere else { scheduleIdle(); return }
-        // The first time today: a proper wave hello (happy, claw up and down twice).
+        // The first time today: a wave and a little "hi!" beside the crab.
         if Greeting.takeDailyWave() {
-            play([(Pose(eyes: .happy, pawUp: true), 0.14), (Pose(eyes: .happy), 0.1),
-                  (Pose(eyes: .happy, pawUp: true), 0.14), (Pose(eyes: .happy), 0.1),
-                  (Pose(eyes: .happy, pawUp: true), 0.2)]) { [weak self] in self?.scheduleIdle() }
+            let up = Pose(eyes: .happy, pawUp: true, extra: .hi), down = Pose(eyes: .happy, extra: .hi)
+            play([(up, 0.16), (down, 0.12), (up, 0.16), (down, 0.12), (up, 0.5)]) { [weak self] in self?.scheduleIdle() }
             return
         }
         let weights: [(Hello, Int)] = [(.none, 8), (.pop, 3), (.peek, 3), (.wink, 3), (.clicks, 2), (.wave, 1)]
