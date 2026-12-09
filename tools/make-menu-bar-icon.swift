@@ -36,9 +36,10 @@ func drawCrab(_ c: CGContext) {
             c.move(to: pt(8.5, 19)); c.addQuadCurve(to: pt(3.6, 13.5), control: pt(2.2, 19.6)); c.strokePath()
             claw(c, pt(3.9, 11.4), 4.1, facing: facing, open: 0.85)
         }
-        // One chunky leg a side.
-        c.setLineWidth(2.5)
-        c.move(to: pt(10, 24.5)); c.addQuadCurve(to: pt(6, 30.5), control: pt(6.2, 25.5)); c.strokePath()
+        // Two legs a side, short and a little chunky.
+        c.setLineWidth(2.2)
+        c.move(to: pt(9, 23)); c.addQuadCurve(to: pt(3.8, 28.2), control: pt(4.2, 23.6)); c.strokePath()
+        c.move(to: pt(11.5, 25.5)); c.addQuadCurve(to: pt(8.6, 31), control: pt(8.6, 26.6)); c.strokePath()
     }
     // Eyes on stalks, close together above the middle of the shell, clear of the claws.
     for x in [CGFloat(15.4), 20.6] {
@@ -58,7 +59,7 @@ func drawCrab(_ c: CGContext) {
 
 
 /// The artwork's bounds on the grid.
-let bounds = raised ? CGRect(x: -1, y: 1, width: 37.6, height: 31) : CGRect(x: -0.6, y: 7, width: 37.2, height: 25)
+let bounds = raised ? CGRect(x: -1, y: 1, width: 37.6, height: 31.2) : CGRect(x: -0.6, y: 7, width: 37.2, height: 25.2)
 let widthPoints = (heightPoints * bounds.width / bounds.height).rounded()
 
 func draw(_ c: CGContext, pxHeight: CGFloat, pxWidth: CGFloat) {
