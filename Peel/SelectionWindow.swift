@@ -36,7 +36,7 @@ final class SelectionWindow: NSWindow {
 
 final class SelectionView: NSView {
     var onSelect: ((CGRect, Bool, Bool) -> Void)?
-    /// ⇧ held: the text comes out as one line. The crab wears a foam "#1" finger.
+    /// ⇧ held: the text comes out as one line. The crab holds up a yellow "1" pennant.
     private var oneLine = false
     /// ⌥ held: pinching in secret, nothing kept. The crab wears a ninja mask.
     private var secret = false
@@ -278,7 +278,7 @@ final class SelectionView: NSView {
     /// What the crab looks like right now, from everything going on.
     private var pose: Pose {
         var pose = basePose
-        pose.foamFinger = oneLine
+        pose.pennant = oneLine
         pose.ninja = secret
         return pose
     }

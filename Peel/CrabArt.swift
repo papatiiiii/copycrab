@@ -53,8 +53,8 @@ enum CrabCursor {
         var hop = false
         /// ⌥ held: a black ninja mask with fluttering tails. Pinching in secret, nothing kept.
         var ninja = false
-        /// ⇧ held: a big foam "#1" finger on the little claw. One line.
-        var foamFinger = false
+        /// ⇧ held: a yellow "1" pennant held up in the little claw. One line.
+        var pennant = false
     }
 
     static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -234,7 +234,7 @@ enum CrabArt {
         if !pose.ninja { drawMouth(pose.mouth, drop: drop, in: c) }
 
         drawExtra(pose.extra, in: c)
-        if pose.foamFinger { drawFoamFinger(in: c) }
+        if pose.pennant { drawPennant(in: c) }
     }
 
     private static func drawMouth(_ mouth: CrabCursor.Mouth, drop: CGFloat, in c: CGContext) {
@@ -269,24 +269,25 @@ enum CrabArt {
         c.addPath(tails); c.setStrokeColor(ninjaRed); c.setLineWidth(4.4); c.strokePath()
     }
 
-    static let foamYellow = CGColor(srgbRed: 1.0, green: 0.8, blue: 0.12, alpha: 1)
+    static let pennantYellow = CGColor(srgbRed: 1.0, green: 0.8, blue: 0.12, alpha: 1)
 
-    /// A big foam "we're #1" finger worn over the little claw: the mitt, a thumb, and one finger up.
-    private static func drawFoamFinger(in c: CGContext) {
-        // An index finger, unmistakably: it rises from the thumb side, the thumb sticks out sideways,
-        // and the other fingers curl over as knuckle bumps on the far side. A cuff at the wrist.
-        func round(_ r: CGRect, _ radius: CGFloat) -> CGPath { CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil) }
-        func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> CGPath { CGPath(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r), transform: nil) }
-        let finger = round(CGRect(x: 48.5, y: 12, width: 6.2, height: 18), 3.1)
-        let mitt = round(CGRect(x: 48, y: 24.5, width: 14, height: 12), 4.5)
-        let thumb = round(CGRect(x: 43, y: 28, width: 8, height: 5), 2.5)
-        let knuckles = dot(57.2, 25.6, 2.5).union(dot(60.6, 26.8, 2.3))
-        let cuff = round(CGRect(x: 49, y: 35, width: 12, height: 5.5), 2)
-        sticker(cuff, fill: CGColor(srgbRed: 0.2, green: 0.45, blue: 0.95, alpha: 1), outline: 2.2, in: c)
-        sticker(finger.union(mitt).union(thumb).union(knuckles), fill: foamYellow, outline: 2.2, in: c)
-        // A "1" on the mitt.
-        c.setStrokeColor(black); c.setLineWidth(1.6)
-        c.move(to: CGPoint(x: 54.6, y: 29.4)); c.addLine(to: CGPoint(x: 56.2, y: 28)); c.addLine(to: CGPoint(x: 56.2, y: 34.4)); c.strokePath()
+    /// A little yellow "1" pennant held up in the little claw: one line.
+    private static func drawPennant(in c: CGContext) {
+        // The stick, from the little claw's mouth up.
+        let stick = CGMutablePath()
+        stick.move(to: CGPoint(x: 54.5, y: 29)); stick.addLine(to: CGPoint(x: 56, y: 3.5))
+        c.addPath(stick); c.setStrokeColor(white); c.setLineWidth(2.2 + 4); c.strokePath()
+        c.addPath(stick); c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
+        // The pennant flies left from the top of the stick, over the crab's head, with a slight wave.
+        let flag = CGMutablePath()
+        flag.move(to: CGPoint(x: 56, y: 3.5))
+        flag.addQuadCurve(to: CGPoint(x: 37, y: 10.5), control: CGPoint(x: 46, y: 5))
+        flag.addQuadCurve(to: CGPoint(x: 55.6, y: 18), control: CGPoint(x: 46, y: 16.5))
+        flag.closeSubpath()
+        sticker(flag, fill: pennantYellow, outline: 2, in: c)
+        // A bold "1" on the flag.
+        c.setStrokeColor(black); c.setLineWidth(2)
+        c.move(to: CGPoint(x: 48.2, y: 8.4)); c.addLine(to: CGPoint(x: 50, y: 7)); c.addLine(to: CGPoint(x: 50, y: 14.6)); c.strokePath()
     }
 
     /// Something drawn as a sticker (white halo, then black outline over `fill`).

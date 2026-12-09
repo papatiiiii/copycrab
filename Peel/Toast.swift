@@ -15,10 +15,10 @@ enum Toast {
 
     /// Shows the notice straight away in a waiting state ("Snipping…"); the next `show` swaps its text
     /// in place, so the result arrives in the same notice instead of a new one popping up.
-    /// What the notice's crab is wearing: the ninja mask for a secret pinch, the foam finger for a one-liner.
+    /// What the notice's crab is wearing: the ninja mask for a secret pinch, the "1" pennant for a one-liner.
     struct Outfit: Equatable {
         var ninja = false
-        var foamFinger = false
+        var pennant = false
     }
 
     static func showPending(_ message: String, outfit: Outfit = Outfit()) {
@@ -391,7 +391,7 @@ struct ToastCrabView: View {
     private func dressed(_ pose: Pose) -> Pose {
         var pose = pose
         pose.ninja = outfit.ninja
-        pose.foamFinger = outfit.foamFinger
+        pose.pennant = outfit.pennant
         return pose
     }
 

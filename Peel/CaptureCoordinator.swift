@@ -78,7 +78,7 @@ final class CaptureCoordinator {
         dismissOverlays()
         // The notice appears the moment you let go and fills in when the text is read.
         Clipboard.concealed = secret
-        let outfit = Toast.Outfit(ninja: secret, foamFinger: oneLine)
+        let outfit = Toast.Outfit(ninja: secret, pennant: oneLine)
         Toast.showPending(secret ? "Pinching in secret…" : oneLine ? "Pinching a one-liner…" : "Pinching…", outfit: outfit)
         // The snip sounds as you let go, with the claw closing: the notice filling in is the "got it".
         CrabSounds.snip()
