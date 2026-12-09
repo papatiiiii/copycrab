@@ -24,7 +24,7 @@ enum Toast {
     }
 
     private static func show(_ message: String, symbol: String = "", crab: ToastCrab?, tip: String? = nil, action: Action? = nil, pending: Bool) {
-        let duration: Double = message.count > 24 ? 4 : (action != nil || tip != nil) ? 3 : 1.2
+        let duration: Double = message.count > 24 ? 5 : (action != nil || tip != nil) ? 3.5 : 2
         // A notice is waiting for this result: change it where it is.
         if let model, model.isPending, let panel, panel.isVisible {
             withAnimation(.snappy(duration: 0.28)) {
