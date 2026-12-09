@@ -297,7 +297,7 @@ struct ToastCrabView: View {
     private typealias Pose = CrabCursor.Pose
 
     /// The little moves a catch can end with. One is picked at random, never the same twice in a row.
-    enum Reaction: CaseIterable { case wink, wiggle, doubleSnap, lookAndBack, puff }
+    enum Reaction: CaseIterable { case wink, wiggle, doubleSnap, lookAndBack, puff, tapDance }
     private static var lastReaction: Reaction?
 
     private var restingPose: Pose {
@@ -388,6 +388,10 @@ struct ToastCrabView: View {
     private func react(_ reaction: Reaction) async {
         func hold(_ pose: Pose, _ ms: Int) async { override = pose; try? await Task.sleep(for: .milliseconds(ms)) }
         switch reaction {
+        case .tapDance:
+            // A little tap dance on the spot: the feet shuffle, the body stays put.
+            for i in 0..<8 { await hold(Pose(eyes: .happy, step: i % 2 == 0 ? 1 : 2), 105) }
+            override = Pose(eyes: .happy)
         case .wink:
             await hold(Pose(eyes: .wink), 650)
         case .wiggle:
