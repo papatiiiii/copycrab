@@ -16,49 +16,49 @@ func claw(_ c: CGContext, _ ctr: CGPoint, _ r: CGFloat, facing: CGFloat, open: C
     c.addPath(p); c.fillPath()
 }
 
+/// Set SYMMETRIC=1 to draw both claws down (for comparison).
+let raised = ProcessInfo.processInfo.environment["SYMMETRIC"] == nil
+
 func drawCrab(_ c: CGContext) {
     c.setFillColor(CGColor(gray: 0, alpha: 1)); c.setStrokeColor(CGColor(gray: 0, alpha: 1))
     c.setLineCap(.round); c.setLineJoin(.round)
     for m in [CGFloat(1), -1] {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: 18 + (x - 18) * m, y: y) }
-        // Arm up to the claw.
-        c.setLineWidth(2.3)
-        // Elbows bend outward, so the arms curve like ( ) rather than standing straight up.
-        // Claw: round with a V opening up and slightly inward.
+        // Claw: round with a V opening up and slightly inward. Set wide, so the eyes get room.
         let facing: CGFloat = m == 1 ? -.pi / 2 + 0.55 : -.pi / 2 - 0.55
-        if m == 1 {
+        if m == 1 && raised {
             // The left claw is bigger and raised high, like the app icon's crab holding up its note.
             c.setLineWidth(2.5)
-            c.move(to: pt(10, 18.5)); c.addQuadCurve(to: pt(5.6, 9.5), control: pt(3.2, 16.5)); c.strokePath()
-            claw(c, pt(6.4, 6.6), 5.3, facing: facing, open: 0.9)
+            c.move(to: pt(8.5, 18.5)); c.addQuadCurve(to: pt(4.2, 9.5), control: pt(1.8, 16.5)); c.strokePath()
+            claw(c, pt(4.8, 6.6), 5.3, facing: facing, open: 0.9)
         } else {
-            c.move(to: pt(10, 19)); c.addQuadCurve(to: pt(4.8, 13.5), control: pt(3.4, 19.6)); c.strokePath()
-            claw(c, pt(5.2, 11.4), 4.1, facing: facing, open: 0.85)
+            c.setLineWidth(2.3)
+            c.move(to: pt(8.5, 19)); c.addQuadCurve(to: pt(3.6, 13.5), control: pt(2.2, 19.6)); c.strokePath()
+            claw(c, pt(3.9, 11.4), 4.1, facing: facing, open: 0.85)
         }
-        // Legs.
-        c.setLineWidth(2.1)
-        c.move(to: pt(10.5, 23)); c.addQuadCurve(to: pt(5, 28.5), control: pt(5.5, 23.5)); c.strokePath()
-        c.move(to: pt(12.5, 25.5)); c.addQuadCurve(to: pt(9.5, 31), control: pt(9.5, 26.5)); c.strokePath()
+        // One chunky leg a side.
+        c.setLineWidth(2.5)
+        c.move(to: pt(10, 24.5)); c.addQuadCurve(to: pt(6, 30.5), control: pt(6.2, 25.5)); c.strokePath()
     }
-    // Eyes on stalks, poking up above the shell like the app icon and the cursor.
-    for x in [CGFloat(15), 21.6] {
+    // Eyes on stalks, close together above the middle of the shell, clear of the claws.
+    for x in [CGFloat(15.4), 20.6] {
         c.setLineWidth(1.7)
-        c.move(to: CGPoint(x: x + (x < 18 ? 0.4 : -0.4), y: 15.5)); c.addLine(to: CGPoint(x: x, y: 11.5)); c.strokePath()
+        c.move(to: CGPoint(x: x + (x < 18 ? 0.3 : -0.3), y: 15.5)); c.addLine(to: CGPoint(x: x, y: 11.5)); c.strokePath()
         c.fillEllipse(in: CGRect(x: x - 2, y: 7.6, width: 4, height: 4.4))
     }
-    c.fillEllipse(in: CGRect(x: 8, y: 14, width: 20, height: 13.5))
+    // A wide, round dome of a shell, like the chunky app icon crab.
+    c.fillEllipse(in: CGRect(x: 6.3, y: 14, width: 23.4, height: 13.6))
     do {
         c.setBlendMode(.clear)
-        // The smile in the middle of the shell (the eyes stay solid dots).
-        c.setLineWidth(1.7)
-        c.addArc(center: CGPoint(x: 18, y: 18.2), radius: 3.2, startAngle: 0.55, endAngle: .pi - 0.55, clockwise: false); c.strokePath()
+        c.setLineWidth(1.8)
+        c.addArc(center: CGPoint(x: 18, y: 18.2), radius: 3.6, startAngle: 0.55, endAngle: .pi - 0.55, clockwise: false); c.strokePath()
         c.setBlendMode(.normal)
     }
 }
 
 
 /// The artwork's bounds on the grid.
-let bounds = CGRect(x: 0.6, y: 1, width: 34.8, height: 31.2)
+let bounds = raised ? CGRect(x: -1, y: 1, width: 37.6, height: 31) : CGRect(x: -0.6, y: 7, width: 37.2, height: 25)
 let widthPoints = (heightPoints * bounds.width / bounds.height).rounded()
 
 func draw(_ c: CGContext, pxHeight: CGFloat, pxWidth: CGFloat) {
