@@ -171,15 +171,18 @@ enum TableCleanup {
         var grid = grid
         for r in grid.indices {
             for c in grid[r].indices.dropLast() {
-                let next = grid[r][c + 1]
+                // The amount is the next cell with something in it (empty cells can sit in between).
+                guard let n = grid[r][(c + 1)...].firstIndex(where: { !$0.isEmpty }) else { continue }
+                let next = grid[r][n]
                 guard let first = next.first, first.isNumber || first == "-" else { continue }
                 let cell = grid[r][c]
+                let parts = cell.split(whereSeparator: \.isWhitespace)
                 if symbols.contains(cell) {
                     grid[r][c] = ""
-                    grid[r][c + 1] = cell + next
-                } else if let space = cell.lastIndex(of: " "), symbols.contains(String(cell[cell.index(after: space)...])) {
-                    grid[r][c] = String(cell[..<space])
-                    grid[r][c + 1] = String(cell[cell.index(after: space)...]) + next
+                    grid[r][n] = cell + next
+                } else if parts.count > 1, let sign = parts.last.map(String.init), symbols.contains(sign) {
+                    grid[r][c] = parts.dropLast().joined(separator: " ")
+                    grid[r][n] = sign + next
                 }
             }
         }
