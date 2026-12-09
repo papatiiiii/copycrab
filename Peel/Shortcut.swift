@@ -1,6 +1,11 @@
 import AppKit
 import Carbon.HIToolbox
 import SwiftUI
+import os
+
+extension Logger {
+    static let shortcut = Logger(subsystem: "app.snipsnip", category: "shortcut")
+}
 
 /// The shortcut that starts a snip: ⇧⌘2 unless you picked another one in Settings.
 struct Shortcut: Codable, Equatable {
@@ -17,6 +22,11 @@ struct Shortcut: Codable, Equatable {
     }
 
     var flags: NSEvent.ModifierFlags { NSEvent.ModifierFlags(rawValue: modifiers) }
+
+    static func isModifierKey(_ code: UInt16) -> Bool {
+        [kVK_Command, kVK_RightCommand, kVK_Shift, kVK_RightShift, kVK_Option, kVK_RightOption,
+         kVK_Control, kVK_RightControl, kVK_CapsLock, kVK_Function].contains(Int(code))
+    }
 
     /// A shortcut needs ⌘, ⌥ or ⌃, so a plain key (or ⇧ + key) can't take over typing.
     var hasCommandLikeModifier: Bool { !flags.intersection([.command, .option, .control]).isEmpty }
@@ -187,6 +197,7 @@ struct ShortcutRecorder: View {
     @State private var problem: ShortcutStore.Problem?
     @State private var monitor: Any?
     @State private var resignObserver: Any?
+    @State private var poll: Timer?
     /// Keys whose key-down reached the recorder. A key-up without one means something grabbed the
     /// combination first (macOS or another app): those never get to the recorder at all.
     @State private var keysDown: Set<UInt16> = []
@@ -245,6 +256,7 @@ struct ShortcutRecorder: View {
         keysDown = []
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
             MainActor.assumeIsolated {
+                Logger.shortcut.info("recorder saw \(event.type == .keyUp ? "up" : "down", privacy: .public) \(event.keyCode)")
                 if event.type == .keyUp {
                     // Shortcuts like ⇧⌘3 are swallowed before any app sees the key going down,
                     // but the key coming up still arrives: that's how a taken one is spotted.
@@ -263,6 +275,26 @@ struct ShortcutRecorder: View {
             }
             return nil   // the keys go to the recorder, not the window
         }
+        // Some combinations never reach the app at all, key-up included. Asking the keyboard which keys
+        // are down still works (no permission needed): a key held with ⌘/⌥/⌃ that never sent a
+        // key-down to the recorder has been taken by macOS or another app.
+        var heldSince: [UInt16: Date] = [:]
+        poll = Timer.scheduledTimer(withTimeInterval: 0.01, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                let flags = NSEvent.modifierFlags.intersection(Shortcut.relevant)
+                for code in UInt16(0)..<UInt16(128) where !Shortcut.isModifierKey(code) {
+                    let down = CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(code))
+                    if !down { heldSince[code] = nil; continue }
+                    if heldSince[code] == nil { heldSince[code] = .now }
+                    guard !keysDown.contains(code), let since = heldSince[code], Date.now.timeIntervalSince(since) > 0.03 else { continue }
+                    let shortcut = Shortcut(keyCode: UInt32(code), modifiers: flags.rawValue)
+                    if shortcut.hasCommandLikeModifier, problem != .taken(shortcut) {
+                        Logger.shortcut.info("taken (held, no key-down): \(shortcut.display, privacy: .public)")
+                        problem = .taken(shortcut)
+                    }
+                }
+            }
+        }
         // Some taken shortcuts (⇧⌘4, ⇧⌘5, Spotlight…) pull focus away from Settings instead.
         resignObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
@@ -275,6 +307,8 @@ struct ShortcutRecorder: View {
     private func stop() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        poll?.invalidate()
+        poll = nil
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
         recording = false
