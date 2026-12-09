@@ -36,6 +36,40 @@ enum Quips {
     static let failed = "Couldn’t read the screen. Try again?"
 }
 
+// MARK: - Daily hello
+
+/// Once a day the crab says hello: a wave the first time it appears, and a greeting on the
+/// notice's small second line for the first snip (unless that line has something more useful).
+@MainActor
+enum Greeting {
+    private static var today: String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: .now)
+        return "\(parts.year ?? 0)-\(parts.month ?? 0)-\(parts.day ?? 0)"
+    }
+
+    /// True once per day: the first time the crab appears. Marks it as used.
+    static func takeDailyWave() -> Bool { take("helloWaveDay") }
+
+    /// The greeting for today's first snip, or nil if it has been shown already. Marks it as shown.
+    static func takeDailyLine() -> String? { take("helloLineDay") ? line : nil }
+
+    private static func take(_ key: String) -> Bool {
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: key) != today else { return false }
+        defaults.set(today, forKey: key)
+        return true
+    }
+
+    private static var line: String {
+        switch Calendar.current.component(.hour, from: .now) {
+        case 4..<12: return "Morning! ☀️"
+        case 12..<17: return "Afternoon! 🌤"
+        case 17..<22: return "Evening! 🌙"
+        default: return "Late one, huh? 🌙"
+        }
+    }
+}
+
 // MARK: - Weekly stats
 
 /// How many words SnipSnip has pinched this week. Just a number, kept on this Mac.
