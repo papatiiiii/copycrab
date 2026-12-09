@@ -6,7 +6,7 @@ import AppKit
 @MainActor
 final class CaptureHistory: ObservableObject {
     static let shared = CaptureHistory()
-    static let limit = 10
+    static let limit = 15
 
     struct Entry: Codable, Identifiable, Equatable {
         var id = UUID()

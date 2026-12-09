@@ -50,7 +50,9 @@ final class CatchPreview {
 
     private func tick() {
         guard let menu else { return }
-        let current = menu.highlightedItem
+        // Follow open submenus ("Older") down to the item actually highlighted.
+        var current = menu.highlightedItem
+        while let submenu = current?.submenu, let inner = submenu.highlightedItem { current = inner }
         if current !== highlighted {
             highlighted = current
             highlightedSince = .now

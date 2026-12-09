@@ -50,7 +50,7 @@ struct SettingsView: View {
             Section("General") {
                 Toggle(isOn: $keepHistory) {
                     Text("Remember recent captures")
-                    Text("Your last 10, in the menu. Stored only on this Mac.")
+                    Text("Your last 15, in the menu. Stored only on this Mac.")
                 }
                 .onChange(of: keepHistory) { _, isOn in
                     if !isOn { CaptureHistory.shared.clear() }

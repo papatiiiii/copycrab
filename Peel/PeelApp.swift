@@ -43,6 +43,16 @@ struct MenuContent: View {
                 ForEach(catchOfTheDay.entries) { entry in
                     CatchRow(entry: entry)
                 }
+                // Everything else that's kept, one hover away.
+                let shown = Set(catchOfTheDay.entries.map(\.id))
+                let older = history.entries.filter { !shown.contains($0.id) }
+                if !older.isEmpty {
+                    Menu("Older") {
+                        ForEach(older) { entry in
+                            CatchRow(entry: entry)
+                        }
+                    }
+                }
                 Button("Clear History") { history.clear() }
             }
         }
