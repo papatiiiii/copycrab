@@ -6,6 +6,10 @@
         {
           "image-name": "crab.png",
           "name": "crab"
+        },
+        {
+          "image-name": "paper.png",
+          "name": "paper"
         }
       ],
       "shadow": {
