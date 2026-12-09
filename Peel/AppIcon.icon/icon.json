@@ -4,10 +4,6 @@
     {
       "layers": [
         {
-          "image-name": "bubbles.png",
-          "name": "bubbles"
-        },
-        {
           "image-name": "crab.png",
           "name": "crab"
         }
