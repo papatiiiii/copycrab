@@ -272,7 +272,7 @@ struct ToastView: View {
 
 /// Which crab the notice shows instead of a symbol.
 enum ToastCrab: Equatable {
-    /// Happy, little claw raised, with a small hop as the notice lands.
+    /// Happy, with a small hop as the notice lands.
     case caught
     /// Empty claws and a sad face: there was nothing to read.
     case sad
@@ -293,7 +293,7 @@ struct ToastCrabView: View {
 
     private var pose: Pose {
         switch kind {
-        case .caught: return Pose(eyes: .happy, pawUp: true)   // happy, both claws up
+        case .caught: return Pose(eyes: .happy)   // happy, little claw resting at its side so it sits balanced
         case .sad: return Pose(clawOpen: false, eyes: .sad, mouth: .frown)
         case .dance:
             let even = frame % 2 == 0
