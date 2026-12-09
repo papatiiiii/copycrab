@@ -33,6 +33,8 @@ enum CrabCursor {
         case scrap
         /// "hi!" floating beside the crab: the once-a-day hello.
         case hi
+        /// A "shh" speech bubble beside the crab: ninja mode, keep it quiet.
+        case shh
     }
 
     /// Everything a single cursor frame can show.
@@ -107,7 +109,7 @@ enum CrabArt {
     static let paddingPoints: CGFloat = 2
     static let sizePoints: CGFloat = 32 + 2 * paddingPoints
     /// Wider for the "hi!" frames, which say it to the right of the crab (the hotspot doesn't move).
-    static func widthPoints(_ pose: CrabCursor.Pose) -> CGFloat { pose.extra == .hi ? sizePoints + 15 : sizePoints }
+    static func widthPoints(_ pose: CrabCursor.Pose) -> CGFloat { pose.extra == .hi || pose.extra == .shh ? sizePoints + 15 : sizePoints }
     static let coral = CGColor(srgbRed: 1.0, green: 0.36, blue: 0.27, alpha: 1)
     static let black = CGColor(gray: 0.05, alpha: 1)
     static let white = CGColor(gray: 1, alpha: 1)
@@ -318,6 +320,23 @@ enum CrabArt {
             let (ctr, r) = spots[min(max(frame, 0), 2)]
             sticker(CGPath(ellipseIn: CGRect(x: ctr.x - r, y: ctr.y - r, width: 2 * r, height: 2 * r), transform: nil),
                     fill: CGColor(srgbRed: 0.85, green: 0.95, blue: 1, alpha: 1), outline: 1.8, in: c)
+        case .shh:
+            // A little speech bubble up and to the right, its tail pointing back at the crab.
+            let body = CGPath(roundedRect: CGRect(x: 64, y: 1.5, width: 27, height: 14.5), cornerWidth: 7, cornerHeight: 7, transform: nil)
+            let tail = CGMutablePath()
+            tail.move(to: CGPoint(x: 67, y: 12)); tail.addLine(to: CGPoint(x: 61.5, y: 20)); tail.addLine(to: CGPoint(x: 72.5, y: 14)); tail.closeSubpath()
+            sticker(body.union(tail), fill: white, outline: 1.8, in: c)
+            let font = CTFontCreateWithName("SF Pro Rounded Bold" as CFString, 10.5, nil)
+            let fallback = NSFont.systemFont(ofSize: 10.5, weight: .heavy)
+            let attributes: [NSAttributedString.Key: Any] = [.font: CTFontCopyPostScriptName(font) as String == "SFProRounded-Bold" ? font : fallback,
+                                                             .foregroundColor: black]
+            let lineText = CTLineCreateWithAttributedString(NSAttributedString(string: "shh", attributes: attributes))
+            let width = CTLineGetTypographicBounds(lineText, nil, nil, nil)
+            c.saveGState()
+            c.textMatrix = CGAffineTransform(scaleX: 1, y: -1)   // the art is drawn y-down
+            c.textPosition = CGPoint(x: 77.5 - width / 2, y: 12.4)
+            CTLineDraw(lineText, c)
+            c.restoreGState()
         case .hi:
             // Hand-drawn strokes like the z's, beside the crab's raised claw, big enough to read at cursor size.
             let p = CGMutablePath()

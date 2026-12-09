@@ -45,8 +45,37 @@ final class SelectionView: NSView {
         let shift = flags.contains(.shift), option = flags.contains(.option)
         guard shift != oneLine || option != secret else { return }
         oneLine = shift
+        if option, !secret { saySsh() }
         secret = option
         updateCursor()
+    }
+
+    /// The ninja's "shh": a speech bubble and a shifty glance left and right, once per capture.
+    private var shhShowing = false
+    private var shhShown = false
+    private var glance: CrabCursor.Eyes?
+    private var shhTimers: [Timer] = []
+
+    private func saySsh() {
+        guard !shhShown, !finishing else { return }
+        shhShown = true
+        shhShowing = true
+        let steps: [(TimeInterval, () -> Void)] = CrabCursor.reduceMotion ? [(1.4, { self.shhShowing = false })] : [
+            (0.0, { self.glance = .look(dx: -1, dy: 0) }),
+            (0.28, { self.glance = .look(dx: 1, dy: 0) }),
+            (0.56, { self.glance = .look(dx: -1, dy: 0) }),
+            (0.84, { self.glance = nil }),
+            (1.4, { self.shhShowing = false }),
+        ]
+        for (delay, step) in steps {
+            shhTimers.append(Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, !self.finishing else { return }
+                    step()
+                    self.updateCursor()
+                }
+            })
+        }
     }
 
     override func flagsChanged(with event: NSEvent) {
@@ -280,6 +309,10 @@ final class SelectionView: NSView {
         var pose = basePose
         pose.pennant = oneLine
         pose.ninja = secret
+        if secret, shhShowing {
+            if pose.extra == .none { pose.extra = .shh }
+            if let glance { pose.eyes = glance }
+        }
         return pose
     }
 
@@ -471,6 +504,7 @@ final class SelectionView: NSView {
         finishing = true
         isDozing = false
         [restTimer, standTimer, blinkTimer, actTimer, idleTimer].forEach { $0?.invalidate() }
+        shhTimers.forEach { $0.invalidate() }
         restTimer = nil; standTimer = nil; blinkTimer = nil; actTimer = nil; idleTimer = nil
         trackingAreas.forEach(removeTrackingArea)
     }
