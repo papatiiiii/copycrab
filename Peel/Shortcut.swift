@@ -149,7 +149,7 @@ final class ShortcutStore: ObservableObject {
         }
     }
 
-    enum Problem: Equatable { case needsModifier, usedBySystem, usedByAnotherApp }
+    enum Problem: Equatable { case needsModifier, usedBySystem, usedByAnotherApp, taken(Shortcut), tookFocus }
 
     /// Switches to a new shortcut, or explains why not (and keeps the old one).
     func change(to shortcut: Shortcut) -> Problem? {
@@ -186,6 +186,10 @@ struct ShortcutRecorder: View {
     @State private var recording = false
     @State private var problem: ShortcutStore.Problem?
     @State private var monitor: Any?
+    @State private var resignObserver: Any?
+    /// Keys whose key-down reached the recorder. A key-up without one means something grabbed the
+    /// combination first (macOS or another app): those never get to the recorder at all.
+    @State private var keysDown: Set<UInt16> = []
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 3) {
@@ -212,6 +216,10 @@ struct ShortcutRecorder: View {
                 Text(message(problem))
                     .font(.caption)
                     .foregroundStyle(.red)
+            } else if recording {
+                Text("Esc to cancel")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .onDisappear(perform: stop)
@@ -222,6 +230,9 @@ struct ShortcutRecorder: View {
         case .needsModifier: return "Include ⌘, ⌥ or ⌃"
         case .usedBySystem: return "macOS already uses that one"
         case .usedByAnotherApp: return "Another app already uses that one"
+        case .taken(let shortcut):
+            return shortcut.isUsedBySystem ? "\(shortcut.display) is taken by macOS" : "\(shortcut.display) is taken by macOS or another app"
+        case .tookFocus: return "That one is taken by macOS or another app"
         }
     }
 
@@ -231,8 +242,20 @@ struct ShortcutRecorder: View {
         problem = nil
         recording = true
         store.pause()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        keysDown = []
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
             MainActor.assumeIsolated {
+                if event.type == .keyUp {
+                    // Shortcuts like ⇧⌘3 are swallowed before any app sees the key going down,
+                    // but the key coming up still arrives: that's how a taken one is spotted.
+                    if !keysDown.contains(event.keyCode) {
+                        let shortcut = Shortcut(keyCode: UInt32(event.keyCode), modifiers: event.modifierFlags.rawValue)
+                        if shortcut.hasCommandLikeModifier { problem = .taken(shortcut) }
+                    }
+                    keysDown.remove(event.keyCode)
+                    return
+                }
+                keysDown.insert(event.keyCode)
                 if event.keyCode == UInt16(kVK_Escape) { stop(); return }
                 let shortcut = Shortcut(keyCode: UInt32(event.keyCode), modifiers: event.modifierFlags.rawValue)
                 problem = store.change(to: shortcut)
@@ -240,11 +263,20 @@ struct ShortcutRecorder: View {
             }
             return nil   // the keys go to the recorder, not the window
         }
+        // Some taken shortcuts (⇧⌘4, ⇧⌘5, Spotlight…) pull focus away from Settings instead.
+        resignObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                problem = .tookFocus
+                stop()
+            }
+        }
     }
 
     private func stop() {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
+        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
+        resignObserver = nil
         recording = false
         store.resume()
     }
