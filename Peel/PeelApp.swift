@@ -34,7 +34,7 @@ struct MenuContent: View {
     }
 
     var body: some View {
-        Button("Copy Text from Screen") {
+        Button("Pinch Text") {
             CaptureCoordinator.shared.start()
         }
         .keyboardShortcut(shortcut.current.keyEquivalent ?? "2", modifiers: shortcut.current.eventModifiers)
