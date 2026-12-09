@@ -289,6 +289,7 @@ struct ToastCrabView: View {
     @ObservedObject var hover: ToastHover
     @State private var frame = 0
     @State private var lift: CGFloat = 0
+    @State private var tilt: Double = 0
     /// While set, replaces the resting pose: the catch snap, a reaction, or a glance while hovered.
     @State private var override: Pose?
     @State private var reacting = false
@@ -313,6 +314,7 @@ struct ToastCrabView: View {
 
     var body: some View {
         Image(nsImage: CrabCursor.badge(override ?? restingPose, height: 28))
+            .rotationEffect(.degrees(tilt), anchor: .bottom)
             .offset(y: lift)
             .accessibilityHidden(true)
             .task(id: kind) {
@@ -396,8 +398,12 @@ struct ToastCrabView: View {
         case .wink:
             await hold(Pose(eyes: .wink), 650)
         case .wiggle:
-            // A happy shimmy side to side.
-            for lean in [-1, 1, -1, 1] { await hold(Pose(eyes: .happy, lean: lean), 110) }
+            // A happy shimmy side to side: one smooth rock on its feet, no pose swapping.
+            override = Pose(eyes: .happy)
+            for angle in [-7.0, 7, -5, 0] {
+                withAnimation(.easeInOut(duration: 0.13)) { tilt = angle }
+                try? await Task.sleep(for: .milliseconds(130))
+            }
         case .doubleSnap:
             for _ in 0..<2 {
                 await hold(Pose(clawOpen: false, eyes: .happy), 90)
@@ -411,7 +417,7 @@ struct ToastCrabView: View {
         case .puff:
             // Chest out, mouth open: "look what I got".
             withAnimation(.easeOut(duration: 0.15)) { lift = -1.5 }
-            await hold(Pose(eyes: .happy, mouth: .open, hop: true), 500)
+            await hold(Pose(eyes: .happy, mouth: .open), 500)
             withAnimation(.spring(duration: 0.3)) { lift = 0 }
         }
     }
