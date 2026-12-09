@@ -182,6 +182,7 @@ struct ToastView: View {
     @ObservedObject var model: ToastModel
     @ObservedObject var hover: ToastHover
     let animate: Bool
+    @Environment(\.colorScheme) private var colorScheme
     @State private var confirmation: String?
     @State private var landed = false
     @State private var bounce = false
@@ -239,8 +240,10 @@ struct ToastView: View {
         .overlay(shape.fill(Color.white.opacity(hover.isHovered ? 0.07 : 0)).allowsHitTesting(false))
         // A defined but faint edge, like macOS popovers: a soft inner line, plus a dark hairline outside
         // so the pill still separates from dark windows behind it.
-        .overlay(shape.strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
-        .overlay(shape.inset(by: -0.5).strokeBorder(Color.black.opacity(0.3), lineWidth: 0.5))
+        // In light mode a single hairline is enough; two lines there read as a thick grey border.
+        .overlay(shape.strokeBorder(colorScheme == .dark ? Color.white.opacity(0.2) : Color.black.opacity(0.16),
+                                    lineWidth: colorScheme == .dark ? 1 : 0.5))
+        .overlay(shape.inset(by: -0.5).strokeBorder(Color.black.opacity(colorScheme == .dark ? 0.3 : 0), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
         // Landing: rises a little from below and settles with a soft spring.
         .offset(y: landed || !animate ? 0 : 14)
