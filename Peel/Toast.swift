@@ -15,27 +15,36 @@ enum Toast {
 
     /// Shows the notice straight away in a waiting state ("Snipping…"); the next `show` swaps its text
     /// in place, so the result arrives in the same notice instead of a new one popping up.
-    static func showPending(_ message: String) {
-        show(message, crab: .snipping, pending: true)
+    /// What the notice's crab is wearing: the ninja mask for a secret pinch, the foam finger for a one-liner.
+    struct Outfit: Equatable {
+        var ninja = false
+        var foamFinger = false
     }
 
-    static func show(_ message: String, symbol: String = "", crab: ToastCrab? = nil, tip: String? = nil, action: Action? = nil) {
-        show(message, symbol: symbol, crab: crab, tip: tip, action: action, pending: false)
+    static func showPending(_ message: String, outfit: Outfit = Outfit()) {
+        show(message, crab: .snipping, outfit: outfit, pending: true)
     }
 
-    private static func show(_ message: String, symbol: String = "", crab: ToastCrab?, tip: String? = nil, action: Action? = nil, pending: Bool) {
+    static func show(_ message: String, symbol: String = "", crab: ToastCrab? = nil, tip: String? = nil, action: Action? = nil,
+                     outfit: Outfit = Outfit()) {
+        show(message, symbol: symbol, crab: crab, tip: tip, action: action, outfit: outfit, pending: false)
+    }
+
+    private static func show(_ message: String, symbol: String = "", crab: ToastCrab?, tip: String? = nil, action: Action? = nil,
+                             outfit: Outfit, pending: Bool) {
         let duration: Double = message.count > 24 ? 5 : (action != nil || tip != nil) ? 3.5 : 2
         // A notice is waiting for this result: change it where it is.
         if let model, model.isPending, let panel, panel.isVisible {
             withAnimation(.snappy(duration: 0.28)) {
                 model.message = message; model.symbol = symbol; model.crab = crab
-                model.tip = tip; model.action = action; model.isPending = pending
+                model.tip = tip; model.action = action; model.isPending = pending; model.outfit = outfit
             }
             model.remaining = duration
             return
         }
         panel?.orderOut(nil)
         let newModel = ToastModel(message: message, symbol: symbol, crab: crab, tip: tip, action: action, isPending: pending)
+        newModel.outfit = outfit
         newModel.remaining = duration
         model = newModel
 
@@ -158,6 +167,7 @@ final class ToastModel: ObservableObject {
     @Published var tip: String?
     @Published var action: Toast.Action?
     @Published var isPending: Bool
+    @Published var outfit = Toast.Outfit()
     var remaining: Double = 0
 
     init(message: String, symbol: String, crab: ToastCrab?, tip: String?, action: Toast.Action?, isPending: Bool) {
@@ -201,7 +211,7 @@ struct ToastView: View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         HStack(spacing: 9) {
             if let crab {
-                ToastCrabView(kind: crab, animate: animate, hover: hover)
+                ToastCrabView(kind: crab, animate: animate, hover: hover, outfit: model.outfit)
                     .padding(.vertical, -3)   // the crab is taller than the text; keep the pill slim
             } else {
                 symbolView
@@ -293,6 +303,7 @@ struct ToastCrabView: View {
     let kind: ToastCrab
     let animate: Bool
     @ObservedObject var hover: ToastHover
+    var outfit = Toast.Outfit()
     @State private var frame = 0
     @State private var lift: CGFloat = 0
     @State private var tilt: Double = 0
@@ -319,7 +330,7 @@ struct ToastCrabView: View {
     }
 
     var body: some View {
-        Image(nsImage: CrabCursor.badge(override ?? restingPose, height: 28))
+        Image(nsImage: CrabCursor.badge(dressed(override ?? restingPose), height: 28))
             .rotationEffect(.degrees(tilt), anchor: .bottom)
             .offset(y: lift)
             .accessibilityHidden(true)
@@ -375,6 +386,13 @@ struct ToastCrabView: View {
                     try? await Task.sleep(for: .milliseconds(150))
                 }
             }
+    }
+
+    private func dressed(_ pose: Pose) -> Pose {
+        var pose = pose
+        pose.ninja = outfit.ninja
+        pose.foamFinger = outfit.foamFinger
+        return pose
     }
 
     /// The catch: the big claw clacks shut on your text, then opens again.

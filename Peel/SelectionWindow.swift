@@ -3,7 +3,7 @@ import AppKit
 /// A see-through window that covers one screen and lets the user drag a box.
 final class SelectionWindow: NSWindow {
     /// `onSelect` gets the box, and whether ⇧ was held for one line.
-    init(screen: NSScreen, onSelect: @escaping (CGRect, Bool) -> Void, onCancel: @escaping () -> Void) {
+    init(screen: NSScreen, onSelect: @escaping (CGRect, Bool, Bool) -> Void, onCancel: @escaping () -> Void) {
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         setFrame(screen.frame, display: false)
         level = .screenSaver
@@ -35,16 +35,18 @@ final class SelectionWindow: NSWindow {
 }
 
 final class SelectionView: NSView {
-    var onSelect: ((CGRect, Bool) -> Void)?
-    /// ⇧ held: the text comes out as one line. Shown by a little tag beside the crab.
+    var onSelect: ((CGRect, Bool, Bool) -> Void)?
+    /// ⇧ held: the text comes out as one line. The crab wears a foam "#1" finger.
     private var oneLine = false
+    /// ⌥ held: pinching in secret, nothing kept. The crab wears a ninja mask.
+    private var secret = false
 
     private func noteModifiers(_ flags: NSEvent.ModifierFlags) {
-        let held = flags.contains(.shift)
-        guard held != oneLine else { return }
-        oneLine = held
+        let shift = flags.contains(.shift), option = flags.contains(.option)
+        guard shift != oneLine || option != secret else { return }
+        oneLine = shift
+        secret = option
         updateCursor()
-        animateTag(show: held)
     }
 
     override func flagsChanged(with event: NSEvent) {
@@ -103,7 +105,6 @@ final class SelectionView: NSView {
         let point = convert(event.locationInWindow, from: nil)
         noteActivity()
         noteModifiers(event.modifierFlags)
-        if oneLine { needsDisplay = true }
         if let last = hoverPoint {
             let dt = max(event.timestamp - lastMoveTime, 0.004)
             let distance = hypot(point.x - last.x, point.y - last.y)
@@ -168,9 +169,9 @@ final class SelectionView: NSView {
             isBlinking = false
             // No waiting: the crab carries on in the notice, which appears right away.
             let select = onSelect
-            let asOneLine = event.modifierFlags.contains(.shift)
+            let asOneLine = event.modifierFlags.contains(.shift), inSecret = event.modifierFlags.contains(.option)
             updateCursor()
-            select?(rect, asOneLine)
+            select?(rect, asOneLine, inSecret)
         } else {
             startPoint = nil
             currentPoint = nil
@@ -207,7 +208,6 @@ final class SelectionView: NSView {
         // Practically invisible, but enough that every pixel belongs to this window.
         NSColor(white: 0, alpha: 0.004).setFill()
         bounds.fill()
-        defer { drawOneLineTag() }
         switch Self.style {
         case .screenshot:
             // Like macOS's own ⇧⌘4: the screen isn't dimmed, just a soft grey box.
@@ -236,67 +236,6 @@ final class SelectionView: NSView {
             NSColor.systemBlue.setStroke()
             edge.stroke()
         }
-    }
-
-    /// The "one-liner" sign's pop: 0 hidden … 1 shown (it overshoots a little on the way in).
-    private var tagScale: CGFloat = 0
-    private var tagAnimation: Timer?
-
-    /// Springs the sign in when ⇧ goes down, shrinks it away when ⇧ comes up.
-    private func animateTag(show: Bool) {
-        tagAnimation?.invalidate()
-        guard !CrabCursor.reduceMotion else { tagScale = show ? 1 : 0; needsDisplay = true; return }
-        let start = ProcessInfo.processInfo.systemUptime, from = tagScale
-        let duration = show ? 0.22 : 0.12
-        tagAnimation = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
-            MainActor.assumeIsolated {
-                guard let self else { timer.invalidate(); return }
-                let t = min((ProcessInfo.processInfo.systemUptime - start) / duration, 1)
-                if show {
-                    // Ease out with a small overshoot ("back" curve).
-                    let c1 = 1.9, c3 = c1 + 1, x = t - 1
-                    self.tagScale = from + (1 - from) * CGFloat(1 + c3 * x * x * x + c1 * x * x)
-                } else {
-                    self.tagScale = from * CGFloat(1 - t * t)
-                }
-                self.needsDisplay = true
-                if t >= 1 { timer.invalidate() }
-            }
-        }
-    }
-
-    /// A tiny dark "one-liner" pill, just right of the crab, level with its body.
-    private func drawOneLineTag() {
-        guard tagScale > 0.01, let point = currentPoint ?? hoverPoint else { return }
-        let text = "one-liner" as NSString
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 10.5, weight: .semibold), .foregroundColor: NSColor.white,
-        ]
-        let textSize = text.size(withAttributes: attributes)
-        let scale = window?.backingScaleFactor ?? 1
-        func snap(_ v: CGFloat) -> CGFloat { (v * scale).rounded() / scale }
-        let size = NSSize(width: snap(textSize.width + 10), height: snap(textSize.height + 4))
-        // The crab's little claw ends ~25 pt right of the aim point, its body centre ~16 pt below.
-        let pill = NSRect(x: snap(point.x + 29), y: snap(point.y - 16 - size.height / 2), width: size.width, height: size.height)
-        NSGraphicsContext.saveGraphicsState()
-        defer { NSGraphicsContext.restoreGraphicsState() }
-        if abs(tagScale - 1) > 0.001 {
-            // Pops in from its left end, next to the crab.
-            let pivot = NSPoint(x: pill.minX, y: pill.midY)
-            let transform = NSAffineTransform()
-            transform.translateX(by: pivot.x, yBy: pivot.y)
-            transform.scale(by: tagScale)
-            transform.translateX(by: -pivot.x, yBy: -pivot.y)
-            transform.concat()
-        }
-        let radius = pill.height / 2
-        NSColor(white: 0.08, alpha: 0.9).setFill()
-        NSBezierPath(roundedRect: pill, xRadius: radius, yRadius: radius).fill()
-        let border = NSBezierPath(roundedRect: pill.insetBy(dx: 0.25, dy: 0.25), xRadius: radius - 0.25, yRadius: radius - 0.25)
-        border.lineWidth = 0.5
-        NSColor(white: 1, alpha: 0.4).setStroke()
-        border.stroke()
-        text.draw(at: NSPoint(x: pill.minX + 5, y: pill.minY + 2), withAttributes: attributes)
     }
 
     // MARK: The crab cursor
@@ -338,6 +277,13 @@ final class SelectionView: NSView {
 
     /// What the crab looks like right now, from everything going on.
     private var pose: Pose {
+        var pose = basePose
+        pose.foamFinger = oneLine
+        pose.ninja = secret
+        return pose
+    }
+
+    private var basePose: Pose {
         if let act { return act }
         // Holding ⇧, the crab squeezes its claws shut and squints, determined: one line.
         var pose = Pose(clawOpen: clawOpen && !oneLine, eyes: gaze, step: step, lean: lean)
@@ -524,7 +470,7 @@ final class SelectionView: NSView {
     func tearDown() {
         finishing = true
         isDozing = false
-        [restTimer, standTimer, blinkTimer, actTimer, idleTimer, tagAnimation].forEach { $0?.invalidate() }
+        [restTimer, standTimer, blinkTimer, actTimer, idleTimer].forEach { $0?.invalidate() }
         restTimer = nil; standTimer = nil; blinkTimer = nil; actTimer = nil; idleTimer = nil
         trackingAreas.forEach(removeTrackingArea)
     }

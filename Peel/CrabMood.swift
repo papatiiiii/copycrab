@@ -23,6 +23,8 @@ enum Quips {
     /// The easter egg: the snipped text mentions crabs, so the crab in the notice dances.
     static let crabSpotted = "psst… you pinched a crab 🦀"
     static let noText = "Nothing to pinch here"
+    /// Second line of a notice for a ⌥ secret pinch.
+    static let secretTip = "Not saved in history 🥷"
 
     /// For the first few snips, a hint about ⇧. Once ⇧ has been used, never again.
     static func shiftTip(usedShift: Bool) -> String? {

@@ -29,7 +29,7 @@ final class CaptureCoordinator {
         for screen in NSScreen.screens {
             let window = SelectionWindow(
                 screen: screen,
-                onSelect: { [weak self] rect, oneLine in self?.finish(rect: rect, on: screen, oneLine: oneLine) },
+                onSelect: { [weak self] rect, oneLine, secret in self?.finish(rect: rect, on: screen, oneLine: oneLine, secret: secret) },
                 onCancel: { [weak self] in self?.dismissOverlays() }
             )
             window.orderFrontRegardless()
@@ -68,14 +68,18 @@ final class CaptureCoordinator {
     /// For --snip-test: runs everything after let go on a fixed part of the screen.
     func finishForTest() {
         let screen = NSScreen.main!
-        finish(rect: CGRect(x: 200, y: screen.frame.height - 500, width: 700, height: 300), on: screen, oneLine: false)
+        finish(rect: CGRect(x: 200, y: screen.frame.height - 500, width: 700, height: 300), on: screen, oneLine: false, secret: false)
     }
 
-    private func finish(rect: CGRect, on screen: NSScreen, oneLine: Bool) {
+    /// `secret`: ⌥ was held. Nothing goes into history or stats, and the clipboard is marked concealed
+    /// so clipboard managers don't keep it either.
+    private func finish(rect: CGRect, on screen: NSScreen, oneLine: Bool, secret: Bool) {
         let letGo = Date.now
         dismissOverlays()
         // The notice appears the moment you let go and fills in when the text is read.
-        Toast.showPending(oneLine ? "Pinching a one-liner…" : "Pinching…")
+        Clipboard.concealed = secret
+        let outfit = Toast.Outfit(ninja: secret, foamFinger: oneLine)
+        Toast.showPending(secret ? "Pinching in secret…" : oneLine ? "Pinching a one-liner…" : "Pinching…", outfit: outfit)
         // The snip sounds as you let go, with the claw closing: the notice filling in is the "got it".
         CrabSounds.snip()
         Timing.note("overlay gone, notice up", since: letGo)
@@ -105,30 +109,31 @@ final class CaptureCoordinator {
                 Timing.note("text recognition", since: step)
                 defer { Timing.note("let go → result in notice", since: letGo) }
                 let testing = CommandLine.arguments.contains("--snip-test")   // leaves history and clipboard alone
+                let keep = !testing && !secret   // history and stats
                 // A QR code in the box: what's inside it is what you're after, not the text around it.
                 if let payload = await qr {
-                    if !testing {
+                    if keep {
                         CaptureHistory.shared.add(StructuredText(blocks: [.paragraph(lines: [payload])]))
                     }
                     if let link = LinkSnip.link(in: payload) {
                         if !testing { Clipboard.write(link.text) }
-                        Toast.show("Pinched a QR code", crab: .caught, tip: link.domain, action: Self.open(link.url, title: "Open"))
+                        Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
                     } else {
                         if !testing { Clipboard.write(payload) }
                         let preview = payload.count > 32 ? String(payload.prefix(31)) + "…" : payload
-                        Toast.show("Pinched a QR code", crab: .caught, tip: preview,
-                                   action: LinkSnip.firstLink(in: payload).map { Self.open($0, title: "Open link") })
+                        Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : preview,
+                                   action: LinkSnip.firstLink(in: payload).map { Self.open($0, title: "Open link") }, outfit: outfit)
                     }
                     return
                 }
                 guard !result.isEmpty else {
-                    Toast.show(Quips.noText, crab: .sad)
+                    Toast.show(Quips.noText, crab: .sad, outfit: outfit)
                     CrabSounds.nothing()
                     return
                 }
                 let mode: LineBreaks = oneLine ? .join : Prefs.lineBreaks
                 step = Date.now
-                if !testing {
+                if keep {
                     CaptureHistory.shared.add(result)
                     CrabStats.shared.add(result)
                 }
@@ -136,13 +141,15 @@ final class CaptureCoordinator {
                 // A table: copied so spreadsheets put each value in its own cell, with "As text" for plain lines.
                 if result.hasTables, !oneLine {
                     if !testing { Clipboard.write(result, lineBreaks: mode) }
-                    Toast.show("Pinched a table", crab: .caught, tip: Self.tableSize(result), action: Self.asText(result))
+                    Toast.show(secret ? "Pinched a table in secret" : "Pinched a table", crab: .caught,
+                               tip: secret ? Quips.secretTip : Self.tableSize(result), action: Self.asText(result), outfit: outfit)
                     return
                 }
                 // A snip that is just a web address: copy it stitched back together and offer to open it.
                 if let link = LinkSnip.link(in: result) {
                     if !testing { Clipboard.write(link.text) }
-                    Toast.show("Pinched a link", crab: .caught, tip: link.domain, action: Self.open(link.url, title: "Open"))
+                    Toast.show(secret ? "Pinched a link in secret" : "Pinched a link", crab: .caught,
+                               tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
                     return
                 }
                 step = Date.now
@@ -151,9 +158,10 @@ final class CaptureCoordinator {
                 // Easter egg: snip the word "crab" and the crab in the notice dances. The notice still says
                 // what was copied; the reason for the dance is just the small second line.
                 let aboutCrabs = result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil
-                Toast.show(oneLine ? "Pinched as a one-liner" : Quips.copied(result), crab: aboutCrabs ? .dance : .caught,
-                           tip: aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine),
-                           action: Self.noticeAction(for: result, copiedAs: mode))
+                let message = secret ? "Pinched in secret" : oneLine ? "Pinched as a one-liner" : Quips.copied(result)
+                Toast.show(message, crab: aboutCrabs ? .dance : .caught,
+                           tip: secret ? Quips.secretTip : aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine),
+                           action: Self.noticeAction(for: result, copiedAs: mode), outfit: outfit)
             } catch {
                 Toast.show(Quips.failed, symbol: "exclamationmark.triangle")
             }

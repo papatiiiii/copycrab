@@ -1,11 +1,23 @@
 import AppKit
 
 enum Clipboard {
+    /// Set for a ⌥ secret pinch: everything written is also marked with the standard "concealed" type,
+    /// which clipboard managers (Raycast, Alfred, Paste, Maccy…) respect by not keeping it.
+    @MainActor static var concealed = false
+    private static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
+
+    @MainActor private static func markIfConcealed(_ pasteboard: NSPasteboard) {
+        guard concealed else { return }
+        pasteboard.addTypes([concealedType], owner: nil)
+        pasteboard.setData(Data(), forType: concealedType)
+    }
+
     /// Puts a plain string on the clipboard (a cleaned-up web address, for instance).
     @MainActor
     static func write(_ string: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(string, forType: .string)
+        markIfConcealed(.general)
     }
 
     /// Puts plain text on the clipboard, plus a rich version when there's a list or a table,
@@ -19,6 +31,7 @@ enum Clipboard {
         // One line is plain text only: a rich list would put the line breaks back.
         guard result.needsRichText, lineBreaks != .join else {
             pasteboard.setString(plain, forType: .string)
+            markIfConcealed(pasteboard)
             return
         }
 
@@ -31,6 +44,7 @@ enum Clipboard {
         if let rtf { pasteboard.setData(rtf, forType: .rtf) }
         pasteboard.setString(html, forType: .html)
         pasteboard.setString(plain, forType: .string)
+        markIfConcealed(pasteboard)
     }
 
     @MainActor
