@@ -1,4 +1,4 @@
-// Draws Copycrab's menu bar icon: a cute crab (claws up, four legs, eyes and a smile cut out),
+// Draws Copycrab's menu bar icon: a cute crab (claws up, four legs, eyes on stalks above the shell, a smile cut out),
 // and writes the 1x/2x/3x template PNGs into the asset catalog.
 // (The puffy shell alternative lives in tools/make-menu-bar-shell.swift.)
 //
@@ -33,13 +33,19 @@ func drawCrab(_ c: CGContext) {
         c.move(to: pt(10.5, 23)); c.addQuadCurve(to: pt(5, 28.5), control: pt(5.5, 23.5)); c.strokePath()
         c.move(to: pt(12.5, 25.5)); c.addQuadCurve(to: pt(9.5, 31), control: pt(9.5, 26.5)); c.strokePath()
     }
+    // Eyes on stalks, poking up above the shell like the app icon and the cursor.
+    for x in [CGFloat(14.2), 21.8] {
+        c.setLineWidth(1.7)
+        c.move(to: CGPoint(x: x + (x < 18 ? 0.4 : -0.4), y: 15.5)); c.addLine(to: CGPoint(x: x, y: 11.5)); c.strokePath()
+        c.fillEllipse(in: CGRect(x: x - 2, y: 7.6, width: 4, height: 4.4))
+    }
     c.fillEllipse(in: CGRect(x: 8, y: 14, width: 20, height: 13.5))
     do {
         c.setBlendMode(.clear)
-        c.fillEllipse(in: CGRect(x: 13.1, y: 18.2, width: 2.8, height: 3))
-        c.fillEllipse(in: CGRect(x: 20.1, y: 18.2, width: 2.8, height: 3))
-        c.setLineWidth(1.6)
-        c.addArc(center: CGPoint(x: 18, y: 21.4), radius: 2, startAngle: 0.5, endAngle: .pi - 0.5, clockwise: false); c.strokePath()
+        // A tiny glint in each eye, and the smile in the middle of the shell.
+        for x in [CGFloat(14.2), 21.8] { c.fillEllipse(in: CGRect(x: x - 1.2, y: 8.4, width: 1.3, height: 1.3)) }
+        c.setLineWidth(1.7)
+        c.addArc(center: CGPoint(x: 18, y: 18.2), radius: 3.2, startAngle: 0.55, endAngle: .pi - 0.55, clockwise: false); c.strokePath()
         c.setBlendMode(.normal)
     }
 }
