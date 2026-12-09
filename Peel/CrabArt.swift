@@ -212,6 +212,8 @@ enum CrabArt {
             parts[2].fill = ninjaSuit
             let drop: CGFloat = pose.sitting ? sitDrop : 0
             parts.insert((CGPath(roundedRect: CGRect(x: 24.5, y: 22 + drop, width: 28, height: 13), cornerWidth: 6.5, cornerHeight: 6.5, transform: nil), ninjaSuit), at: 3)
+            // The red headband along the top of the mask; its knot and tails fly out on the right.
+            parts.insert((CGPath(roundedRect: CGRect(x: 25.5, y: 18.5 + drop, width: 26, height: 5.5), cornerWidth: 2.75, cornerHeight: 2.75, transform: nil), ninjaRed), at: 4)
         }
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
@@ -261,12 +263,13 @@ enum CrabArt {
     /// The headband's knot: two red tails flying out behind the head, drawn first so the mask covers their root.
     private static func drawNinjaTails(drop: CGFloat, in c: CGContext) {
         let tails = CGMutablePath()
-        tails.move(to: CGPoint(x: 49, y: 27 + drop)); tails.addCurve(to: CGPoint(x: 58, y: 15 + drop), control1: CGPoint(x: 55, y: 25 + drop), control2: CGPoint(x: 54, y: 16 + drop))
-        tails.move(to: CGPoint(x: 49, y: 28 + drop)); tails.addCurve(to: CGPoint(x: 59.5, y: 22.5 + drop), control1: CGPoint(x: 55, y: 28.5 + drop), control2: CGPoint(x: 55.5, y: 21.5 + drop))
+        // From the knot at the band's right end, one tail up and one out, both curving like ribbons in the wind.
+        tails.move(to: CGPoint(x: 50, y: 21 + drop)); tails.addCurve(to: CGPoint(x: 60, y: 9 + drop), control1: CGPoint(x: 56, y: 20 + drop), control2: CGPoint(x: 55, y: 11 + drop))
+        tails.move(to: CGPoint(x: 50, y: 21.5 + drop)); tails.addCurve(to: CGPoint(x: 61.5, y: 17.5 + drop), control1: CGPoint(x: 56, y: 23 + drop), control2: CGPoint(x: 57, y: 16 + drop))
         // Sticker style: white halo, black edge, red ribbon.
-        c.addPath(tails); c.setStrokeColor(white); c.setLineWidth(4.4 + 2 * line + 4); c.strokePath()
-        c.addPath(tails); c.setStrokeColor(black); c.setLineWidth(4.4 + 2 * line); c.strokePath()
-        c.addPath(tails); c.setStrokeColor(ninjaRed); c.setLineWidth(4.4); c.strokePath()
+        c.addPath(tails); c.setStrokeColor(white); c.setLineWidth(3.6 + 2 * line + 4); c.strokePath()
+        c.addPath(tails); c.setStrokeColor(black); c.setLineWidth(3.6 + 2 * line); c.strokePath()
+        c.addPath(tails); c.setStrokeColor(ninjaRed); c.setLineWidth(3.6); c.strokePath()
     }
 
     static let pennantYellow = CGColor(srgbRed: 1.0, green: 0.8, blue: 0.12, alpha: 1)
