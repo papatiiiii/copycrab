@@ -115,6 +115,12 @@ final class CaptureCoordinator {
                     CrabStats.shared.add(result)
                 }
                 Timing.note("history + stats", since: step)
+                // A table: copied so spreadsheets put each value in its own cell, with "As text" for plain lines.
+                if result.hasTables, !oneLine {
+                    if !testing { Clipboard.write(result, lineBreaks: mode) }
+                    Toast.show("Pinched a table", crab: .caught, tip: Self.tableSize(result), action: Self.asText(result))
+                    return
+                }
                 // A snip that is just a web address: copy it stitched back together and offer to open it.
                 if let link = LinkSnip.link(in: result) {
                     if !testing { Clipboard.write(link.text) }
@@ -143,6 +149,17 @@ extension CaptureCoordinator {
     static func noticeAction(for result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {
         if let other = otherVersion(of: result, copiedAs: mode) { return other }
         return LinkSnip.firstLink(in: result.plainText(lineBreaks: .keep)).map { open($0, title: "Open link") }
+    }
+
+    /// "4 × 6" (columns × rows), or "2 tables".
+    static func tableSize(_ result: StructuredText) -> String {
+        let tables = result.tables
+        guard tables.count == 1, let table = tables.first else { return "\(tables.count) tables" }
+        return "\(table.columnCount) × \(table.rows.count)"
+    }
+
+    static func asText(_ result: StructuredText) -> Toast.Action {
+        Toast.Action(title: "As text") { Clipboard.write(result.textWithoutTables); return "Copied as text ✓" }
     }
 
     static func open(_ url: URL, title: String) -> Toast.Action {

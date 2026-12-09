@@ -8,7 +8,7 @@ enum Clipboard {
         NSPasteboard.general.setString(string, forType: .string)
     }
 
-    /// Puts plain text on the clipboard, plus a rich version when there's a list,
+    /// Puts plain text on the clipboard, plus a rich version when there's a list or a table,
     /// so each app picks the best format it understands.
     @MainActor
     static func write(_ result: StructuredText, lineBreaks: LineBreaks) {
@@ -17,7 +17,7 @@ enum Clipboard {
 
         let plain = result.plainText(lineBreaks: lineBreaks)
         // One line is plain text only: a rich list would put the line breaks back.
-        guard result.hasLists, lineBreaks != .join else {
+        guard result.needsRichText, lineBreaks != .join else {
             pasteboard.setString(plain, forType: .string)
             return
         }

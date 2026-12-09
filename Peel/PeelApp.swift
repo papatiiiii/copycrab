@@ -98,6 +98,12 @@ struct CatchRow: View {
                 Toast.show("Copied link", crab: .caught, tip: link.domain, action: CaptureCoordinator.open(link.url, title: "Open"))
                 return
             }
+            if entry.result.hasTables {
+                Clipboard.write(entry.result, lineBreaks: .smart)
+                Toast.show("Copied table", crab: .caught, tip: CaptureCoordinator.tableSize(entry.result),
+                           action: CaptureCoordinator.asText(entry.result))
+                return
+            }
             Clipboard.write(entry.result, lineBreaks: Prefs.lineBreaks)
             Toast.show(entry.result.hasLists ? "Copied as list" : "Copied", crab: .caught,
                        action: CaptureCoordinator.noticeAction(for: entry.result, copiedAs: Prefs.lineBreaks))
@@ -112,6 +118,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // For testing without the screen: Copycrab --read IMAGE prints what would be copied.
         if let flag = CommandLine.arguments.firstIndex(of: "--read"), CommandLine.arguments.count > flag + 1 {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
+            return
+        }
+        // For checking the look: Copycrab --show-preview IMAGE shows the menu's preview card for that picture.
+        if let flag = CommandLine.arguments.firstIndex(of: "--show-preview"), CommandLine.arguments.count > flag + 1 {
+            let path = CommandLine.arguments[flag + 1]
+            Task { @MainActor in
+                guard let image = NSImage(contentsOfFile: path)?.cgImage(forProposedRect: nil, context: nil, hints: nil),
+                      let result = try? await TextRecognizer.recognize(image, keepStructure: true) else { return }
+                CatchPreview.shared.debugShow(result)
+            }
             return
         }
         // For timing: Copycrab --bench IMAGE times screen capture and both ways of running recognition.
@@ -133,6 +149,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if CommandLine.arguments.contains("--pending") {
                     Toast.showPending("Snipping…")
                     try? await Task.sleep(for: .seconds(1.5))
+                }
+                if CommandLine.arguments.contains("--table") {
+                    Toast.show("Pinched a table", crab: .caught, tip: "4 × 6", action: Toast.Action(title: "As text") { "Copied as text ✓" })
+                    return
                 }
                 if CommandLine.arguments.contains("--link") {
                     Toast.show("Snipped a link", crab: .caught, tip: "github.com", action: Toast.Action(title: "Open") { "Opened ✓" })

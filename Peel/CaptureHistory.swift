@@ -39,6 +39,7 @@ final class CaptureHistory: ObservableObject {
             let words: String
             switch result.blocks.first {
             case .list(let list): words = list.items.map(\.text).joined(separator: ", ")
+            case .table(let table): words = (table.rows.first ?? []).filter { !$0.isEmpty }.joined(separator: ", ")
             case .paragraph(let lines): words = lines.joined(separator: " ")
             case nil: words = ""
             }

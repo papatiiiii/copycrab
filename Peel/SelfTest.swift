@@ -12,6 +12,7 @@ enum SelfTest {
         Task {
             do {
                 let result = try await TextRecognizer.recognize(image, keepStructure: Prefs.keepStructure)
+                print("--- tables: \(result.tables.map { "\($0.columnCount) × \($0.rows.count)" }) ---")
                 for mode in LineBreaks.allCases {
                     print("--- plain text, \(mode) ---")
                     print(result.plainText(lineBreaks: mode))

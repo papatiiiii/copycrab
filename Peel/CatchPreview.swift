@@ -70,8 +70,10 @@ final class CatchPreview {
 
     private func show(_ entry: CaptureHistory.Entry, for item: NSMenuItem) {
         shownFor = item
-        let host = NSHostingController(rootView: CatchPreviewView(text: entry.preview, when: entry.whenSnipped, maxWidth: maxWidth))
-        let size = host.sizeThatFits(in: CGSize(width: maxWidth, height: 1000))
+        let table = entry.result.tables.first
+        let width = table == nil ? maxWidth : 360   // a table gets a bit more room
+        let host = NSHostingController(rootView: CatchPreviewView(text: entry.preview, table: table, when: entry.whenSnipped, maxWidth: width))
+        let size = host.sizeThatFits(in: CGSize(width: width, height: 1000))
         let panel = self.panel ?? makePanel()
         self.panel = panel
         host.view.frame = NSRect(origin: .zero, size: size)
@@ -85,6 +87,23 @@ final class CatchPreview {
             context.duration = 0.12
             panel.animator().alphaValue = 1
         }
+    }
+
+    /// For --show-preview: the card for a capture, in the middle of the main screen.
+    func debugShow(_ result: StructuredText) {
+        let entry = CaptureHistory.Entry(result: result, date: .now)
+        let table = result.tables.first
+        let width = table == nil ? maxWidth : 360
+        let host = NSHostingController(rootView: CatchPreviewView(text: entry.preview, table: table, when: entry.whenSnipped, maxWidth: width))
+        let size = host.sizeThatFits(in: CGSize(width: width, height: 1000))
+        let panel = makePanel()
+        self.panel = panel
+        panel.contentViewController = host
+        panel.setContentSize(size)
+        let screen = NSScreen.main!.frame
+        panel.setFrameOrigin(NSPoint(x: screen.midX - size.width / 2, y: screen.midY - size.height / 2))
+        panel.orderFrontRegardless()
+        print("preview at \(panel.frame)")
     }
 
     private func makePanel() -> NSPanel {
@@ -138,26 +157,62 @@ final class CatchPreview {
 
 struct CatchPreviewView: View {
     let text: String
+    var table: StructuredText.Table?
     let when: String
     let maxWidth: CGFloat
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         VStack(alignment: .leading, spacing: 6) {
-            Text(text)
-                .font(.system(size: 12.5))
-                .lineLimit(8)
-                .truncationMode(.tail)
-                .fixedSize(horizontal: false, vertical: true)
+            if let table {
+                TablePreview(table: table)
+            } else {
+                Text(text)
+                    .font(.system(size: 12.5))
+                    .lineLimit(8)
+                    .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(when)
                 .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 9)
-        .frame(maxWidth: maxWidth, alignment: .leading)
+        // No flexible frame here: it would stretch every card to the full width. The width offered when
+        // measuring caps it, so short snips get a snug card.
         .background(ActiveMaterial(material: .menu).clipShape(shape))
         .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
         .clipShape(shape)
+    }
+}
+
+/// A snipped table in the preview card: the first rows and columns as a small grid, the top row bold.
+private struct TablePreview: View {
+    let table: StructuredText.Table
+    private let maxRows = 8, maxColumns = 5
+
+    var body: some View {
+        let columns = min(table.columnCount, maxColumns)
+        let rows = Array(table.rows.prefix(maxRows))
+        VStack(alignment: .leading, spacing: 4) {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
+                ForEach(rows.indices, id: \.self) { r in
+                    GridRow {
+                        ForEach(0..<columns, id: \.self) { c in
+                            Text(c < rows[r].count ? rows[r][c] : "")
+                                .font(.system(size: 12, weight: r == 0 ? .semibold : .regular))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                    }
+                }
+            }
+            if table.rows.count > maxRows || table.columnCount > maxColumns {
+                Text("\(table.columnCount) × \(table.rows.count) in all")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.tertiary)
+            }
+        }
     }
 }

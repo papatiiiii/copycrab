@@ -1,11 +1,18 @@
 import Foundation
 
-/// The shape of what was captured: plain paragraphs and lists, in reading order.
+/// The shape of what was captured: plain paragraphs, lists and tables, in reading order.
 /// This is what lets Peel paste a list as a list instead of one flat blob.
 struct StructuredText: Equatable, Codable {
     enum Block: Equatable, Codable {
         case paragraph(lines: [String])
         case list(List)
+        case table(Table)
+    }
+
+    /// A table as rows of cell texts (a merged cell's text sits in its first cell; the rest are empty).
+    struct Table: Equatable, Codable {
+        var rows: [[String]]
+        var columnCount: Int { rows.map(\.count).max() ?? 0 }
     }
 
     struct List: Equatable, Codable {
@@ -30,6 +37,23 @@ struct StructuredText: Equatable, Codable {
     var hasLists: Bool {
         blocks.contains { if case .list = $0 { return true } else { return false } }
     }
+    var tables: [Table] {
+        blocks.compactMap { if case .table(let table) = $0 { return table } else { return nil } }
+    }
+    var hasTables: Bool { !tables.isEmpty }
+    /// Lists and tables need the rich clipboard formats to paste as what they are.
+    var needsRichText: Bool { hasLists || hasTables }
+
+    /// Tables as plain lines of words (cells separated by spaces), for "As text".
+    var textWithoutTables: String {
+        blocks.enumerated().map { index, block in
+            switch block {
+            case .table(let table): return table.rows.map { $0.filter { !$0.isEmpty }.joined(separator: " ") }.joined(separator: "\n")
+            default: return StructuredText(blocks: [block], wraps: wraps?[index].map { [0: $0] }).plainText(lineBreaks: .smart)
+            }
+        }
+        .joined(separator: "\n")
+    }
 
     // MARK: Output
 
@@ -43,6 +67,8 @@ struct StructuredText: Equatable, Codable {
                     return lines.dropFirst().reduce(lines.first ?? "") { LineJoiner.glue($0, $1) }
                 case .list(let list):
                     return list.items.map(\.text).joined(separator: "; ")
+                case .table(let table):
+                    return table.rows.map { $0.filter { !$0.isEmpty }.joined(separator: " ") }.joined(separator: "; ")
                 }
             }
             return pieces.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -53,6 +79,9 @@ struct StructuredText: Equatable, Codable {
                 return paragraphLines(index, lines, lineBreaks).joined(separator: "\n")
             case .list(let list):
                 return list.items.map { "\($0.marker) \($0.text)" }.joined(separator: "\n")
+            case .table(let table):
+                // Tabs between cells, a line per row: spreadsheets put each value in its own cell.
+                return table.rows.map { $0.joined(separator: "\t") }.joined(separator: "\n")
             }
         }
         .joined(separator: "\n")
@@ -88,6 +117,11 @@ struct StructuredText: Equatable, Codable {
                     let type = (first?.isUppercase ?? false) ? "A" : "a"
                     return Self.element("ol", items, attributes: " type=\"\(type)\"")
                 }
+            case .table(let table):
+                let rows = table.rows.map { row in
+                    Self.element("tr", row.map { Self.element("td", Self.escape($0)) }.joined())
+                }.joined()
+                return Self.element("table", rows, attributes: " border=\"1\" cellspacing=\"0\" cellpadding=\"4\"")
             }
         }
         .joined(separator: "\n")

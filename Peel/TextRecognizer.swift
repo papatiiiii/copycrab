@@ -27,7 +27,7 @@ enum TextRecognizer {
         let plainProse = !fromLines.hasLists && (lines.count <= 1 || LineJoiner.wraps(lines).allSatisfy { $0 })
         if let documentReading, !plainProse {
             started = Date.now
-            if let structured = await documentReading.value, structured.hasLists {
+            if let structured = await documentReading.value, structured.hasLists || structured.hasTables {
                 Timing.note("document reader (extra wait)", since: started)
                 return structured
             }
@@ -65,13 +65,15 @@ enum TextRecognizer {
 private enum DocumentReader {
     static func structure(of image: CGImage) async throws -> StructuredText {
         let observations = try await RecognizeDocumentsRequest().perform(on: image)
-        guard let document = observations.first?.document, !document.lists.isEmpty else {
+        guard let document = observations.first?.document, !document.lists.isEmpty || !document.tables.isEmpty else {
             return StructuredText(blocks: [])
         }
 
+        // Paragraphs inside a list or a table are that list's or table's own text: skip them below.
         let listBoxes = document.lists.map { $0.boundingRegion.boundingBox.cgRect }
+            + document.tables.map { $0.boundingRegion.boundingBox.cgRect }
 
-        // Paragraphs and lists, each with how far down the page it starts.
+        // Paragraphs, lists and tables, each with how far down the page it starts.
         var placed: [(top: CGFloat, block: StructuredText.Block)] = []
 
         for paragraph in document.paragraphs {
@@ -84,6 +86,27 @@ private enum DocumentReader {
                 .map { $0.trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
             if !lines.isEmpty { placed.append((box.maxY, .paragraph(lines: lines))) }
+        }
+
+        for table in document.tables {
+            let cells = table.rows.flatMap { $0 }
+            let rowCount = (cells.map(\.rowRange.upperBound).max() ?? -1) + 1
+            let columnCount = (cells.map(\.columnRange.upperBound).max() ?? -1) + 1
+            guard rowCount > 0, columnCount > 0 else { continue }
+            var grid = Array(repeating: Array(repeating: "", count: columnCount), count: rowCount)
+            for cell in cells {
+                let text = cell.content.text.transcript
+                    .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }.joined(separator: " ")
+                grid[cell.rowRange.lowerBound][cell.columnRange.lowerBound] = text
+            }
+            // Drop rows and columns that came out completely empty.
+            grid.removeAll { $0.allSatisfy(\.isEmpty) }
+            let usedColumns = (0..<columnCount).filter { column in grid.contains { !$0[column].isEmpty } }
+            grid = grid.map { row in usedColumns.map { row[$0] } }
+            guard !grid.isEmpty, !usedColumns.isEmpty else { continue }
+            let box = table.boundingRegion.boundingBox.cgRect
+            placed.append((box.maxY, .table(.init(rows: grid))))
         }
 
         for list in document.lists {
