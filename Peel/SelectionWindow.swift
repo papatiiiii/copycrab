@@ -212,11 +212,11 @@ final class SelectionView: NSView {
         case .screenshot:
             // Like macOS's own ⇧⌘4: the screen isn't dimmed, just a soft grey box.
             guard let rect else { return }
-            NSColor(white: 0.55, alpha: 0.22).setFill()
+            NSColor(white: 0.55, alpha: 0.32).setFill()
             rect.fill()
             let edge = NSBezierPath(rect: rect.insetBy(dx: 0.5, dy: 0.5))
             edge.lineWidth = 1
-            NSColor(white: 1, alpha: 0.45).setStroke()
+            NSColor(white: 1, alpha: 0.75).setStroke()
             edge.stroke()
 
         case .spotlight:
