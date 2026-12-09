@@ -34,7 +34,7 @@ struct MenuContent: View {
     }
 
     var body: some View {
-        Button("Snip Text") {
+        Button("Copy Text from Screen") {
             CaptureCoordinator.shared.start()
         }
         .keyboardShortcut(shortcut.current.keyEquivalent ?? "2", modifiers: shortcut.current.eventModifiers)
@@ -158,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--show-toast") {
             Task { @MainActor in
                 if CommandLine.arguments.contains("--pending") {
-                    Toast.showPending("Snipping…")
+                    Toast.showPending("Pinching…")
                     try? await Task.sleep(for: .seconds(1.5))
                 }
                 if CommandLine.arguments.contains("--table") {
@@ -166,11 +166,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     return
                 }
                 if CommandLine.arguments.contains("--link") {
-                    Toast.show("Snipped a link", crab: .caught, tip: "github.com", action: Toast.Action(title: "Open") { "Opened ✓" })
+                    Toast.show("Pinched a link", crab: .caught, tip: "github.com", action: Toast.Action(title: "Open") { "Opened ✓" })
                     return
                 }
                 let which = CommandLine.arguments.contains("--sad") ? ToastCrab.sad : CommandLine.arguments.contains("--dance") ? .dance : .caught
-                Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .sad ? Quips.noText : "Snipped 12 words", crab: which,
+                Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .sad ? Quips.noText : "Pinched 12 words", crab: which,
                            tip: which == .dance ? Quips.crabSpotted : which == .caught ? "Tip: hold ⇧ while dragging for a one-liner" : nil,
                            action: which == .sad ? nil : Toast.Action(title: "One line") { "One line ✓" })
             }

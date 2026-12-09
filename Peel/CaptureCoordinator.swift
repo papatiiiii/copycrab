@@ -75,7 +75,7 @@ final class CaptureCoordinator {
         let letGo = Date.now
         dismissOverlays()
         // The notice appears the moment you let go and fills in when the text is read.
-        Toast.showPending(oneLine ? "Snipping a one-liner…" : "Snipping…")
+        Toast.showPending(oneLine ? "Pinching a one-liner…" : "Pinching…")
         // The snip sounds as you let go, with the claw closing: the notice filling in is the "got it".
         CrabSounds.snip()
         Timing.note("overlay gone, notice up", since: letGo)
@@ -124,7 +124,7 @@ final class CaptureCoordinator {
                 // A snip that is just a web address: copy it stitched back together and offer to open it.
                 if let link = LinkSnip.link(in: result) {
                     if !testing { Clipboard.write(link.text) }
-                    Toast.show("Snipped a link", crab: .caught, tip: link.domain, action: Self.open(link.url, title: "Open"))
+                    Toast.show("Pinched a link", crab: .caught, tip: link.domain, action: Self.open(link.url, title: "Open"))
                     return
                 }
                 step = Date.now
@@ -133,7 +133,7 @@ final class CaptureCoordinator {
                 // Easter egg: snip the word "crab" and the crab in the notice dances. The notice still says
                 // what was copied; the reason for the dance is just the small second line.
                 let aboutCrabs = result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil
-                Toast.show(oneLine ? "Snipped as a one-liner" : Quips.copied(result), crab: aboutCrabs ? .dance : .caught,
+                Toast.show(oneLine ? "Pinched as a one-liner" : Quips.copied(result), crab: aboutCrabs ? .dance : .caught,
                            tip: aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine),
                            action: Self.noticeAction(for: result, copiedAs: mode))
             } catch {

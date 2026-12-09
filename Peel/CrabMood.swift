@@ -14,13 +14,14 @@ enum Quips {
         }
         let words = CrabStats.wordCount(result)
         if words > 1, Bool.random() {
-            return ["Nabbed \(words) words", "Snipped \(words) words"].randomElement()!
+            // Pinch is the crab's verb; now and then it nabs or catches instead.
+            return ["Pinched", "Pinched", "Pinched", "Nabbed", "Caught"].randomElement()! + " \(words) words"
         }
-        return ["Snipped!", "Pinched it!", "Got it!", "Nabbed!"].randomElement()!
+        return ["Pinched it!", "Pinched it!", "Nabbed!", "Caught it!", "Got it!"].randomElement()!
     }
 
     /// The easter egg: the snipped text mentions crabs, so the crab in the notice dances.
-    static let crabSpotted = "psst… you snipped a crab 🦀"
+    static let crabSpotted = "psst… you pinched a crab 🦀"
     static let noText = "Nothing to pinch here"
 
     /// For the first few snips, a hint about ⇧. Once ⇧ has been used, never again.
