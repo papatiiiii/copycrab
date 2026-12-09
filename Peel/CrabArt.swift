@@ -205,7 +205,14 @@ enum CrabArt {
     static func draw(_ pose: CrabCursor.Pose, haloExtra: CGFloat = 5, in c: CGContext) {
         let eyes = pose.eyes
         c.setLineCap(.round); c.setLineJoin(.round)
-        let parts = parts(clawOpen: pose.clawOpen, step: pose.step, pawUp: pose.pawUp, sitting: pose.sitting)
+        var parts = parts(clawOpen: pose.clawOpen, step: pose.step, pawUp: pose.pawUp, sitting: pose.sitting)
+        if pose.ninja {
+            // Ninja: a black suit and a black mask around the eyes, red headband tails flying. The claws stay coral.
+            drawNinjaTails(drop: pose.sitting ? sitDrop : 0, in: c)
+            parts[2].fill = ninjaSuit
+            let drop: CGFloat = pose.sitting ? sitDrop : 0
+            parts.insert((CGPath(roundedRect: CGRect(x: 24.5, y: 22 + drop, width: 28, height: 13), cornerWidth: 6.5, cornerHeight: 6.5, transform: nil), ninjaSuit), at: 3)
+        }
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth((index == 0 ? legWidth : line) + haloExtra); c.strokePath()
@@ -219,15 +226,21 @@ enum CrabArt {
         }
 
         let drop: CGFloat = pose.sitting ? sitDrop : 0
-        if pose.ninja { drawNinjaMask(drop: drop, in: c) }
 
         // Eyes.
         for (i, e) in eyeCentres.enumerated() { drawEye(eyes, at: CGPoint(x: e.x, y: e.y + drop), left: i == 0, in: c) }
 
-        // Mouth.
+        // Mouth (hidden under a ninja's hood).
+        if !pose.ninja { drawMouth(pose.mouth, drop: drop, in: c) }
+
+        drawExtra(pose.extra, in: c)
+        if pose.foamFinger { drawFoamFinger(in: c) }
+    }
+
+    private static func drawMouth(_ mouth: CrabCursor.Mouth, drop: CGFloat, in c: CGContext) {
         c.setStrokeColor(black); c.setFillColor(black); c.setLineWidth(2.4)
         c.saveGState(); c.translateBy(x: 0, y: drop)
-        switch pose.mouth {
+        switch mouth {
         case .smile:
             c.addArc(center: CGPoint(x: 39, y: 41), radius: 4, startAngle: 0.35, endAngle: .pi - 0.35, clockwise: false)
             c.strokePath()
@@ -240,40 +253,40 @@ enum CrabArt {
             c.move(to: CGPoint(x: 36, y: 44)); c.addLine(to: CGPoint(x: 42, y: 44)); c.strokePath()
         }
         c.restoreGState()
-
-        drawExtra(pose.extra, in: c)
-        if pose.foamFinger { drawFoamFinger(in: c) }
     }
 
-    /// A black band across the eyes, knotted at the side with two tails flying up and out.
-    private static func drawNinjaMask(drop: CGFloat, in c: CGContext) {
-        let band = CGPath(roundedRect: CGRect(x: 25, y: 23.5 + drop, width: 27, height: 10), cornerWidth: 5, cornerHeight: 5, transform: nil)
-        sticker(band, fill: black, outline: 1.2, in: c)
+    static let ninjaSuit = CGColor(gray: 0.16, alpha: 1)
+    static let ninjaRed = CGColor(srgbRed: 0.88, green: 0.1, blue: 0.16, alpha: 1)
+
+    /// The headband's knot: two red tails flying out behind the head, drawn first so the mask covers their root.
+    private static func drawNinjaTails(drop: CGFloat, in c: CGContext) {
         let tails = CGMutablePath()
-        tails.move(to: CGPoint(x: 51, y: 26 + drop)); tails.addQuadCurve(to: CGPoint(x: 61, y: 18 + drop), control: CGPoint(x: 55, y: 19 + drop))
-        tails.move(to: CGPoint(x: 51, y: 27 + drop)); tails.addQuadCurve(to: CGPoint(x: 62.5, y: 24.5 + drop), control: CGPoint(x: 57, y: 23 + drop))
-        c.addPath(tails); c.setStrokeColor(white); c.setLineWidth(3.2 + 4); c.strokePath()
-        c.addPath(tails); c.setStrokeColor(black); c.setLineWidth(3.2); c.strokePath()
-        // Eye holes: the whites again on top of the band (the pupils are drawn after this).
-        for e in eyeCentres {
-            let eye = CGPath(ellipseIn: CGRect(x: e.x - 5, y: e.y - 5.5 + drop, width: 10, height: 11), transform: nil)
-            c.addPath(eye); c.setFillColor(white); c.fillPath()
-            c.addPath(eye); c.setStrokeColor(black); c.setLineWidth(line); c.strokePath()
-        }
+        tails.move(to: CGPoint(x: 49, y: 27 + drop)); tails.addCurve(to: CGPoint(x: 58, y: 15 + drop), control1: CGPoint(x: 55, y: 25 + drop), control2: CGPoint(x: 54, y: 16 + drop))
+        tails.move(to: CGPoint(x: 49, y: 28 + drop)); tails.addCurve(to: CGPoint(x: 59.5, y: 22.5 + drop), control1: CGPoint(x: 55, y: 28.5 + drop), control2: CGPoint(x: 55.5, y: 21.5 + drop))
+        // Sticker style: white halo, black edge, red ribbon.
+        c.addPath(tails); c.setStrokeColor(white); c.setLineWidth(4.4 + 2 * line + 4); c.strokePath()
+        c.addPath(tails); c.setStrokeColor(black); c.setLineWidth(4.4 + 2 * line); c.strokePath()
+        c.addPath(tails); c.setStrokeColor(ninjaRed); c.setLineWidth(4.4); c.strokePath()
     }
 
     static let foamYellow = CGColor(srgbRed: 1.0, green: 0.8, blue: 0.12, alpha: 1)
 
     /// A big foam "we're #1" finger worn over the little claw: the mitt, a thumb, and one finger up.
     private static func drawFoamFinger(in c: CGContext) {
-        let finger = CGPath(roundedRect: CGRect(x: 54, y: 13.5, width: 6.4, height: 18), cornerWidth: 3.2, cornerHeight: 3.2, transform: nil)
-        let mitt = CGPath(roundedRect: CGRect(x: 49.5, y: 26, width: 13.5, height: 12), cornerWidth: 4.5, cornerHeight: 4.5, transform: nil)
-        let thumb = CGPath(ellipseIn: CGRect(x: 47, y: 28.5, width: 6, height: 5.5), transform: nil)
-        // One outline around the whole glove.
-        sticker(finger.union(mitt).union(thumb), fill: foamYellow, outline: 2.2, in: c)
-        // A little "1" on the mitt.
+        // An index finger, unmistakably: it rises from the thumb side, the thumb sticks out sideways,
+        // and the other fingers curl over as knuckle bumps on the far side. A cuff at the wrist.
+        func round(_ r: CGRect, _ radius: CGFloat) -> CGPath { CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil) }
+        func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> CGPath { CGPath(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r), transform: nil) }
+        let finger = round(CGRect(x: 48.5, y: 12, width: 6.2, height: 18), 3.1)
+        let mitt = round(CGRect(x: 48, y: 24.5, width: 14, height: 12), 4.5)
+        let thumb = round(CGRect(x: 43, y: 28, width: 8, height: 5), 2.5)
+        let knuckles = dot(57.2, 25.6, 2.5).union(dot(60.6, 26.8, 2.3))
+        let cuff = round(CGRect(x: 49, y: 35, width: 12, height: 5.5), 2)
+        sticker(cuff, fill: CGColor(srgbRed: 0.2, green: 0.45, blue: 0.95, alpha: 1), outline: 2.2, in: c)
+        sticker(finger.union(mitt).union(thumb).union(knuckles), fill: foamYellow, outline: 2.2, in: c)
+        // A "1" on the mitt.
         c.setStrokeColor(black); c.setLineWidth(1.6)
-        c.move(to: CGPoint(x: 55.4, y: 30)); c.addLine(to: CGPoint(x: 57, y: 28.6)); c.addLine(to: CGPoint(x: 57, y: 35.2)); c.strokePath()
+        c.move(to: CGPoint(x: 54.6, y: 29.4)); c.addLine(to: CGPoint(x: 56.2, y: 28)); c.addLine(to: CGPoint(x: 56.2, y: 34.4)); c.strokePath()
     }
 
     /// Something drawn as a sticker (white halo, then black outline over `fill`).
