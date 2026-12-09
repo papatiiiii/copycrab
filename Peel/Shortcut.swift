@@ -256,7 +256,6 @@ struct ShortcutRecorder: View {
         keysDown = []
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
             MainActor.assumeIsolated {
-                Logger.shortcut.info("recorder saw \(event.type == .keyUp ? "up" : "down", privacy: .public) \(event.keyCode)")
                 if event.type == .keyUp {
                     // Shortcuts like ⇧⌘3 are swallowed before any app sees the key going down,
                     // but the key coming up still arrives: that's how a taken one is spotted.
