@@ -46,14 +46,18 @@ struct MenuContent: View {
                 // Everything else that's kept, one hover away.
                 let shown = Set(catchOfTheDay.entries.map(\.id))
                 let older = history.entries.filter { !shown.contains($0.id) }
-                if !older.isEmpty {
-                    Menu("Older") {
-                        ForEach(older) { entry in
-                            CatchRow(entry: entry)
-                        }
+                // Clear History lives here too, away from the rows you click to copy.
+                Menu("Older") {
+                    if older.isEmpty {
+                        Button("Nothing older yet") {}
+                            .disabled(true)
                     }
+                    ForEach(older) { entry in
+                        CatchRow(entry: entry)
+                    }
+                    Divider()
+                    Button("Clear History") { history.clear() }
                 }
-                Button("Clear History") { history.clear() }
             }
         }
 
