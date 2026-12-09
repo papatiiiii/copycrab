@@ -200,7 +200,7 @@ struct ToastView: View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         HStack(spacing: 9) {
             if let crab {
-                ToastCrabView(kind: crab, animate: animate)
+                ToastCrabView(kind: crab, animate: animate, hover: hover)
                     .padding(.vertical, -3)   // the crab is taller than the text; keep the pill slim
             } else {
                 symbolView
@@ -286,12 +286,20 @@ enum ToastCrab: Equatable {
 struct ToastCrabView: View {
     let kind: ToastCrab
     let animate: Bool
+    @ObservedObject var hover: ToastHover
     @State private var frame = 0
     @State private var lift: CGFloat = 0
+    /// While set, replaces the resting pose: the catch snap, a reaction, or a glance while hovered.
+    @State private var override: Pose?
+    @State private var reacting = false
 
     private typealias Pose = CrabCursor.Pose
 
-    private var pose: Pose {
+    /// The little moves a catch can end with. One is picked at random, never the same twice in a row.
+    enum Reaction: CaseIterable { case hop, wink, wiggle, doubleSnap, lookAndBack, puff }
+    private static var lastReaction: Reaction?
+
+    private var restingPose: Pose {
         switch kind {
         case .caught: return Pose(eyes: .happy)   // happy, little claw resting at its side so it sits balanced
         case .sad: return Pose(clawOpen: false, eyes: .sad, mouth: .frown)
@@ -304,7 +312,7 @@ struct ToastCrabView: View {
     }
 
     var body: some View {
-        Image(nsImage: CrabCursor.badge(pose, height: 28))
+        Image(nsImage: CrabCursor.badge(override ?? restingPose, height: 28))
             .offset(y: lift)
             .accessibilityHidden(true)
             .task(id: kind) {
@@ -321,10 +329,12 @@ struct ToastCrabView: View {
                 try? await Task.sleep(for: .milliseconds(250))   // once the notice has landed
                 switch kind {
                 case .caught:
-                    // A proud little hop.
-                    withAnimation(.easeOut(duration: 0.13)) { lift = -3 }
-                    try? await Task.sleep(for: .milliseconds(130))
-                    withAnimation(.spring(duration: 0.3, bounce: 0.45)) { lift = 0 }
+                    reacting = true
+                    await snap()
+                    try? await Task.sleep(for: .milliseconds(120))
+                    await react(Self.pickReaction())
+                    override = nil
+                    reacting = false
                 case .sad:
                     withAnimation(.easeInOut(duration: 0.4)) { lift = 2 }
                 case .dance:
@@ -337,6 +347,84 @@ struct ToastCrabView: View {
                 case .snipping: break
                 }
             }
+            // While the pointer rests on the notice, Crabby keeps an eye on it and blinks now and then.
+            .task(id: hover.isHovered) {
+                guard animate, kind == .caught || kind == .sad else { return }
+                guard hover.isHovered else { if !reacting { override = nil }; return }
+                let open = kind != .sad, mouth: CrabCursor.Mouth = kind == .sad ? .frown : .smile
+                var untilBlink = Int.random(in: 12...24)   // in 150 ms ticks
+                while !Task.isCancelled && hover.isHovered {
+                    if !reacting {
+                        untilBlink -= 1
+                        if untilBlink <= 0 {
+                            override = Pose(clawOpen: open, eyes: .blink, mouth: mouth)
+                            untilBlink = Int.random(in: 12...24)
+                        } else {
+                            let look = gaze()
+                            override = Pose(clawOpen: open, eyes: .look(dx: look.dx, dy: look.dy), mouth: mouth)
+                        }
+                    }
+                    try? await Task.sleep(for: .milliseconds(150))
+                }
+            }
+    }
+
+    /// The catch: the big claw clacks shut on your text, then opens again.
+    private func snap() async {
+        override = Pose(clawOpen: false, eyes: .wide)
+        withAnimation(.easeOut(duration: 0.08)) { lift = 1 }
+        try? await Task.sleep(for: .milliseconds(130))
+        override = Pose(eyes: .happy)
+        withAnimation(.spring(duration: 0.25, bounce: 0.4)) { lift = 0 }
+    }
+
+    private static func pickReaction() -> Reaction {
+        let pick = Reaction.allCases.filter { $0 != lastReaction }.randomElement() ?? .hop
+        lastReaction = pick
+        return pick
+    }
+
+    private func react(_ reaction: Reaction) async {
+        func hold(_ pose: Pose, _ ms: Int) async { override = pose; try? await Task.sleep(for: .milliseconds(ms)) }
+        switch reaction {
+        case .hop:
+            // A proud little hop.
+            withAnimation(.easeOut(duration: 0.13)) { lift = -3 }
+            try? await Task.sleep(for: .milliseconds(130))
+            withAnimation(.spring(duration: 0.3, bounce: 0.45)) { lift = 0 }
+            try? await Task.sleep(for: .milliseconds(300))
+        case .wink:
+            await hold(Pose(eyes: .wink), 650)
+        case .wiggle:
+            // A happy shimmy side to side.
+            for lean in [-1, 1, -1, 1] { await hold(Pose(eyes: .happy, lean: lean), 110) }
+        case .doubleSnap:
+            for _ in 0..<2 {
+                await hold(Pose(clawOpen: false, eyes: .happy), 90)
+                await hold(Pose(eyes: .happy), 110)
+            }
+        case .lookAndBack:
+            // A glance at the text it just caught, then back at you.
+            await hold(Pose(eyes: .look(dx: 1, dy: 0)), 450)
+            await hold(Pose(eyes: .look(dx: 0, dy: 0)), 350)
+            await hold(Pose(eyes: .blink), 110)
+        case .puff:
+            // Chest out, mouth open: "look what I got".
+            withAnimation(.easeOut(duration: 0.15)) { lift = -1.5 }
+            await hold(Pose(eyes: .happy, mouth: .open, hop: true), 500)
+            withAnimation(.spring(duration: 0.3)) { lift = 0 }
+        }
+    }
+
+    /// Which way to look so the eyes follow the pointer over the notice. The crab sits at the notice's
+    /// leading edge, so the pointer is nearly always to its right; up or down follows the pointer's height.
+    private func gaze() -> (dx: Int, dy: Int) {
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.frame.contains(NSEvent.mouseLocation) }) else { return (1, 0) }
+        let mouse = NSEvent.mouseLocation, f = window.frame
+        let crabX = f.minX + 50, midY = f.midY + 6   // the pill sits above the window's shadow room
+        let dx = mouse.x < crabX - 6 ? -1 : mouse.x > crabX + 6 ? 1 : 0
+        let dy = mouse.y > midY + 8 ? -1 : mouse.y < midY - 8 ? 1 : 0
+        return (dx, dy)
     }
 }
 
