@@ -237,7 +237,10 @@ struct ToastView: View {
                 .onChange(of: geometry.frame(in: .global)) { _, frame in hover.frame = frame }
         })
         .overlay(shape.fill(Color.white.opacity(hover.isHovered ? 0.07 : 0)).allowsHitTesting(false))
-        .overlay(shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
+        // A defined but faint edge, like macOS popovers: a soft inner line, plus a dark hairline outside
+        // so the pill still separates from dark windows behind it.
+        .overlay(shape.strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
+        .overlay(shape.inset(by: -0.5).strokeBorder(Color.black.opacity(0.3), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
         // Landing: rises a little from below and settles with a soft spring.
         .offset(y: landed || !animate ? 0 : 14)
