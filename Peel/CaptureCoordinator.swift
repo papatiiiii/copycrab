@@ -99,9 +99,28 @@ final class CaptureCoordinator {
                 let image = try await ScreenGrabber.capture(region)
                 Timing.note("screen capture", since: step)
                 step = Date.now
+                // Look for a QR code while the text is being read.
+                async let qr = QRReader.payload(in: image)
                 let result = try await TextRecognizer.recognize(image, keepStructure: Prefs.keepStructure)
                 Timing.note("text recognition", since: step)
                 defer { Timing.note("let go → result in notice", since: letGo) }
+                let testing = CommandLine.arguments.contains("--snip-test")   // leaves history and clipboard alone
+                // A QR code in the box: what's inside it is what you're after, not the text around it.
+                if let payload = await qr {
+                    if !testing {
+                        CaptureHistory.shared.add(StructuredText(blocks: [.paragraph(lines: [payload])]))
+                    }
+                    if let link = LinkSnip.link(in: payload) {
+                        if !testing { Clipboard.write(link.text) }
+                        Toast.show("Pinched a QR code", crab: .caught, tip: link.domain, action: Self.open(link.url, title: "Open"))
+                    } else {
+                        if !testing { Clipboard.write(payload) }
+                        let preview = payload.count > 32 ? String(payload.prefix(31)) + "…" : payload
+                        Toast.show("Pinched a QR code", crab: .caught, tip: preview,
+                                   action: LinkSnip.firstLink(in: payload).map { Self.open($0, title: "Open link") })
+                    }
+                    return
+                }
                 guard !result.isEmpty else {
                     Toast.show(Quips.noText, crab: .sad)
                     CrabSounds.nothing()
@@ -109,7 +128,6 @@ final class CaptureCoordinator {
                 }
                 let mode: LineBreaks = oneLine ? .join : Prefs.lineBreaks
                 step = Date.now
-                let testing = CommandLine.arguments.contains("--snip-test")   // leaves history and clipboard alone
                 if !testing {
                     CaptureHistory.shared.add(result)
                     CrabStats.shared.add(result)
