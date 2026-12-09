@@ -173,7 +173,7 @@ final class ToastHover: ObservableObject {
     var frame: CGRect = .zero
 }
 
-/// Lets the notice's button work on the first click, without making SnipSnip the active app.
+/// Lets the notice's button work on the first click, without making Copycrab the active app.
 private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

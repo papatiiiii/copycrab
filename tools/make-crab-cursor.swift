@@ -1,4 +1,4 @@
-// Preview sheet of SnipSnip's crab cursor poses (the cursor itself is drawn live by Peel/CrabArt.swift).
+// Preview sheet of Copycrab's crab cursor poses (the cursor itself is drawn live by Peel/CrabArt.swift).
 // Also checks that no pose touches the edge of the image (it would be clipped).
 //
 //   cp tools/make-crab-cursor.swift /tmp/main.swift && swiftc -o /tmp/crab /tmp/main.swift Peel/CrabArt.swift && /tmp/crab sheet.png

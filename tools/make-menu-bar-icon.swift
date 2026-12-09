@@ -1,4 +1,4 @@
-// Draws SnipSnip's menu bar icon: a cute crab (claws up, four legs, eyes and a smile cut out),
+// Draws Copycrab's menu bar icon: a cute crab (claws up, four legs, eyes and a smile cut out),
 // and writes the 1x/2x/3x template PNGs into the asset catalog.
 // (The puffy shell alternative lives in tools/make-menu-bar-shell.swift.)
 //

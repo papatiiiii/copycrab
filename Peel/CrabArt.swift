@@ -1,6 +1,6 @@
 import AppKit
 
-/// SnipSnip's capture cursor: a little crab whose big claw snips. You aim with the claw's mouth.
+/// Copycrab's capture cursor: a little crab whose big claw snips. You aim with the claw's mouth.
 /// Drawn in code (not from image files) so every pose — claw, gaze, blink — stays sharp at any scale.
 @MainActor
 enum CrabCursor {

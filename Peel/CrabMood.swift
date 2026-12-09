@@ -32,7 +32,7 @@ enum Quips {
         defaults.set(count + 1, forKey: key)
         return "Tip: hold ⇧ while dragging for a one-liner"
     }
-    static let noPermission = "I can’t see! Turn on Screen Recording for SnipSnip"
+    static let noPermission = "I can’t see! Turn on Screen Recording for Copycrab"
     static let failed = "Couldn’t read the screen. Try again?"
 }
 
@@ -59,7 +59,7 @@ enum Greeting {
 
 // MARK: - Weekly stats
 
-/// How many words SnipSnip has pinched this week. Just a number, kept on this Mac.
+/// How many words Copycrab has pinched this week. Just a number, kept on this Mac.
 @MainActor
 final class CrabStats: ObservableObject {
     static let shared = CrabStats()

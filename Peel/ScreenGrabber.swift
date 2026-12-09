@@ -7,7 +7,7 @@ struct ScreenRegion {
     let scale: CGFloat
 }
 
-/// Takes a picture of one region of the screen, leaving out SnipSnip's own windows.
+/// Takes a picture of one region of the screen, leaving out Copycrab's own windows.
 @MainActor
 enum ScreenGrabber {
     enum GrabError: Error { case displayNotFound }

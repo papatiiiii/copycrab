@@ -1,6 +1,7 @@
 import SwiftUI
+import ServiceManagement
 
-/// SnipSnip lives in the menu bar. There is no Dock icon and no main window.
+/// Copycrab lives in the menu bar. There is no Dock icon and no main window.
 @main
 struct PeelApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -10,7 +11,7 @@ struct PeelApp: App {
             MenuContent()
         } label: {
             Image("MenuBarIcon")
-                .accessibilityLabel("SnipSnip")
+                .accessibilityLabel("Copycrab")
         }
         Settings {
             SettingsView()
@@ -79,7 +80,7 @@ struct MenuContent: View {
         }
         .keyboardShortcut(",")
 
-        Button("Quit SnipSnip") {
+        Button("Quit Copycrab") {
             NSApp.terminate(nil)
         }
         .keyboardShortcut("q")
@@ -108,12 +109,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKey: HotKey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // For testing without the screen: SnipSnip --read IMAGE prints what would be copied.
+        // For testing without the screen: Copycrab --read IMAGE prints what would be copied.
         if let flag = CommandLine.arguments.firstIndex(of: "--read"), CommandLine.arguments.count > flag + 1 {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
             return
         }
-        // For timing: SnipSnip --bench IMAGE times screen capture and both ways of running recognition.
+        // For timing: Copycrab --bench IMAGE times screen capture and both ways of running recognition.
         if let flag = CommandLine.arguments.firstIndex(of: "--bench"), CommandLine.arguments.count > flag + 1 {
             Task { @MainActor in await SelfTest.bench(path: CommandLine.arguments[flag + 1]); exit(0) }
             return
@@ -126,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 CaptureCoordinator.shared.finishForTest()
             }
         }
-        // For checking the look: SnipSnip --show-toast shows the "Copied" pill once at launch.
+        // For checking the look: Copycrab --show-toast shows the "Copied" pill once at launch.
         if CommandLine.arguments.contains("--show-toast") {
             Task { @MainActor in
                 if CommandLine.arguments.contains("--pending") {
@@ -141,6 +142,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .sad ? Quips.noText : "Snipped 12 words", crab: which,
                            tip: which == .dance ? Quips.crabSpotted : which == .caught ? "Tip: hold ⇧ while dragging for a one-liner" : nil,
                            action: which == .sad ? nil : Toast.Action(title: "One line") { "One line ✓" })
+            }
+        }
+        // Renamed from SnipSnip: point "Open at login" at this app instead of the old one (once).
+        if !UserDefaults.standard.bool(forKey: "loginItemRenamed") {
+            UserDefaults.standard.set(true, forKey: "loginItemRenamed")
+            let service = SMAppService.mainApp
+            if service.status == .enabled || service.status == .requiresApproval {
+                try? service.unregister()
+                try? service.register()
             }
         }
         // Load the crab's sounds now, so the first snip doesn't wait for them.

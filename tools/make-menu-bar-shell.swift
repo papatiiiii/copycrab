@@ -1,4 +1,4 @@
-// Draws the alternative SnipSnip menu bar icon (not in use): a puffy, happy scallop shell (dot eyes and a smile cut out),
+// Draws the alternative Copycrab menu bar icon (not in use): a puffy, happy scallop shell (dot eyes and a smile cut out),
 // and writes the 1x/2x/3x template PNGs into the asset catalog.
 //
 //   swift tools/make-menu-bar-shell.swift [preview.png]

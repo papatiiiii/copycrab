@@ -1,6 +1,6 @@
 import AppKit
 
-/// `SnipSnip.app/Contents/MacOS/SnipSnip --read picture.png` prints what SnipSnip would copy
+/// `Copycrab.app/Contents/MacOS/Copycrab --read picture.png` prints what Copycrab would copy
 /// for that picture, then quits. Handy for checking list detection without the screen.
 enum SelfTest {
     @MainActor

@@ -1,8 +1,8 @@
 import AppKit
 
-/// The last few things SnipSnip captured, newest first, so they can be copied again
-/// from the menu. Only SnipSnip's own captures: nothing else on the clipboard is watched.
-/// Kept on this Mac in ~/Library/Application Support/SnipSnip/history.json.
+/// The last few things Copycrab captured, newest first, so they can be copied again
+/// from the menu. Only Copycrab's own captures: nothing else on the clipboard is watched.
+/// Kept on this Mac in ~/Library/Application Support/Copycrab/history.json.
 @MainActor
 final class CaptureHistory: ObservableObject {
     static let shared = CaptureHistory()
@@ -68,8 +68,13 @@ final class CaptureHistory: ObservableObject {
     }
 
     private let file: URL = {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SnipSnip", isDirectory: true)
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let folder = support.appendingPathComponent("Copycrab", isDirectory: true)
+        // The app used to be called SnipSnip: bring its history along the first time.
+        let old = support.appendingPathComponent("SnipSnip", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: folder.path), FileManager.default.fileExists(atPath: old.path) {
+            try? FileManager.default.moveItem(at: old, to: folder)
+        }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder.appendingPathComponent("history.json")
     }()
