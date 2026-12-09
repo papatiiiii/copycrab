@@ -272,7 +272,7 @@ struct ToastView: View {
 
 /// Which crab the notice shows instead of a symbol.
 enum ToastCrab: Equatable {
-    /// Happy, with a small hop as the notice lands.
+    /// Happy: snaps its claw on the catch, then a random little reaction.
     case caught
     /// Empty claws and a sad face: there was nothing to read.
     case sad
@@ -297,7 +297,7 @@ struct ToastCrabView: View {
     private typealias Pose = CrabCursor.Pose
 
     /// The little moves a catch can end with. One is picked at random, never the same twice in a row.
-    enum Reaction: CaseIterable { case hop, wink, wiggle, doubleSnap, lookAndBack, puff }
+    enum Reaction: CaseIterable { case wink, wiggle, doubleSnap, lookAndBack, puff }
     private static var lastReaction: Reaction?
 
     private var restingPose: Pose {
@@ -373,15 +373,14 @@ struct ToastCrabView: View {
 
     /// The catch: the big claw clacks shut on your text, then opens again.
     private func snap() async {
+        // Stays planted: only the claw and the eyes move, the crab itself never shifts.
         override = Pose(clawOpen: false, eyes: .wide)
-        withAnimation(.easeOut(duration: 0.08)) { lift = 1 }
         try? await Task.sleep(for: .milliseconds(130))
         override = Pose(eyes: .happy)
-        withAnimation(.spring(duration: 0.25, bounce: 0.4)) { lift = 0 }
     }
 
     private static func pickReaction() -> Reaction {
-        let pick = Reaction.allCases.filter { $0 != lastReaction }.randomElement() ?? .hop
+        let pick = Reaction.allCases.filter { $0 != lastReaction }.randomElement() ?? .wink
         lastReaction = pick
         return pick
     }
@@ -389,12 +388,6 @@ struct ToastCrabView: View {
     private func react(_ reaction: Reaction) async {
         func hold(_ pose: Pose, _ ms: Int) async { override = pose; try? await Task.sleep(for: .milliseconds(ms)) }
         switch reaction {
-        case .hop:
-            // A proud little hop.
-            withAnimation(.easeOut(duration: 0.13)) { lift = -3 }
-            try? await Task.sleep(for: .milliseconds(130))
-            withAnimation(.spring(duration: 0.3, bounce: 0.45)) { lift = 0 }
-            try? await Task.sleep(for: .milliseconds(300))
         case .wink:
             await hold(Pose(eyes: .wink), 650)
         case .wiggle:
@@ -415,10 +408,8 @@ struct ToastCrabView: View {
             await hold(Pose(eyes: .look(dx: 0, dy: 0)), 350)
             await hold(Pose(eyes: .blink), 110)
         case .puff:
-            // Chest out, mouth open: "look what I got".
-            withAnimation(.easeOut(duration: 0.15)) { lift = -1.5 }
+            // Mouth open in delight: "look what I got".
             await hold(Pose(eyes: .happy, mouth: .open), 500)
-            withAnimation(.spring(duration: 0.3)) { lift = 0 }
         }
     }
 
