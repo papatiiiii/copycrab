@@ -23,9 +23,7 @@ struct SettingsView: View {
         Form {
             Section("Capture") {
                 LabeledContent("Shortcut") {
-                    Text("⇧⌘2")
-                        .font(.system(.body, design: .rounded).weight(.medium))
-                        .foregroundStyle(.secondary)
+                    ShortcutRecorder()
                 }
                 Toggle(isOn: $playSound) {
                     Text("Crab sounds")

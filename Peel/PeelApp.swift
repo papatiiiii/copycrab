@@ -1,5 +1,6 @@
 import SwiftUI
 import ServiceManagement
+import Carbon.HIToolbox
 
 /// Copycrab lives in the menu bar. There is no Dock icon and no main window.
 @main
@@ -24,6 +25,7 @@ struct MenuContent: View {
     @ObservedObject private var history = CaptureHistory.shared
     @AppStorage("keepHistory") private var keepHistory = true
     @ObservedObject private var stats = CrabStats.shared
+    @ObservedObject private var shortcut = ShortcutStore.shared
 
     /// Today's captures if there are any, otherwise the most recent ones.
     private var catchOfTheDay: (title: String, entries: [CaptureHistory.Entry]) {
@@ -35,7 +37,7 @@ struct MenuContent: View {
         Button("Snip Text") {
             CaptureCoordinator.shared.start()
         }
-        .keyboardShortcut("2", modifiers: [.command, .shift])
+        .keyboardShortcut(shortcut.current.keyEquivalent ?? "2", modifiers: shortcut.current.eventModifiers)
 
         // The last few captures, newest first. Click one to copy it again.
         if keepHistory && !history.entries.isEmpty {
@@ -112,13 +114,22 @@ struct CatchRow: View {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var hotKey: HotKey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // For testing without the screen: Copycrab --read IMAGE prints what would be copied.
         if let flag = CommandLine.arguments.firstIndex(of: "--read"), CommandLine.arguments.count > flag + 1 {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
             return
+        }
+        if CommandLine.arguments.contains("--shortcut-test") {
+            let cmdShift = NSEvent.ModifierFlags([.command, .shift]).rawValue
+            for (name, code) in [("2", kVK_ANSI_2), ("3", kVK_ANSI_3), ("A", kVK_ANSI_A), ("F5", kVK_F5), ("Space", kVK_Space)] {
+                let s = Shortcut(keyCode: UInt32(code), modifiers: cmdShift)
+                print("\(name): \(s.display)  system: \(s.isUsedBySystem)  menu key: \(s.keyEquivalent.map { String($0.character) } ?? "-")")
+            }
+            let taken = HotKey(keyCode: UInt32(kVK_ANSI_2), modifiers: Shortcut.standard.carbonModifiers) {}
+            print("⇧⌘2 free for this test copy: \(taken != nil)")
+            exit(0)
         }
         // For checking the look: Copycrab --show-preview IMAGE shows the menu's preview card for that picture.
         if let flag = CommandLine.arguments.firstIndex(of: "--show-preview"), CommandLine.arguments.count > flag + 1 {
@@ -177,9 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CrabSounds.prepare()
         // Resting on a recent catch in the menu shows the whole snip beside it.
         CatchPreview.shared.start()
-        // Global shortcut: ⌘⇧2 works from any app.
-        hotKey = HotKey(keyCode: HotKey.key2, modifiers: HotKey.commandShift) {
-            CaptureCoordinator.shared.start()
-        }
+        // Global shortcut (⇧⌘2 unless changed in Settings) works from any app.
+        ShortcutStore.shared.start()
     }
 }

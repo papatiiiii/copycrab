@@ -4,23 +4,31 @@ import Carbon.HIToolbox
 /// It needs no special permission from the user.
 @MainActor
 final class HotKey {
-    static let key2 = UInt32(kVK_ANSI_2)
-    static let commandShift = UInt32(cmdKey | shiftKey)
-
     private static var handlers: [UInt32: @MainActor () -> Void] = [:]
     private static var nextID: UInt32 = 1
     private static var isHandlerInstalled = false
 
     private var reference: EventHotKeyRef?
 
-    init(keyCode: UInt32, modifiers: UInt32, action: @escaping @MainActor () -> Void) {
-        let id = HotKey.nextID
+    private let id: UInt32
+
+    /// Nil if the combination can't be had (another app has already taken it).
+    init?(keyCode: UInt32, modifiers: UInt32, action: @escaping @MainActor () -> Void) {
+        id = HotKey.nextID
         HotKey.nextID += 1
-        HotKey.handlers[id] = action
         HotKey.installHandlerIfNeeded()
 
         let hotKeyID = EventHotKeyID(signature: OSType(0x5045_454C), id: id) // "PEEL"
-        RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &reference)
+        let status = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &reference)
+        guard status == noErr, reference != nil else { return nil }
+        HotKey.handlers[id] = action
+    }
+
+    /// Letting go of the object lets go of the shortcut.
+    deinit {
+        if let reference { UnregisterEventHotKey(reference) }
+        let id = id
+        Task { @MainActor in HotKey.handlers[id] = nil }
     }
 
     private static func installHandlerIfNeeded() {
