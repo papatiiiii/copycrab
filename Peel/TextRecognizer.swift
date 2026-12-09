@@ -100,6 +100,7 @@ private enum DocumentReader {
                     .filter { !$0.isEmpty }.joined(separator: " ")
                 grid[cell.rowRange.lowerBound][cell.columnRange.lowerBound] = text
             }
+            grid = TableCleanup.reattachCurrency(grid)
             // Drop rows and columns that came out completely empty.
             grid.removeAll { $0.allSatisfy(\.isEmpty) }
             let usedColumns = (0..<columnCount).filter { column in grid.contains { !$0[column].isEmpty } }
@@ -156,5 +157,32 @@ enum Timing {
         let ms = Int(Date.now.timeIntervalSince(start) * 1000)
         log.notice("\(step, privacy: .public): \(ms) ms")
         if CommandLine.arguments.contains("--bench") || CommandLine.arguments.contains("--snip-test") { print("  \(step): \(ms) ms") }
+    }
+}
+
+/// Fixes for how tables come out of the reader.
+enum TableCleanup {
+    private static let symbols: Set<String> = ["$", "€", "£", "¥", "₹", "CHF"]
+
+    /// Accounting-style cells put the currency sign at the far left of the cell, and the reader often
+    /// hands it to the cell before ("22 $" | "1,100.00") or gives it a column of its own ("$" | "50.00").
+    /// Put the sign back on the amount it belongs to: "22" | "$1,100.00", "" | "$50.00".
+    static func reattachCurrency(_ grid: [[String]]) -> [[String]] {
+        var grid = grid
+        for r in grid.indices {
+            for c in grid[r].indices.dropLast() {
+                let next = grid[r][c + 1]
+                guard let first = next.first, first.isNumber || first == "-" else { continue }
+                let cell = grid[r][c]
+                if symbols.contains(cell) {
+                    grid[r][c] = ""
+                    grid[r][c + 1] = cell + next
+                } else if let space = cell.lastIndex(of: " "), symbols.contains(String(cell[cell.index(after: space)...])) {
+                    grid[r][c] = String(cell[..<space])
+                    grid[r][c + 1] = String(cell[cell.index(after: space)...]) + next
+                }
+            }
+        }
+        return grid
     }
 }

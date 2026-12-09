@@ -121,11 +121,13 @@ struct StructuredText: Equatable, Codable {
                 let rows = table.rows.map { row in
                     Self.element("tr", row.map { Self.element("td", Self.escape($0)) }.joined())
                 }.joined()
-                return Self.element("table", rows, attributes: " border=\"1\" cellspacing=\"0\" cellpadding=\"4\"")
+                return Self.element("table", Self.element("tbody", rows))
             }
         }
         .joined(separator: "\n")
-        return Self.open("meta", attributes: " charset=\"utf-8\"") + "\n" + body
+        // A complete little page: web-based apps (Notion, Google Docs) are pickier about fragments.
+        let head = Self.element("head", Self.open("meta", attributes: " charset=\"utf-8\""))
+        return Self.element("html", head + Self.element("body", body))
     }
 
     // Markup is built from character codes: lt = U+003C, gt = U+003E, amp = U+0026.
