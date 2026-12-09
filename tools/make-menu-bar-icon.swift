@@ -29,8 +29,8 @@ func drawCrab(_ c: CGContext) {
         if m == 1 && raised {
             // The left claw is bigger and raised high, like the app icon's crab holding up its note.
             c.setLineWidth(2.5)
-            c.move(to: pt(8.5, 18.5)); c.addQuadCurve(to: pt(4.2, 9.5), control: pt(1.8, 16.5)); c.strokePath()
-            claw(c, pt(4.8, 6.6), 5.3, facing: facing, open: 0.9)
+            c.move(to: pt(8.5, 18.5)); c.addQuadCurve(to: pt(4.2, 11.3), control: pt(1.8, 17)); c.strokePath()
+            claw(c, pt(4.8, 8.6), 5.1, facing: facing, open: 0.9)
         } else {
             c.setLineWidth(2.3)
             c.move(to: pt(8.5, 19)); c.addQuadCurve(to: pt(3.6, 13.5), control: pt(2.2, 19.6)); c.strokePath()
@@ -59,7 +59,7 @@ func drawCrab(_ c: CGContext) {
 
 
 /// The artwork's bounds on the grid.
-let bounds = raised ? CGRect(x: -1, y: 1, width: 37.6, height: 31.2) : CGRect(x: -0.6, y: 7, width: 37.2, height: 25.2)
+let bounds = raised ? CGRect(x: -0.8, y: 3.3, width: 37.4, height: 28.9) : CGRect(x: -0.6, y: 7, width: 37.2, height: 25.2)
 let widthPoints = (heightPoints * bounds.width / bounds.height).rounded()
 
 func draw(_ c: CGContext, pxHeight: CGFloat, pxWidth: CGFloat) {
