@@ -201,9 +201,13 @@ struct ShortcutRecorder: View {
     /// Keys whose key-down reached the recorder. A key-up without one means something grabbed the
     /// combination first (macOS or another app): those never get to the recorder at all.
     @State private var keysDown: Set<UInt16> = []
+    /// The welcome window's version: listening straight away, centred, no "Esc to cancel" line,
+    /// and `onEnd` once a new shortcut is set or Esc is pressed.
+    var compact = false
+    var onEnd: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 3) {
+        VStack(alignment: compact ? .center : .trailing, spacing: 3) {
             HStack(spacing: 6) {
                 Button(action: toggle) {
                     Text(recording ? "Press keys…" : store.current.display)
@@ -227,12 +231,13 @@ struct ShortcutRecorder: View {
                 Text(message(problem))
                     .font(.caption)
                     .foregroundStyle(.red)
-            } else if recording {
+            } else if recording && !compact {
                 Text("Esc to cancel")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
         }
+        .onAppear { if compact { start() } }
         .onDisappear(perform: stop)
     }
 
@@ -267,10 +272,11 @@ struct ShortcutRecorder: View {
                     return
                 }
                 keysDown.insert(event.keyCode)
-                if event.keyCode == UInt16(kVK_Escape) { stop(); return }
+                if event.keyCode == UInt16(kVK_Escape) { stop(); onEnd?(); return }
                 let shortcut = Shortcut(keyCode: UInt32(event.keyCode), modifiers: event.modifierFlags.rawValue)
                 problem = store.change(to: shortcut)
                 if problem != .needsModifier { stop() }
+                if problem == nil { onEnd?() }
             }
             return nil   // the keys go to the recorder, not the window
         }

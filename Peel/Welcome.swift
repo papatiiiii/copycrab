@@ -353,8 +353,10 @@ private struct MiniWindow<Content: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: size.width, height: size.height)
-        .background(shape.fill(Color(nsColor: .textBackgroundColor)))
-        .overlay(shape.strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+        .background(Color(nsColor: .textBackgroundColor))
+        // Clipped, so the sidebar's tint follows the rounded corners instead of poking out square.
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.primary.opacity(0.07), lineWidth: 1))
         .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
         .shadow(color: .black.opacity(0.05), radius: 1, y: 0.5)
     }
@@ -1159,7 +1161,8 @@ private struct TryItStep: View {
             } else {
                 VStack(spacing: 9) {
                     if changing {
-                        ShortcutRecorder().frame(height: 44)
+                        ShortcutRecorder(compact: true) { withAnimation(.snappy) { changing = false } }
+                            .frame(height: 44)
                     } else {
                         HStack(spacing: 7) {
                             ForEach(Array(keycaps.enumerated()), id: \.offset) { _, key in Keycap(key) }
@@ -1169,7 +1172,7 @@ private struct TryItStep: View {
                         .accessibilityLabel("Shortcut \(shortcut.current.display)")
                     }
                     HStack(spacing: 10) {
-                        Button(changing ? "Done" : "Change Shortcut") { withAnimation(.snappy) { changing.toggle() } }
+                        Button(changing ? "Cancel" : "Change Shortcut") { withAnimation(.snappy) { changing.toggle() } }
                             .buttonStyle(.link)
                         if !model.canSee {
                             Text("·").foregroundStyle(.tertiary)
@@ -1264,8 +1267,8 @@ private struct TryScene: View {
                     }
                     Card {
                         HStack(spacing: 10) {
-                            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(coral).frame(width: 28, height: 28)
-                                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.black.opacity(0.1), lineWidth: 0.5))
+                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(coral).frame(width: 24, height: 24)
+                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.black.opacity(0.1), lineWidth: 0.5))
                             Text("#FF5C45").font(.system(size: 15, weight: .medium, design: .monospaced))
                         }
                     }
@@ -1288,7 +1291,7 @@ private struct TryScene: View {
                     }
                 }
             }
-            .offset(x: 46, y: 17)
+            .offset(x: (stageSize.width - 2 * 192 - 12) / 2, y: 17)
 
         }
         .frame(width: stageSize.width, height: 196, alignment: .topLeading)
@@ -1299,8 +1302,9 @@ private struct TryScene: View {
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
             content
-                .padding(.horizontal, 14)
-                .frame(width: 184, height: 76, alignment: .leading)
+                .padding(.leading, 16)
+                .padding(.trailing, 20)
+                .frame(width: 192, height: 76, alignment: .leading)
                 .background(shape.fill(Color(nsColor: .textBackgroundColor)))
                 .overlay(shape.strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.07), radius: 10, y: 5)

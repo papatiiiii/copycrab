@@ -536,13 +536,13 @@ final class SelectionView: NSView {
     /// then shrinks down onto the pointer and becomes the cursor, with a snip and a ripple from its claw.
     private var introStart: TimeInterval?
     private var introHandedOver = false
-    private var introTimer: Timer?
+    private var introTimer: CADisplayLink?
     private var introDirty: NSRect = .zero
     private static let blank = NSCursor(image: NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in true }, hotSpot: .zero)
     private static var bigCrabs: [Pose: NSImage] = [:]
 
     private enum Intro {
-        static let pop = 0.34, waveEnd = 1.15, shrinkEnd = 1.55, rippleEnd = 2.05
+        static let pop = 0.42, waveEnd = 1.2, shrinkEnd = 1.75, rippleEnd = 2.25
         static let big: CGFloat = 3
     }
 
@@ -552,9 +552,10 @@ final class SelectionView: NSView {
         cursor = Self.blank
         window?.invalidateCursorRects(for: self)
         if mouseIsHere { cursor.set() }
-        introTimer = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.introTick() }
-        }
+        // In step with the screen's refresh, so the motion is as smooth as the display allows.
+        let link = displayLink(target: self, selector: #selector(introFrame))
+        link.add(to: .main, forMode: .common)
+        introTimer = link
         introTick()
     }
 
@@ -564,6 +565,8 @@ final class SelectionView: NSView {
         guard let window else { return .zero }
         return convert(window.mouseLocationOutsideOfEventStream, from: nil)
     }
+
+    @objc private func introFrame(_ link: CADisplayLink) { introTick() }
 
     private func introTick() {
         guard introStart != nil, !finishing else { return }
@@ -610,11 +613,11 @@ final class SelectionView: NSView {
 
         var pose: Pose, scale: CGFloat, alpha: CGFloat = 1
         if t < Intro.pop {
-            // Springs up out of nowhere, a little too far, then settles: wide-eyed, "oh! hello".
-            let x = t / Intro.pop, c = 1.9
-            let back = 1 + (c + 1) * pow(x - 1, 3) + c * pow(x - 1, 2)
-            scale = Intro.big * CGFloat(back)
-            alpha = CGFloat(min(t / 0.1, 1))
+            // Springs up out of nowhere, a touch too far, then settles: wide-eyed, "oh! hello".
+            let x = t / Intro.pop
+            let spring = 1 - exp(-5.5 * x) * cos(x * .pi * 1.6)
+            scale = Intro.big * CGFloat(spring) / CGFloat(1 - exp(-5.5) * cos(.pi * 1.6))
+            alpha = CGFloat(ease(t / 0.12))
             pose = Pose(eyes: .wide, mouth: .open)
         } else if t < Intro.waveEnd {
             let wave = Int((t - Intro.pop) / 0.17) % 2 == 0
@@ -622,10 +625,13 @@ final class SelectionView: NSView {
             pose = Pose(eyes: .happy, pawUp: wave, extra: .hi)
         } else {
             // Down onto the pointer, eyes on where you'll aim.
-            let k = ease((t - Intro.waveEnd) / (Intro.shrinkEnd - Intro.waveEnd))
+            let x = min(max((t - Intro.waveEnd) / (Intro.shrinkEnd - Intro.waveEnd), 0), 1)
+            let k = x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
             scale = Intro.big - (Intro.big - 1) * CGFloat(k)
-            pose = Pose(eyes: CrabCursor.restingEyes)
+            pose = Pose(eyes: k < 0.4 ? .happy : CrabCursor.restingEyes)
         }
+        // The shadow fades out as it shrinks, so the hand-over to the real cursor (which has none) is seamless.
+        let lift = (scale - 1) / (Intro.big - 1)
         guard scale > 0.05 else { return }
 
         let image = Self.bigCrab(pose)
@@ -635,7 +641,7 @@ final class SelectionView: NSView {
         let frame = NSRect(x: p.x - aim.x * scale, y: p.y + aim.y * scale - size.height, width: size.width, height: size.height)
         NSGraphicsContext.saveGraphicsState()
         let shadow = NSShadow()
-        shadow.shadowColor = NSColor.black.withAlphaComponent(0.22 * alpha)
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.22 * alpha * max(lift, 0))
         shadow.shadowBlurRadius = 2 + 2 * scale
         shadow.shadowOffset = NSSize(width: 0, height: -1 - scale)
         shadow.set()
