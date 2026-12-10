@@ -25,19 +25,21 @@ enum Toast {
         show(message, crab: .snipping, outfit: outfit, pending: true)
     }
 
+    /// `swatch`: a little colour chip before the tip, for a pinched hex colour.
     static func show(_ message: String, symbol: String = "", crab: ToastCrab? = nil, tip: String? = nil, action: Action? = nil,
-                     outfit: Outfit = Outfit()) {
-        show(message, symbol: symbol, crab: crab, tip: tip, action: action, outfit: outfit, pending: false)
+                     swatch: NSColor? = nil, outfit: Outfit = Outfit()) {
+        show(message, symbol: symbol, crab: crab, tip: tip, action: action, swatch: swatch, outfit: outfit, pending: false)
     }
 
     private static func show(_ message: String, symbol: String = "", crab: ToastCrab?, tip: String? = nil, action: Action? = nil,
-                             outfit: Outfit, pending: Bool) {
+                             swatch: NSColor? = nil, outfit: Outfit, pending: Bool) {
         let duration: Double = message.count > 24 ? 5 : (action != nil || tip != nil) ? 3.5 : 2
         // A notice is waiting for this result: change it where it is.
         if let model, model.isPending, let panel, panel.isVisible {
             withAnimation(.snappy(duration: 0.28)) {
                 model.message = message; model.symbol = symbol; model.crab = crab
                 model.tip = tip; model.action = action; model.isPending = pending; model.outfit = outfit
+                model.swatch = swatch
             }
             model.remaining = duration
             return
@@ -45,6 +47,7 @@ enum Toast {
         panel?.orderOut(nil)
         let newModel = ToastModel(message: message, symbol: symbol, crab: crab, tip: tip, action: action, isPending: pending)
         newModel.outfit = outfit
+        newModel.swatch = swatch
         newModel.remaining = duration
         model = newModel
 
@@ -168,6 +171,7 @@ final class ToastModel: ObservableObject {
     @Published var action: Toast.Action?
     @Published var isPending: Bool
     @Published var outfit = Toast.Outfit()
+    @Published var swatch: NSColor?
     var remaining: Double = 0
 
     init(message: String, symbol: String, crab: ToastCrab?, tip: String?, action: Toast.Action?, isPending: Bool) {
@@ -223,10 +227,18 @@ struct ToastView: View {
                     .contentTransition(.opacity)
                     .fixedSize(horizontal: false, vertical: true)
                 if let tip, confirmation == nil {
-                    Text(tip)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 5) {
+                        if let swatch = model.swatch {
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(Color(nsColor: swatch))
+                                .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.primary.opacity(0.2), lineWidth: 0.5))
+                                .frame(width: 11, height: 11)
+                        }
+                        Text(tip)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             if let action, confirmation == nil {

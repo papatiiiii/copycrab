@@ -121,8 +121,11 @@ final class CaptureCoordinator {
                     } else {
                         if !testing { Clipboard.write(payload) }
                         let preview = payload.count > 32 ? String(payload.prefix(31)) + "…" : payload
-                        Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : preview,
-                                   action: LinkSnip.firstLink(in: payload).map { Self.open($0, title: "Open link") }, outfit: outfit)
+                        // A QR code holding an email address, phone number, address, date or colour gets its button.
+                        let smart = SmartCatch.whole(payload)
+                        Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : smart?.tip ?? preview,
+                                   action: smart?.action ?? LinkSnip.firstLink(in: payload).map { Self.open($0, title: "Open link") },
+                                   swatch: smart?.swatch, outfit: outfit)
                     }
                     return
                 }
@@ -155,12 +158,20 @@ final class CaptureCoordinator {
                 step = Date.now
                 if !testing { Clipboard.write(result, lineBreaks: mode) }
                 Timing.note("clipboard write", since: step)
+                // Smart catches: a snip that is a date, address, email address, phone number or colour.
+                let text = result.plainText(lineBreaks: .keep)
+                if let smart = SmartCatch.whole(text) {
+                    Toast.show(secret ? smart.message + " in secret" : smart.message, crab: .caught,
+                               tip: secret ? Quips.secretTip : smart.tip, action: smart.action, swatch: smart.swatch, outfit: outfit)
+                    return
+                }
                 // Easter egg: snip the word "crab" and the crab in the notice dances. The notice still says
                 // what was copied; the reason for the dance is just the small second line.
                 let aboutCrabs = result.plainText(lineBreaks: .join).range(of: "crab", options: .caseInsensitive) != nil
                 let message = secret ? "Pinched in secret" : oneLine ? "Pinched as a one-liner" : Quips.copied(result)
                 Toast.show(message, crab: aboutCrabs ? .dance : .caught,
-                           tip: secret ? Quips.secretTip : aboutCrabs ? Quips.crabSpotted : Quips.shiftTip(usedShift: oneLine),
+                           tip: secret ? Quips.secretTip : aboutCrabs ? Quips.crabSpotted
+                                : SmartCatch.total(of: text) ?? Quips.shiftTip(usedShift: oneLine),
                            action: Self.noticeAction(for: result, copiedAs: mode), outfit: outfit)
             } catch {
                 Toast.show(Quips.failed, symbol: "exclamationmark.triangle")
@@ -174,7 +185,8 @@ extension CaptureCoordinator {
     /// The notice's button: switch the line breaks if that matters, otherwise open a link the snip contains.
     static func noticeAction(for result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {
         if let other = otherVersion(of: result, copiedAs: mode) { return other }
-        return LinkSnip.firstLink(in: result.plainText(lineBreaks: .keep)).map { open($0, title: "Open link") }
+        let text = result.plainText(lineBreaks: .keep)
+        return LinkSnip.firstLink(in: text).map { open($0, title: "Open link") } ?? SmartCatch.firstAction(in: text)
     }
 
     /// "4 × 6" (columns × rows), or "2 tables".

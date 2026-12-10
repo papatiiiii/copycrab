@@ -165,6 +165,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     Toast.show("Pinched a table", crab: .caught, tip: "4 × 6", action: Toast.Action(title: "As text") { "Copied as text ✓" })
                     return
                 }
+                if let i = CommandLine.arguments.firstIndex(of: "--smart"), i + 1 < CommandLine.arguments.count {
+                    let text = CommandLine.arguments[i + 1].replacingOccurrences(of: "\\n", with: "\n")
+                    if let smart = SmartCatch.whole(text) {
+                        Toast.show(smart.message, crab: .caught, tip: smart.tip, action: smart.action, swatch: smart.swatch)
+                    } else {
+                        Toast.show("Nabbed 4 words", crab: .caught, tip: SmartCatch.total(of: text), action: SmartCatch.firstAction(in: text))
+                    }
+                    return
+                }
                 if CommandLine.arguments.contains("--link") {
                     Toast.show("Pinched a link", crab: .caught, tip: "github.com", action: Toast.Action(title: "Open") { "Opened ✓" })
                     return

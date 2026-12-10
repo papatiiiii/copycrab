@@ -1,0 +1,211 @@
+import AppKit
+
+/// Smart catches: a pinch that is a date, an address, an email address, a phone number or a colour gets a
+/// notice that knows what it is, with a button to use it. A column of numbers gets its total.
+/// What's copied never changes: this only decides what the notice says and offers.
+enum SmartCatch {
+    struct Catch {
+        var message: String
+        var tip: String?
+        var action: Toast.Action?
+        var swatch: NSColor?
+    }
+
+    /// The snip *is* one of these things (not a sentence that happens to contain one).
+    static func whole(_ text: String) -> Catch? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, text.count <= 160 else { return nil }
+        if let colour = colour(in: text) { return colour }
+        let flat = text.replacingOccurrences(of: "\n", with: ", ")
+        guard let match = mainMatch(in: flat) else { return nil }
+        switch match.resultType {
+        case .link:
+            guard let url = match.url, url.scheme?.lowercased() == "mailto" else { return nil }
+            let address = String(url.absoluteString.dropFirst("mailto:".count))
+            return Catch(message: "Pinched an email address", tip: address, action: open(url, title: "Email"))
+        case .phoneNumber:
+            guard let number = match.phoneNumber, let url = phoneURL(number) else { return nil }
+            return Catch(message: "Pinched a phone number", tip: number, action: open(url, title: "Call"))
+        case .address:
+            let address = (flat as NSString).substring(with: match.range)
+            return Catch(message: "Pinched an address", tip: shortAddress(match) ?? address, action: maps(address))
+        case .date:
+            guard let date = match.date else { return nil }
+            let rest = (flat as NSString).replacingCharacters(in: match.range, with: " ")
+                .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
+            return Catch(message: "Pinched a date", tip: describe(date, timed: hasTime(match, in: flat)),
+                         action: calendar(date, duration: match.duration, timed: hasTime(match, in: flat), title: rest))
+        default:
+            return nil
+        }
+    }
+
+    /// For a longer snip: a button for the first email address, phone number, address or date in it.
+    static func firstAction(in text: String) -> Toast.Action? {
+        let flat = text.replacingOccurrences(of: "\n", with: " ")
+        guard let detector else { return nil }
+        let matches = detector.matches(in: flat, range: NSRange(flat.startIndex..., in: flat))
+        if let mail = matches.compactMap(\.url).first(where: { $0.scheme?.lowercased() == "mailto" }) { return open(mail, title: "Email") }
+        if let phone = matches.compactMap(\.phoneNumber).compactMap(phoneURL).first { return open(phone, title: "Call") }
+        if let address = matches.first(where: { $0.resultType == .address }) {
+            return maps((flat as NSString).substring(with: address.range))
+        }
+        if let date = matches.first(where: { $0.resultType == .date }), let when = date.date {
+            // A short note ("Dinner with Sam on Friday at 7pm"): the rest of it names the event.
+            let rest = flat.count <= 80 ? (flat as NSString).replacingCharacters(in: date.range, with: " ")
+                .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)) : ""
+            return calendar(when, duration: date.duration, timed: hasTime(date, in: flat), title: rest)
+        }
+        return nil
+    }
+
+    // MARK: - Detecting
+
+    private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue
+        | NSTextCheckingResult.CheckingType.phoneNumber.rawValue
+        | NSTextCheckingResult.CheckingType.address.rawValue
+        | NSTextCheckingResult.CheckingType.date.rawValue)
+
+    /// The one match that covers most of the snip: at least 60% of its letters and digits.
+    private static func mainMatch(in text: String) -> NSTextCheckingResult? {
+        guard let detector else { return nil }
+        let all = NSRange(text.startIndex..., in: text)
+        let total = significant(text)
+        guard total > 0 else { return nil }
+        return detector.matches(in: text, range: all)
+            .filter { $0.resultType != .link || $0.url?.scheme?.lowercased() == "mailto" }
+            .max { $0.range.length < $1.range.length }
+            .flatMap { significant((text as NSString).substring(with: $0.range)) * 10 >= total * 6 ? $0 : nil }
+    }
+
+    private static func significant(_ s: String) -> Int { s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.count }
+
+    /// "#FF6B4A", "#f60" or "FF6B4A" on its own: the colour.
+    static func colour(in text: String) -> Catch? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasHash = trimmed.hasPrefix("#")
+        let hex = hasHash ? String(trimmed.dropFirst()) : trimmed
+        guard hex.allSatisfy(\.isHexDigit), hex.count == 6 || (hasHash && hex.count == 3),
+              hasHash || hex.contains(where: \.isLetter) && hex.contains(where: \.isNumber) else { return nil }
+        let full = hex.count == 3 ? hex.map { "\($0)\($0)" }.joined() : hex
+        guard let value = UInt32(full, radix: 16) else { return nil }
+        let colour = NSColor(srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255,
+                             blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+        return Catch(message: "Pinched a colour", tip: "#" + full.uppercased(), swatch: colour)
+    }
+
+    private static func hasTime(_ match: NSTextCheckingResult, in text: String) -> Bool {
+        (text as NSString).substring(with: match.range).contains(where: { $0 == ":" })
+            || (text as NSString).substring(with: match.range).range(of: #"\d\s?(am|pm)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private static func phoneURL(_ number: String) -> URL? {
+        let digits = number.filter { $0.isNumber || $0 == "+" }
+        return digits.count >= 6 ? URL(string: "tel:" + digits) : nil
+    }
+
+    private static func shortAddress(_ match: NSTextCheckingResult) -> String? {
+        guard let parts = match.addressComponents else { return nil }
+        let line = [parts[.street], parts[.city]].compactMap { $0 }.joined(separator: ", ")
+        return line.isEmpty ? nil : line
+    }
+
+    private static func describe(_ date: Date, timed: Bool) -> String {
+        date.formatted(timed ? .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()
+                             : .dateTime.weekday(.abbreviated).day().month(.abbreviated).year())
+    }
+
+    // MARK: - Buttons
+
+    private static func open(_ url: URL, title: String) -> Toast.Action {
+        Toast.Action(title: title) { NSWorkspace.shared.open(url); return "Opened ✓" }
+    }
+
+    private static func maps(_ address: String) -> Toast.Action {
+        var parts = URLComponents(string: "https://maps.apple.com/")!
+        parts.queryItems = [URLQueryItem(name: "q", value: address)]
+        return open(parts.url!, title: "Open in Maps")
+    }
+
+    /// Add to Calendar: an event file Calendar opens itself, so Copycrab needs no calendar access.
+    private static func calendar(_ date: Date, duration: TimeInterval, timed: Bool, title: String) -> Toast.Action {
+        Toast.Action(title: "Add to Calendar") {
+            let stamp = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day().time(includingFractionalSeconds: false)
+                .dateSeparator(.omitted).timeSeparator(.omitted)
+            let day = Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.omitted)
+            func utc(_ d: Date) -> String { let t = d.formatted(stamp); return t.hasSuffix("Z") ? t : t + "Z" }
+            let start = timed ? "DTSTART:" + utc(date)
+                              : "DTSTART;VALUE=DATE:" + date.formatted(day)
+            let endDate = timed ? date.addingTimeInterval(duration > 0 ? duration : 3600) : date.addingTimeInterval(86_400)
+            let end = timed ? "DTEND:" + utc(endDate) : "DTEND;VALUE=DATE:" + endDate.formatted(day)
+            let summary = (title.isEmpty ? "New event" : title)
+                .replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ",", with: "\\,")
+                .replacingOccurrences(of: ";", with: "\\;")
+            let ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Copycrab//EN", "BEGIN:VEVENT",
+                       "UID:\(UUID().uuidString)@copycrab", "DTSTAMP:" + utc(Date.now), start, end,
+                       "SUMMARY:" + summary, "END:VEVENT", "END:VCALENDAR"].joined(separator: "\r\n")
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Copycrab event.ics")
+            do {
+                try ics.write(to: file, atomically: true, encoding: .utf8)
+                NSWorkspace.shared.open([file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Calendar.app"),
+                                        configuration: NSWorkspace.OpenConfiguration())
+                return "Opened in Calendar ✓"
+            } catch {
+                return "Couldn't make the event"
+            }
+        }
+    }
+
+    // MARK: - Totals
+
+    /// Every line is a number (a price, an amount): their total, written the way the snip writes numbers.
+    /// "Total 1,284.50". Nil for fewer than two numbers, or anything that isn't only numbers.
+    static func total(of text: String) -> String? {
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard lines.count >= 2 else { return nil }
+        var sum = Decimal(0), decimals = 0, commaDecimal: Bool?, currency: String?, mixedCurrency = false, after = false
+        for line in lines {
+            guard let number = parse(line) else { return nil }
+            sum += number.value
+            decimals = max(decimals, number.decimals)
+            if let comma = number.commaDecimal {
+                if let seen = commaDecimal, seen != comma { return nil }
+                commaDecimal = comma
+            }
+            if let symbol = number.currency {
+                if let seen = currency, seen != symbol { mixedCurrency = true }
+                currency = symbol
+                after = number.currencyAfter
+            }
+        }
+        let style = Decimal.FormatStyle(locale: Locale(identifier: commaDecimal == true ? "de_DE" : "en_US"))
+            .precision(.fractionLength(decimals))
+        let amount = sum.formatted(style)
+        guard let currency, !mixedCurrency else { return "Total " + amount }
+        return "Total " + (after ? amount + " " + currency : currency + amount)
+    }
+
+    private struct Number { var value: Decimal; var decimals: Int; var commaDecimal: Bool?; var currency: String?; var currencyAfter = false }
+
+    private static let numberPattern = try! NSRegularExpression(pattern:
+        #"^([-−+]?)\s*([$€£¥₹])?\s*([-−+]?)(\d{1,3}(?:([.,' ])\d{3})*|\d+)(?:([.,])(\d{1,2}))?\s*([$€£¥₹]|EUR|USD|GBP)?$"#)
+
+    private static func parse(_ line: String) -> Number? {
+        let range = NSRange(line.startIndex..., in: line)
+        guard let m = numberPattern.firstMatch(in: line, range: range) else { return nil }
+        func group(_ i: Int) -> String? { Range(m.range(at: i), in: line).map { String(line[$0]) } }
+        let whole = group(4) ?? "", grouping = group(5), decimalMark = group(6), fraction = group(7) ?? ""
+        if let grouping, grouping == decimalMark { return nil }
+        let digits: String = whole.filter(\.isNumber)
+        let written: String = fraction.isEmpty ? digits : digits + "." + fraction
+        guard let value = Decimal(string: written) else { return nil }
+        let signs: [String] = [group(1) ?? "", group(3) ?? ""]
+        let negative = signs.contains("-") || signs.contains("−")
+        var comma: Bool?
+        if let decimalMark { comma = decimalMark == "," } else if grouping == "." { comma = true } else if grouping == "," { comma = false }
+        let symbols = ["EUR": "€", "USD": "$", "GBP": "£"]
+        let currency = (group(2) ?? group(8)).map { symbols[$0] ?? $0 }
+        return Number(value: negative ? -value : value, decimals: fraction.count, commaDecimal: comma, currency: currency,
+                      currencyAfter: group(2) == nil && group(8) != nil)
+    }
+}
