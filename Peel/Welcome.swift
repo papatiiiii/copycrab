@@ -1009,7 +1009,8 @@ private struct PermissionScene: View {
     @State private var pulse = false
     @State private var since = Date.now
 
-    private let origin = CGPoint(x: 40, y: 36)
+    /// The window and Crabby together sit in the middle of the stage (Crabby hangs off its right edge).
+    private let origin = CGPoint(x: 52, y: 36)
     private let size = CGSize(width: 340, height: 158)
 
     var body: some View {
@@ -1058,7 +1059,7 @@ private struct PermissionScene: View {
             // Crabby as the pointer, its claw resting by the switch. Once it's on, a click of the claw and a smile.
             TimelineView(.animation(minimumInterval: 1 / 30, paused: CrabCursor.reduceMotion)) { context in
                 let t = CrabCursor.reduceMotion ? 1 : context.date.timeIntervalSince(since)
-                CursorCrab(pose: crab(t), tip: CGPoint(x: 366, y: 138 + (isOn ? 0 : sin(t * 1.6) * 1.0)), scale: 1.45)
+                CursorCrab(pose: crab(t), tip: CGPoint(x: 378, y: 138 + (isOn ? 0 : sin(t * 1.6) * 1.0)), scale: 1.45)
             }
             .onChange(of: isOn) { _, _ in since = .now }
         }
