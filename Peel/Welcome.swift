@@ -419,7 +419,7 @@ private func lerp(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
 
 private struct IntroStep: View {
     var body: some View {
-        StepLayout(title: "Welcome ashore",
+        StepLayout(title: "Welcome to the crew",
                    subtitle: "Pinch the text off any app, photo or video.\nCrabby figures out the rest.") {
             IntroScene()
         } controls: {
