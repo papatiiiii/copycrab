@@ -149,7 +149,15 @@ final class SelectionView: NSView {
         currentPoint = startPoint
         needsDisplay = true
         CrabSounds.grab()
+        // The big claw snaps shut as you press, like a pinch; it opens again as you drag or let go.
+        if !CrabCursor.reduceMotion {
+            clawOpen = false
+            pressedAt = ProcessInfo.processInfo.systemUptime
+            updateCursor()
+        }
     }
+
+    private var pressedAt: TimeInterval = 0
 
     override func mouseDragged(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
@@ -197,6 +205,13 @@ final class SelectionView: NSView {
             startPoint = nil
             currentPoint = nil
             needsDisplay = true
+            // Just a click: the claw has snapped shut; open it again, after a beat so even a quick click shows the snap.
+            let shut = ProcessInfo.processInfo.systemUptime - pressedAt
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, 0.12 - shut)) { [weak self] in
+                guard let self, !self.finishing, self.startPoint == nil else { return }
+                self.clawOpen = true
+                self.updateCursor()
+            }
         }
     }
 
