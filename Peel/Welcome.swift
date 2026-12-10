@@ -572,12 +572,14 @@ private struct IntroScene: View {
             pose.extra = t > 0.15 ? .scrap : .none
         case .dance:
             pose.lean = t < 1.2 ? (Int(t / 0.45) % 2 == 0 ? -1 : 1) : 0
+            if t < 1.2 { pose.mouth = .open }
         case .whoa:
-            if t < 0.4 { pose.eyes = .wide }
+            if t < 0.5 { pose.eyes = .wide; pose.mouth = .open }
         case .nod:
+            pose.mouth = .flat
             if t > 0.2 && t < 0.45 { pose.eyes = .look(dx: 0, dy: 1) }
         case .read:
-            if t < 0.6 { pose.eyes = .look(dx: -1, dy: -1); pose.lean = -1 }
+            if t < 0.6 { pose.eyes = .look(dx: -1, dy: -1); pose.lean = -1; pose.mouth = .flat } else if t < 1.0 { pose.mouth = .open }
         }
     }
 
