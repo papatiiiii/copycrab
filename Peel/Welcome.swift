@@ -1145,7 +1145,7 @@ private struct TryItStep: View {
     }
 
     var body: some View {
-        StepLayout(title: done ? "Nicely pinched" : "Take your shortcut for a spin!", subtitle: subtitle, stageHeight: 196) {
+        StepLayout(title: done ? "Nicely pinched" : "Give it a go!", subtitle: subtitle, stageHeight: 196) {
             TryScene()
         } controls: {
             if done {
