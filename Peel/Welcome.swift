@@ -473,12 +473,12 @@ private struct IntroScene: View {
                     message: "Pinched 3 words", tip: "Read straight off a photo"),
             Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
                     message: "Pinched a table", tip: "3 × 4 · pastes into cells"),
-            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 25, y: 89), to: CGPoint(x: 140, y: 109),
+            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
                     message: "Pinched a date", action: "Add to Calendar"),
             Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 15, y: 94), to: CGPoint(x: 137, y: 112),
                     message: "Pinched an email address", tip: "Right off a screen share", action: "Email"),
             Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
-                    message: "Pinched a QR code", tip: "example.com/tides", action: "Open"),
+                    message: "Pinched a QR code", tip: "example.com/menu", action: "Open"),
             Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 238, y: 104),
                     message: "Pinched some code", tip: "4 lines of Swift"),
         ]
@@ -543,12 +543,12 @@ private struct IntroScene: View {
                     .opacity(1 - ease((local - 2.75) / 0.3))
             }
 
-            CursorCrab(pose: pose, tip: tip)
-
             MiniNotice(message: example.message, tip: example.tip, action: example.action)
                 .frame(width: stageSize.width)
                 .offset(y: 168 + (1 - notice) * 8)
                 .opacity(notice)
+
+            CursorCrab(pose: pose, tip: tip)
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
     }
@@ -656,18 +656,36 @@ private extension View {
     }
 }
 
-/// A wide party flyer: Crabby pinches the date line off the print.
+/// The party flyer, the way you'd really see it: a friend sent it in a chat. Crabby pinches the date off the picture.
 private struct Poster: View {
-    static let size = CGSize(width: 270, height: 120)
+    static let size = CGSize(width: 270, height: 146)
 
     var body: some View {
-        Image("WelcomePoster")
-            .resizable()
-            .interpolation(.high)
-            .frame(width: Self.size.width, height: Self.size.height)
-            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.black.opacity(0.08), lineWidth: 0.5))
-            .objectShadow()
+        HStack(alignment: .bottom, spacing: 8) {
+            Image("WelcomePoster")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 90, height: 135)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.black.opacity(0.08), lineWidth: 0.5))
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 4) {
+                bubble("u coming??")
+                bubble("dress code: claws out")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5.5)
+        .objectCard(Self.size)
+    }
+
+    private func bubble(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.primary.opacity(0.08)))
     }
 }
 
@@ -713,15 +731,15 @@ private struct VideoCall: View {
                     ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
                     Spacer()
                 }
-                Text("Weekly sync").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+                Text("All hands (and claws)").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
             }
             .padding(.horizontal, 10)
             .frame(height: 22)
             HStack(alignment: .top, spacing: 6) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Thanks, crew!").font(.system(size: 15, weight: .bold)).foregroundStyle(.black.opacity(0.88))
+                    Text("Don’t be shellfish.").font(.system(size: 14, weight: .bold)).foregroundStyle(.black.opacity(0.88))
                     Spacer(minLength: 0)
-                    Text("Questions?").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
+                    Text("Questions, ideas, gossip:").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
                     Text(verbatim: "cora@example.com").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
                 }
                 .padding(.horizontal, 12)
@@ -789,13 +807,13 @@ private struct TidePoster: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(nsImage: QRPicture.image(for: "https://example.com/tides", size: 84))
+            Image(nsImage: QRPicture.image(for: "https://example.com/menu", size: 84))
                 .interpolation(.none)
-            VStack(alignment: .leading, spacing: 4) {
-                Image(systemName: "water.waves").font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.16, green: 0.50, blue: 0.68))
-                Text("Tide times").font(.system(size: 14, weight: .semibold))
-                Text("Scan for today’s\nhigh and low water").font(.system(size: 11)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("TABLE 7").font(.system(size: 9, weight: .bold)).kerning(1.2).foregroundStyle(coral)
+                Text("The Salty Pier").font(.system(size: 16, weight: .semibold, design: .serif))
+                Text("Scan for the menu").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("Proudly crab-free").font(.system(size: 10, weight: .medium).italic()).foregroundStyle(.tertiary).padding(.top, 4)
             }
             Spacer(minLength: 0)
         }
