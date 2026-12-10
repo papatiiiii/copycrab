@@ -449,7 +449,11 @@ private struct Example {
     let message: String
     var tip: String? = nil
     var action: String? = nil
+    /// How Crabby takes this catch, once the box is let go.
+    var reaction: Reaction = .proud
 }
+
+private enum Reaction { case proud, dance, whoa, nod, read }
 
 /// The welcome film: Crabby says hi, then pinches a photo, a table, a ticket, a business card, a QR code
 /// and some code in turn, each with the notice it really gets. On a loop.
@@ -469,18 +473,18 @@ private struct IntroScene: View {
 
     private var examples: [Example] {
         [
-            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 31, y: 39), to: CGPoint(x: 127, y: 92),
-                    message: "Pinched 3 words", tip: "Read straight off a photo"),
             Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
-                    message: "Pinched a table", tip: "3 × 4 · pastes into cells"),
+                    message: "Pinched a table", tip: "3 × 4 · pastes into cells", reaction: .proud),
             Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
-                    message: "Pinched a date", action: "Add to Calendar"),
+                    message: "Pinched a date", action: "Add to Calendar", reaction: .dance),
             Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 15, y: 94), to: CGPoint(x: 137, y: 112),
-                    message: "Pinched an email address", tip: "Right off a screen share", action: "Email"),
+                    message: "Pinched an email address", tip: "Right off a screen share", action: "Email", reaction: .whoa),
             Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
-                    message: "Pinched a QR code", tip: "example.com/menu", action: "Open"),
+                    message: "Pinched a QR code", tip: "example.com/menu", action: "Open", reaction: .whoa),
             Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 238, y: 104),
-                    message: "Pinched some code", tip: "4 lines of Swift"),
+                    message: "Pinched some code", tip: "4 lines of Swift", reaction: .nod),
+            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 31, y: 39), to: CGPoint(x: 127, y: 92),
+                    message: "Pinched 3 words", tip: "Read straight off a photo", reaction: .read),
         ]
     }
 
@@ -522,8 +526,13 @@ private struct IntroScene: View {
         let corner = lerp(start, end, drag)
         let tip = local < 0.7 ? lerp(previousEnd, start, approach) : corner
         let moving = (local > 0.1 && local < 0.6) || (local > 0.7 && local < 1.5)
-        var pose = CrabCursor.Pose(clawOpen: !released, eyes: released ? .happy : local < 0.7 ? .look(dx: -1, dy: -1) : .look(dx: 1, dy: 1))
+        // While dragging, the claw snips open and shut every 14 pt, like the real cursor.
+        let dragged = hypot(corner.x - start.x, corner.y - start.y)
+        let snipping = local >= 0.7 && !released
+        var pose = CrabCursor.Pose(clawOpen: snipping ? Int(dragged / 14) % 2 == 0 : !released,
+                                   eyes: local < 0.7 ? .look(dx: -1, dy: -1) : .look(dx: 1, dy: 1))
         pose.step = moving ? (Int(local * 10) % 2 == 0 ? 1 : 2) : 0
+        if released { react(&pose, example.reaction, since: local - 1.6) }
 
         return AnyView(ZStack(alignment: .topLeading) {
             example.object
@@ -551,6 +560,31 @@ private struct IntroScene: View {
             CursorCrab(pose: pose, tip: tip)
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
+    }
+
+    /// Each catch gets its own little response: proud of a table, a dance for a party, a "whoa" at a link,
+    /// a knowing nod at code, and a careful read of a sign.
+    private func react(_ pose: inout CrabCursor.Pose, _ reaction: Reaction, since t: Double) {
+        pose.clawOpen = false
+        pose.eyes = .happy
+        switch reaction {
+        case .proud:
+            pose.hop = t < 0.25
+            pose.extra = t > 0.15 ? .scrap : .none
+        case .dance:
+            let beat = Int(t / 0.22) % 2 == 0
+            pose.hop = beat
+            pose.pawUp = !beat
+            pose.lean = beat ? -1 : 1
+        case .whoa:
+            if t < 0.55 { pose.eyes = .wide; pose.mouth = .open } else { pose.hop = t < 0.75 }
+        case .nod:
+            let n = Int(t / 0.2)
+            pose.eyes = n < 4 && n % 2 == 1 ? .look(dx: 0, dy: 1) : .happy
+            pose.hop = n < 4 && n % 2 == 0
+        case .read:
+            if t < 0.6 { pose.eyes = .look(dx: -1, dy: -1); pose.lean = -1 } else { pose.mouth = .open; pose.hop = t < 0.8 }
+        }
     }
 
     private func point(_ p: CGPoint, in example: Example) -> CGPoint {
