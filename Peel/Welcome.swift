@@ -843,8 +843,7 @@ private struct TidePoster: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(nsImage: QRPicture.image(for: "https://example.com/menu", size: 84))
-                .interpolation(.none)
+            QRPicture(for: "https://example.com/menu", size: 84)
             VStack(alignment: .leading, spacing: 3) {
                 Text("TABLE 7").font(.system(size: 9, weight: .bold)).kerning(1.2).foregroundStyle(coral)
                 Text("The Salty Pier").font(.system(size: 16, weight: .semibold, design: .serif))
@@ -896,18 +895,49 @@ private extension Text {
 }
 
 /// A QR code drawn with Core Image.
-private enum QRPicture {
-    static func image(for text: String, size: CGFloat) -> NSImage {
-        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return NSImage() }
+/// A QR code drawn as plain squares, worked out once: crisp at rest, and steady while the film fades and scales it
+/// (a bitmap redrawn every frame made the little blocks shimmer and shift).
+private struct QRPicture: View {
+    let size: CGFloat
+    private let modules: [[Bool]]
+
+    init(for text: String, size: CGFloat) {
+        self.size = size
+        modules = Self.cache[text] ?? Self.make(text)
+    }
+
+    var body: some View {
+        let n = modules.count
+        let cell = n > 0 ? floor(size / CGFloat(n)) : 1   // whole points per block, so every block is the same size
+        let side = cell * CGFloat(n)
+        Path { path in
+            for (y, row) in modules.enumerated() {
+                for (x, dark) in row.enumerated() where dark {
+                    path.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell))
+                }
+            }
+        }
+        .fill(.black)
+        .frame(width: side, height: side)
+        .background(.white)
+        .frame(width: size, height: size)
+        .background(.white)
+    }
+
+    @MainActor private static var cache: [String: [[Bool]]] = [:]
+
+    @MainActor private static func make(_ text: String) -> [[Bool]] {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return [] }
         filter.setValue(Data(text.utf8), forKey: "inputMessage")
         filter.setValue("M", forKey: "inputCorrectionLevel")
-        guard let output = filter.outputImage else { return NSImage() }
-        let scale = (size * 2) / output.extent.width
-        let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-        let rep = NSCIImageRep(ciImage: scaled)
-        let image = NSImage(size: NSSize(width: size, height: size))
-        image.addRepresentation(rep)
-        return image
+        guard let output = filter.outputImage,
+              let cg = CIContext().createCGImage(output, from: output.extent) else { return [] }
+        let rep = NSBitmapImageRep(cgImage: cg)
+        let grid = (0..<rep.pixelsHigh).map { y in
+            (0..<rep.pixelsWide).map { x in (rep.colorAt(x: x, y: y)?.brightnessComponent ?? 1) < 0.5 }
+        }
+        cache[text] = grid
+        return grid
     }
 }
 
