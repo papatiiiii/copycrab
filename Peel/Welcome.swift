@@ -274,12 +274,13 @@ private extension AnyTransition {
 private struct StepLayout<Scene: View, Controls: View>: View {
     let title: String
     let subtitle: String
+    var stageHeight: CGFloat = stageSize.height
     @ViewBuilder var scene: Scene
     @ViewBuilder var controls: Controls
 
     var body: some View {
         VStack(spacing: 0) {
-            Stage { scene }
+            Stage(height: stageHeight) { scene }
             VStack(spacing: 7) {
                 Text(title)
                     .font(.system(size: 22, weight: .semibold))
@@ -303,6 +304,7 @@ private struct StepLayout<Scene: View, Controls: View>: View {
 
 /// The rounded panel the pictures sit on: a faint dot grid, like a design canvas.
 private struct Stage<Content: View>: View {
+    var height: CGFloat = stageSize.height
     @ViewBuilder var content: Content
     @Environment(\.colorScheme) private var colorScheme
 
@@ -324,7 +326,7 @@ private struct Stage<Content: View>: View {
             }
             content
         }
-        .frame(width: stageSize.width, height: stageSize.height)
+        .frame(width: stageSize.width, height: height)
         .clipShape(shape)
         .overlay(shape.strokeBorder(.primary.opacity(0.07), lineWidth: 0.5))
     }
@@ -420,17 +422,19 @@ private struct IntroStep: View {
                    subtitle: "Pinch the text off anything on your screen.\nCrabby knows a table, a date, a link or code when it sees one.") {
             IntroScene()
         } controls: {
-            HStack(spacing: 6) {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Text("Private by design. Everything is read on your Mac, never uploaded.")
-                    .foregroundStyle(.secondary)
-            }
-            .font(.system(size: 11.5))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(Capsule().fill(.primary.opacity(0.045)))
+            Label("Private by design: it all stays on your Mac.", systemImage: "lock.fill")
+                .font(.system(size: 11.5))
+                .foregroundStyle(.tertiary)
+                .labelStyle(QuietLabel())
+        }
+    }
+}
+
+private struct QuietLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 9.5, weight: .semibold))
+            configuration.title
         }
     }
 }
@@ -453,19 +457,22 @@ private struct IntroScene: View {
     private let hello = 1.8
     private let each = 3.4
 
+    /// Every object is centred on the stage and sits on the same line, so the film doesn't jump about.
+    private static func at(_ size: CGSize) -> CGPoint { CGPoint(x: (stageSize.width - size.width) / 2, y: 152 - size.height) }
+
     private var examples: [Example] {
         [
-            Example(object: AnyView(Polaroid()), origin: CGPoint(x: 116, y: 10), from: CGPoint(x: 16, y: 34), to: CGPoint(x: 148, y: 94),
-                    message: "Pinched 4 words", tip: "Read straight off a photo"),
-            Example(object: AnyView(Sheet()), origin: CGPoint(x: 101, y: 18), from: CGPoint(x: -4, y: -4), to: CGPoint(x: 274, y: 116),
+            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 26, y: 30), to: CGPoint(x: 142, y: 84),
+                    message: "Pinched 3 words", tip: "Read straight off a photo"),
+            Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
                     message: "Pinched a table", tip: "3 × 4 · pastes into cells"),
-            Example(object: AnyView(Ticket()), origin: CGPoint(x: 91, y: 26), from: CGPoint(x: 92, y: 12), to: CGPoint(x: 284, y: 90),
+            Example(object: AnyView(Ticket()), origin: Self.at(Ticket.size), from: CGPoint(x: 80, y: 22), to: CGPoint(x: 262, y: 94),
                     message: "Pinched a date", action: "Add to Calendar"),
-            Example(object: AnyView(BusinessCard()), origin: CGPoint(x: 106, y: 16), from: CGPoint(x: 12, y: 96), to: CGPoint(x: 176, y: 118),
+            Example(object: AnyView(BusinessCard()), origin: Self.at(BusinessCard.size), from: CGPoint(x: 10, y: 80), to: CGPoint(x: 142, y: 106),
                     message: "Pinched an email address", action: "Email"),
-            Example(object: AnyView(TidePoster()), origin: CGPoint(x: 126, y: 14), from: CGPoint(x: 8, y: 10), to: CGPoint(x: 112, y: 120),
+            Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 116, y: 116),
                     message: "Pinched a QR code", tip: "example.com/tides", action: "Open"),
-            Example(object: AnyView(CodeEditor()), origin: CGPoint(x: 86, y: 14), from: CGPoint(x: 26, y: 28), to: CGPoint(x: 292, y: 116),
+            Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 238, y: 104),
                     message: "Pinched some code", tip: "4 lines of Swift"),
         ]
     }
@@ -529,7 +536,7 @@ private struct IntroScene: View {
 
             MiniNotice(message: example.message, tip: example.tip, action: example.action)
                 .frame(width: stageSize.width)
-                .offset(y: 174 + (1 - notice) * 8)
+                .offset(y: 168 + (1 - notice) * 8)
                 .opacity(notice)
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
@@ -542,52 +549,60 @@ private struct IntroScene: View {
 
 // MARK: The things Crabby pinches in the film
 
-/// A holiday snap: a beach shack's sign, by the sea.
+/// Shared look for the film's objects: one corner radius, one soft shadow.
+private extension View {
+    func objectShadow() -> some View {
+        shadow(color: .black.opacity(0.10), radius: 12, y: 6)
+            .shadow(color: .black.opacity(0.06), radius: 1, y: 0.5)
+    }
+}
+
+/// A holiday snap: a beach with a sign that says, a little rudely, NO CRABS ALLOWED.
 private struct Polaroid: View {
+    static let size = CGSize(width: 232, height: 148)
+
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                LinearGradient(colors: [Color(red: 1.0, green: 0.80, blue: 0.62), Color(red: 0.99, green: 0.62, blue: 0.55)],
+                LinearGradient(colors: [Color(red: 1.0, green: 0.83, blue: 0.66), Color(red: 0.99, green: 0.66, blue: 0.58)],
                                startPoint: .top, endPoint: .bottom)
-                Circle().fill(Color(red: 1, green: 0.93, blue: 0.7)).frame(width: 34).offset(x: 72, y: -26)
-                // Sea and sand.
+                Circle().fill(Color(red: 1, green: 0.95, blue: 0.76)).frame(width: 30).offset(x: 70, y: -24)
                 VStack(spacing: 0) {
                     Spacer()
-                    Wave().fill(Color(red: 0.24, green: 0.55, blue: 0.70)).frame(height: 34)
-                    Rectangle().fill(Color(red: 0.96, green: 0.86, blue: 0.68)).frame(height: 22)
+                    Wave().fill(Color(red: 0.27, green: 0.57, blue: 0.71)).frame(height: 30)
+                    Rectangle().fill(Color(red: 0.97, green: 0.88, blue: 0.71)).frame(height: 20)
                 }
-                // The shack's sign on its post.
                 VStack(spacing: 0) {
-                    VStack(spacing: 1) {
-                        Text("FRESH CRAB").font(.system(size: 14, weight: .black)).kerning(0.6)
-                        Text("open daily").font(.system(size: 10, weight: .semibold, design: .serif)).italic()
+                    VStack(spacing: 0) {
+                        Text("NO CRABS").font(.system(size: 13, weight: .black)).kerning(0.8)
+                        Text("ALLOWED").font(.system(size: 9, weight: .bold)).kerning(2.2)
                     }
                     .foregroundStyle(Color(red: 1, green: 0.96, blue: 0.88))
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 11)
                     .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.47, green: 0.29, blue: 0.20)))
-                    Rectangle().fill(Color(red: 0.40, green: 0.25, blue: 0.17)).frame(width: 5, height: 26)
+                    .background(RoundedRectangle(cornerRadius: 3).fill(Color(red: 0.45, green: 0.28, blue: 0.20)))
+                    Rectangle().fill(Color(red: 0.38, green: 0.24, blue: 0.17)).frame(width: 4, height: 30)
                 }
-                .offset(x: -36, y: 8)
+                .offset(x: -30, y: 6)
             }
-            .frame(width: 224, height: 118)
+            .frame(width: 216, height: 112)
             .clipped()
             Spacer(minLength: 0)
         }
         .padding(8)
-        .frame(width: 240, height: 152)
-        .background(RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.99)))
-        .shadow(color: .black.opacity(0.14), radius: 10, y: 5)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.995)))
+        .objectShadow()
         .rotationEffect(.degrees(-2))
     }
 
     private struct Wave: Shape {
         func path(in rect: CGRect) -> Path {
             var p = Path()
-            p.move(to: CGPoint(x: 0, y: 8))
+            p.move(to: CGPoint(x: 0, y: 7))
             let w = rect.width / 6
             for i in 0..<6 {
-                p.addQuadCurve(to: CGPoint(x: CGFloat(i + 1) * w, y: 8), control: CGPoint(x: (CGFloat(i) + 0.5) * w, y: i % 2 == 0 ? 0 : 16))
+                p.addQuadCurve(to: CGPoint(x: CGFloat(i + 1) * w, y: 7), control: CGPoint(x: (CGFloat(i) + 0.5) * w, y: i % 2 == 0 ? 0 : 14))
             }
             p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
             p.addLine(to: CGPoint(x: 0, y: rect.maxY))
@@ -597,140 +612,177 @@ private struct Polaroid: View {
     }
 }
 
-/// A little spreadsheet: crabs, legs and pace.
+/// A spreadsheet with column letters and row numbers. Every crab walks sideways; one of them snips a lot.
 private struct Sheet: View {
-    private let rows = [["Crab", "Legs", "Pace"], ["Hermit", "10", "Slow"], ["Fiddler", "10", "Quick"], ["Coconut", "10", "Steady"]]
+    static let size = CGSize(width: 270, height: 124)
+    private let rows = [["Crab", "Walks", "Snips a day"], ["Hermit", "Sideways", "12"], ["Fiddler", "Sideways", "40"], ["Crabby", "Sideways", "1,204"]]
+    private let widths: [CGFloat] = [80, 80, 92]
+    private let line = Color.primary.opacity(0.08)
 
     var body: some View {
         VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Color.clear.frame(width: 18)
+                ForEach(0..<3) { c in
+                    Text(["A", "B", "C"][c]).frame(width: widths[c])
+                }
+            }
+            .font(.system(size: 9, weight: .medium))
+            .foregroundStyle(.tertiary)
+            .frame(height: 16)
+            .background(Color.primary.opacity(0.04))
             ForEach(rows.indices, id: \.self) { r in
                 HStack(spacing: 0) {
-                    ForEach(rows[r].indices, id: \.self) { c in
+                    Text("\(r + 1)")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 18, height: 26)
+                        .background(Color.primary.opacity(0.04))
+                    ForEach(0..<3) { c in
                         Text(rows[r][c])
                             .font(.system(size: 11.5, weight: r == 0 ? .semibold : .regular))
-                            .foregroundStyle(r == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                            .frame(width: c == 0 ? 110 : 80, height: 28, alignment: .leading)
-                            .padding(.leading, 10)
-                            .overlay(alignment: .trailing) { if c < 2 { Rectangle().fill(.primary.opacity(0.08)).frame(width: 0.5) } }
+                            .monospacedDigit()
+                            .frame(width: widths[c] - 16, height: 26, alignment: c == 2 ? .trailing : .leading)
+                            .padding(.horizontal, 8)
+                            .overlay(alignment: .leading) { Rectangle().fill(line).frame(width: 0.5) }
                     }
                 }
-                .background(r == 0 ? Color(red: 0.2, green: 0.6, blue: 0.35).opacity(0.1) : .clear)
-                .overlay(alignment: .bottom) { if r < 3 { Rectangle().fill(.primary.opacity(0.08)).frame(height: 0.5) } }
+                .overlay(alignment: .top) { Rectangle().fill(line).frame(height: 0.5) }
+                .background(r == 3 ? coral.opacity(0.08) : .clear)
             }
         }
-        .frame(width: 270, height: 112, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .background(Color(nsColor: .textBackgroundColor))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
+        .objectShadow()
     }
 }
 
-/// An event ticket with a coral stub.
+/// A ticket for a seaside disco, with a coral stub and notches where it tears off.
 private struct Ticket: View {
+    static let size = CGSize(width: 270, height: 110)
+
     var body: some View {
         HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                Text("SAT").font(.system(size: 10, weight: .bold)).kerning(1)
-                Text("14").font(.system(size: 26, weight: .bold, design: .rounded))
-                Text("JUNE").font(.system(size: 10, weight: .bold)).kerning(1)
+            VStack(spacing: -1) {
+                Text("SAT").font(.system(size: 9.5, weight: .bold)).kerning(1.2)
+                Text("14").font(.system(size: 28, weight: .bold, design: .rounded))
+                Text("JUN").font(.system(size: 9.5, weight: .bold)).kerning(1.2)
             }
             .foregroundStyle(.white)
-            .frame(width: 78)
+            .frame(width: 68)
             .frame(maxHeight: .infinity)
             .background(coral)
-            Line().stroke(.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(width: 1)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Beach clean-up").font(.system(size: 15, weight: .semibold))
-                Text("Saturday 14 June, 10 am").font(.system(size: 12))
-                Text("Meet by the lifeguard hut").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("LOW TIDE DISCO").font(.system(size: 9.5, weight: .bold)).kerning(1).foregroundStyle(coral)
+                Text("Saturday 14 June, 9 pm").font(.system(size: 14, weight: .semibold))
+                Text("Pier 3 · claws in the air").font(.system(size: 11)).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 16)
+            .padding(.leading, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(width: 290, height: 100)
+        .frame(width: Self.size.width, height: Self.size.height)
         .background(Color(nsColor: .textBackgroundColor))
+        // Two half-circle notches where the stub tears off.
+        .mask {
+            Rectangle().overlay {
+                VStack {
+                    Circle().frame(width: 12, height: 12).offset(y: -6)
+                    Spacer()
+                    Circle().frame(width: 12, height: 12).offset(y: 6)
+                }
+                .offset(x: -Self.size.width / 2 + 68)
+                .blendMode(.destinationOut)
+            }
+            .compositingGroup()
+        }
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .shadow(color: .black.opacity(0.1), radius: 10, y: 5)
-    }
-
-    private struct Line: Shape {
-        func path(in rect: CGRect) -> Path { Path { p in p.move(to: CGPoint(x: rect.midX, y: 0)); p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) } }
+        .objectShadow()
     }
 }
 
-/// A business card on cream card stock.
+/// A business card on cream stock, for the crab in charge.
 private struct BusinessCard: View {
+    static let size = CGSize(width: 256, height: 116)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Cora Pincher").font(.system(size: 15, weight: .semibold, design: .serif))
-                    Text("Head of Snips").font(.system(size: 11)).foregroundStyle(.black.opacity(0.55))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Cora Pincher").font(.system(size: 16, weight: .semibold, design: .serif))
+                    Text("Chief Claw Officer").font(.system(size: 10.5, weight: .medium)).kerning(0.3).foregroundStyle(.black.opacity(0.5))
                 }
                 Spacer()
-                Image(nsImage: CrabCursor.badge(CrabCursor.Pose(clawOpen: true, eyes: .happy), height: 22))
+                Circle().fill(coral).frame(width: 10, height: 10).padding(.top, 5)
             }
             Spacer()
             Text(verbatim: "cora@example.com").font(.system(size: 12, weight: .medium))
-            Text("Shell Street 12, Harbourside").font(.system(size: 10)).foregroundStyle(.black.opacity(0.5))
         }
         .foregroundStyle(.black.opacity(0.85))
-        .padding(14)
-        .frame(width: 260, height: 136)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color(red: 0.99, green: 0.96, blue: 0.90)))
-        .shadow(color: .black.opacity(0.13), radius: 10, y: 5)
+        .padding(16)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(RoundedRectangle(cornerRadius: 5).fill(Color(red: 0.99, green: 0.965, blue: 0.92)))
+        .objectShadow()
         .rotationEffect(.degrees(1))
     }
 }
 
-/// A seaside poster with a (real) QR code.
+/// A harbour poster with a working QR code.
 private struct TidePoster: View {
+    static let size = CGSize(width: 260, height: 124)
+
     var body: some View {
-        HStack(spacing: 14) {
-            Image(nsImage: QRPicture.image(for: "https://example.com/tides", size: 92))
+        HStack(spacing: 16) {
+            Image(nsImage: QRPicture.image(for: "https://example.com/tides", size: 88))
                 .interpolation(.none)
-                .padding(6)
-                .background(RoundedRectangle(cornerRadius: 6).fill(.white))
-            VStack(alignment: .leading, spacing: 3) {
-                Text("TIDE TIMES").font(.system(size: 11, weight: .heavy)).kerning(1)
-                Text("Scan for today’s\nhigh and low").font(.system(size: 11)).opacity(0.85)
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.white))
+            VStack(alignment: .leading, spacing: 4) {
+                Text("TIDE TIMES").font(.system(size: 10, weight: .heavy)).kerning(1.4).opacity(0.7)
+                Text("When can\nwe go out?").font(.system(size: 15, weight: .semibold))
             }
             .foregroundStyle(.white)
+            Spacer(minLength: 0)
         }
-        .padding(12)
-        .frame(width: 236, height: 128, alignment: .leading)
+        .padding(10)
+        .frame(width: Self.size.width, height: Self.size.height)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.45, blue: 0.62), Color(red: 0.10, green: 0.30, blue: 0.47)], startPoint: .top, endPoint: .bottom)))
-        .shadow(color: .black.opacity(0.14), radius: 10, y: 5)
+            .fill(LinearGradient(colors: [Color(red: 0.18, green: 0.47, blue: 0.64), Color(red: 0.11, green: 0.31, blue: 0.48)], startPoint: .top, endPoint: .bottom)))
+        .objectShadow()
     }
 }
 
-/// A dark code editor with a few coloured lines of Swift.
+/// A dark code editor with line numbers and a few coloured lines of Swift.
 private struct CodeEditor: View {
+    static let size = CGSize(width: 270, height: 120)
+
     var body: some View {
-        let keyword = Color(red: 0.99, green: 0.37, blue: 0.64), type = Color(red: 0.42, green: 0.78, blue: 0.93)
-        let plain = Color(white: 0.88), call = Color(red: 0.63, green: 0.86, blue: 0.55)
+        let keyword = Color(red: 0.99, green: 0.42, blue: 0.66), type = Color(red: 0.45, green: 0.80, blue: 0.95)
+        let plain = Color(white: 0.9), call = Color(red: 0.66, green: 0.88, blue: 0.58), gutter = Color(white: 0.4)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) {
-                ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.18)).frame(width: 7, height: 7) }
+                ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
             }
             .padding(.leading, 10)
             .frame(height: 22)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(keyword: "func ", keyword) + Text("pinch").foregroundColor(call) + Text("(_ text: ").foregroundColor(plain) + Text("String").foregroundColor(type) + Text(") {").foregroundColor(plain)
-                Text("    ") + Text(keyword: "let ", keyword) + Text("tidy = text.").foregroundColor(plain) + Text("trimmed").foregroundColor(call) + Text("()").foregroundColor(plain)
-                Text("    clipboard.").foregroundColor(plain) + Text("copy").foregroundColor(call) + Text("(tidy)").foregroundColor(plain)
-                Text("}").foregroundColor(plain)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .trailing, spacing: 4) { ForEach(1..<5) { Text("\($0)") } }.foregroundStyle(gutter)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(keyword: "func ", keyword) + Text("pinch").foregroundColor(call) + Text("(_ text: ").foregroundColor(plain) + Text("String").foregroundColor(type) + Text(") {").foregroundColor(plain)
+                    Text("  clipboard.").foregroundColor(plain) + Text("copy").foregroundColor(call) + Text("(text)").foregroundColor(plain)
+                    Text("  crabby.mood = ").foregroundColor(plain) + Text(".delighted").foregroundColor(type)
+                    Text("}").foregroundColor(plain)
+                }
             }
             .font(.system(size: 11, design: .monospaced))
-            .padding(.leading, 30)
+            .padding(.leading, 12)
             .padding(.top, 8)
             Spacer(minLength: 0)
         }
-        .frame(width: 300, height: 130, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(red: 0.12, green: 0.12, blue: 0.15)))
-        .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(red: 0.13, green: 0.13, blue: 0.16)))
+        .objectShadow()
     }
 }
 
@@ -851,21 +903,37 @@ private struct PermissionScene: View {
             // Crabby as the pointer, its claw resting by the switch. Once it's on, a click of the claw and a smile.
             TimelineView(.animation(minimumInterval: 1 / 30, paused: CrabCursor.reduceMotion)) { context in
                 let t = CrabCursor.reduceMotion ? 1 : context.date.timeIntervalSince(since)
-                CursorCrab(pose: crab(t), tip: CGPoint(x: 357, y: 131 + (isOn ? 0 : sin(t * 2.2) * 1.2)), scale: 1.45)
+                CursorCrab(pose: crab(t), tip: CGPoint(x: 357, y: 131 + (isOn ? 0 : sin(t * 1.6) * 1.0)), scale: 1.45)
             }
             .onChange(of: isOn) { _, _ in since = .now }
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading)
     }
 
+    /// Off: Crabby can't see, eyes shut, waiting by the switch. On: the eyes pop open, a happy look,
+    /// then it looks around at everything it can see now, and gives a little snip-snip.
     private func crab(_ t: Double) -> CrabCursor.Pose {
-        if isOn {
-            let clicking = t < 0.18
-            return CrabCursor.Pose(clawOpen: !clicking, eyes: t < 0.18 ? .look(dx: -1, dy: -1) : .happy)
-        }
         var pose = CrabCursor.Pose(clawOpen: true, eyes: .look(dx: -1, dy: -1))
-        let cycle = t.truncatingRemainder(dividingBy: 4.5)
-        if cycle > 3.2 && cycle < 3.33 { pose.eyes = .blink }
+        guard isOn else {
+            pose.eyes = .sleepy
+            pose.mouth = .flat
+            return pose
+        }
+        if t < 0.4 { pose.eyes = .wide; pose.mouth = .open; return pose }
+        if t < 1.4 { pose.eyes = .happy; pose.hop = t < 0.7; return pose }
+        let cycle = (t - 1.4).truncatingRemainder(dividingBy: 5.6)
+        switch cycle {
+        case ..<0.9: pose.eyes = .look(dx: -1, dy: 0)
+        case ..<1.8: pose.eyes = .look(dx: 1, dy: -1)
+        case ..<2.7: pose.eyes = .look(dx: 0, dy: 0)
+        case ..<2.82: pose.eyes = .blink
+        case ..<3.6: pose.eyes = .look(dx: 0, dy: 0)
+        case ..<4.4:
+            // Snip snip.
+            pose.eyes = .happy
+            pose.clawOpen = !((cycle > 3.7 && cycle < 3.85) || (cycle > 4.0 && cycle < 4.15))
+        default: pose.eyes = .look(dx: -1, dy: -1)
+        }
         return pose
     }
 
@@ -909,11 +977,11 @@ private struct TryItStep: View {
     private var subtitle: String {
         if model.missed && !done { return "No text in that box. Drag right over one of the cards." }
         if done { return "It’s on your clipboard. Try another card, or one of these tricks:" }
-        return "Press \(shortcut.current.display) and drag over any card.\nCrabby treats each one differently."
+        return "Press your shortcut, then drag over any card.\nCrabby treats each one differently."
     }
 
     var body: some View {
-        StepLayout(title: done ? "Nicely pinched" : "Try a pinch", subtitle: subtitle) {
+        StepLayout(title: done ? "Nicely pinched" : "Try a pinch", subtitle: subtitle, stageHeight: 196) {
             TryScene()
         } controls: {
             if done {
@@ -927,12 +995,12 @@ private struct TryItStep: View {
             } else {
                 VStack(spacing: 9) {
                     if changing {
-                        ShortcutRecorder().frame(height: 32)
+                        ShortcutRecorder().frame(height: 44)
                     } else {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 7) {
                             ForEach(Array(keycaps.enumerated()), id: \.offset) { _, key in Keycap(key) }
                         }
-                        .frame(height: 32)
+                        .frame(height: 44)
                         .accessibilityElement()
                         .accessibilityLabel("Shortcut \(shortcut.current.display)")
                     }
@@ -996,26 +1064,29 @@ private struct TryItStep: View {
     }
 }
 
-/// A key on a keyboard: a light cap with a slightly deeper bottom edge.
+/// A key on a keyboard: a softly lit cap standing on a darker edge.
 private struct Keycap: View {
     let label: String
     init(_ label: String) { self.label = label }
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let dark = colorScheme == .dark
         Text(label)
-            .font(.system(size: 14, weight: .medium))
+            .font(.system(size: 19, weight: .medium))
             .foregroundStyle(.primary.opacity(0.85))
-            .frame(minWidth: 32, minHeight: 30)
-            .padding(.horizontal, label.count > 1 ? 8 : 0)
+            .frame(minWidth: 44, minHeight: 40)
+            .padding(.horizontal, label.count > 1 ? 10 : 0)
             .background {
                 ZStack {
-                    // The bottom edge, peeking out under the cap.
-                    shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.25 : 0.16)).offset(y: 1.5)
-                    shape.fill(Color(nsColor: colorScheme == .dark ? .controlColor : .white))
+                    shape.fill(Color.black.opacity(dark ? 0.5 : 0.13)).offset(y: 2.5)
+                    shape.fill(LinearGradient(colors: dark ? [Color(white: 0.30), Color(white: 0.24)] : [.white, Color(white: 0.965)],
+                                              startPoint: .top, endPoint: .bottom))
+                    shape.strokeBorder(Color.black.opacity(dark ? 0.4 : 0.09), lineWidth: 0.5)
                 }
             }
+            .padding(.bottom, 2.5)
     }
 }
 
@@ -1023,7 +1094,7 @@ private struct Keycap: View {
 private struct TryScene: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+            Grid(horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow {
                     Card {
                         VStack(alignment: .leading, spacing: 3) {
@@ -1057,10 +1128,10 @@ private struct TryScene: View {
                     }
                 }
             }
-            .offset(x: 46, y: 18)
+            .offset(x: 46, y: 17)
 
         }
-        .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading)
+        .frame(width: stageSize.width, height: 196, alignment: .topLeading)
     }
 
     private struct Card<Content: View>: View {
@@ -1069,7 +1140,7 @@ private struct TryScene: View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
             content
                 .padding(.horizontal, 14)
-                .frame(width: 184, height: 92, alignment: .leading)
+                .frame(width: 184, height: 76, alignment: .leading)
                 .background(shape.fill(Color(nsColor: .textBackgroundColor)))
                 .overlay(shape.strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.07), radius: 10, y: 5)
