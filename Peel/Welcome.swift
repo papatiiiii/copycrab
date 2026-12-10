@@ -381,6 +381,7 @@ private struct MiniNotice: View {
     let message: String
     var tip: String? = nil
     var action: String? = nil
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -402,9 +403,9 @@ private struct MiniNotice: View {
         .padding(.leading, 8)
         .padding(.trailing, action == nil ? 13 : 7)
         .padding(.vertical, 7)
-        .background(shape.fill(.regularMaterial))
-        .overlay(shape.strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+        .background(shape.fill(colorScheme == .dark ? Color(white: 0.25) : .white))
+        .overlay(shape.strokeBorder(.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.5))
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.10), radius: 10, y: 4)
     }
 }
 
@@ -422,7 +423,7 @@ private struct IntroStep: View {
                    subtitle: "Pinch the text off anything on your screen.\nCrabby knows a table, a date, a link or code when it sees one.") {
             IntroScene()
         } controls: {
-            Label("Private by design: it all stays on your Mac.", systemImage: "lock.fill")
+            Label("Super private: nothing ever leaves your Mac.", systemImage: "lock.fill")
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .labelStyle(QuietLabel())
@@ -472,10 +473,10 @@ private struct IntroScene: View {
                     message: "Pinched 3 words", tip: "Read straight off a photo"),
             Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
                     message: "Pinched a table", tip: "3 × 4 · pastes into cells"),
-            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 13, y: 51), to: CGPoint(x: 83, y: 63),
+            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 25, y: 89), to: CGPoint(x: 140, y: 109),
                     message: "Pinched a date", action: "Add to Calendar"),
-            Example(object: AnyView(BusinessCard()), origin: Self.at(BusinessCard.size), from: CGPoint(x: 52, y: 80), to: CGPoint(x: 172, y: 100),
-                    message: "Pinched an email address", action: "Email"),
+            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 15, y: 94), to: CGPoint(x: 137, y: 112),
+                    message: "Pinched an email address", tip: "Right off a screen share", action: "Email"),
             Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
                     message: "Pinched a QR code", tip: "example.com/tides", action: "Open"),
             Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 238, y: 104),
@@ -497,7 +498,9 @@ private struct IntroScene: View {
         if elapsed < hello {
             let wave = Int(elapsed / 0.3) % 2 == 0
             return AnyView(ZStack(alignment: .topLeading) {
-                CursorCrab(pose: CrabCursor.Pose(clawOpen: true, eyes: .happy, pawUp: wave, extra: .hi), tip: greeting, scale: 1.7)
+                let settle = ease((elapsed - (hello - 0.45)) / 0.45)
+                CursorCrab(pose: CrabCursor.Pose(clawOpen: true, eyes: .happy, pawUp: wave && settle == 0, extra: settle > 0.3 ? .none : .hi),
+                           tip: greeting, scale: 1.7 - 0.7 * settle)
                     .opacity(ease(elapsed / 0.3))
             }
             .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
@@ -509,7 +512,8 @@ private struct IntroScene: View {
         let before = examples[(index + examples.count - 1) % examples.count]
         let previousEnd = t < each ? greeting : point(before.to, in: before)
 
-        let shown = ease(local / 0.3) * (1 - ease((local - 3.05) / 0.35))
+        let first = t < each
+        let shown = ease(local / (first ? 0.6 : 0.3)) * (1 - ease((local - 3.05) / 0.35))
         let approach = ease((local - 0.1) / 0.5)
         let drag = ease((local - 0.7) / 0.8)
         let released = local >= 1.6
@@ -526,6 +530,7 @@ private struct IntroScene: View {
                 .offset(x: example.origin.x, y: example.origin.y)
                 .opacity(shown)
                 .scaleEffect(0.97 + 0.03 * shown)
+                .offset(y: first ? (1 - shown) * 6 : 0)
 
             if local > 0.7 && local < 3.1 {
                 let rect = CGRect(x: min(start.x, corner.x), y: min(start.y, corner.y),
@@ -651,9 +656,9 @@ private extension View {
     }
 }
 
-/// A party poster: Crabby pinches the date line off the print.
+/// A wide party flyer: Crabby pinches the date line off the print.
 private struct Poster: View {
-    static let size = CGSize(width: 96, height: 144)
+    static let size = CGSize(width: 270, height: 120)
 
     var body: some View {
         Image("WelcomePoster")
@@ -694,6 +699,58 @@ private struct Ticket: View {
         }
         .padding(.horizontal, 18)
         .objectCard(Self.size)
+    }
+}
+
+/// A video call with a shared slide: the email is in a picture of a screen, so normal copy can't reach it.
+private struct VideoCall: View {
+    static let size = CGSize(width: 270, height: 126)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                HStack(spacing: 5) {
+                    ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
+                    Spacer()
+                }
+                Text("Weekly sync").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 22)
+            HStack(alignment: .top, spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Thanks, crew!").font(.system(size: 15, weight: .bold)).foregroundStyle(.black.opacity(0.88))
+                    Spacer(minLength: 0)
+                    Text("Questions?").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
+                    Text(verbatim: "cora@example.com").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(width: 192, height: 96, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(white: 0.98)))
+                VStack(spacing: 6) {
+                    tile("CP", coral)
+                    tile("HM", Color(red: 0.30, green: 0.52, blue: 0.86))
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(Color(white: 0.13))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5))
+        .objectShadow()
+    }
+
+    private func tile(_ initials: String, _ color: Color) -> some View {
+        Text(initials)
+            .font(.system(size: 9, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(color))
+            .frame(width: 56, height: 45)
+            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(white: 0.21)))
     }
 }
 
@@ -1073,8 +1130,8 @@ private struct Keycap: View {
             .frame(minWidth: 44, minHeight: 40)
             .padding(.horizontal, label.count > 1 ? 10 : 0)
             .background(shape.fill(dark ? Color(white: 0.27) : .white))
-            .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.25 : 0.14), lineWidth: 0.75))
-            .shadow(color: .black.opacity(dark ? 0.4 : 0.08), radius: 2, y: 1)
+            .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.25 : 0.12), lineWidth: 0.75))
+            .shadow(color: .black.opacity(dark ? 0.4 : 0.045), radius: 1.5, y: 0.5)
     }
 }
 
@@ -1092,8 +1149,8 @@ private struct TryScene: View {
                     }
                     Card {
                         HStack(spacing: 10) {
-                            Circle().fill(coral).frame(width: 26, height: 26)
-                                .overlay(Circle().strokeBorder(.black.opacity(0.1), lineWidth: 0.5))
+                            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(coral).frame(width: 28, height: 28)
+                                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.black.opacity(0.1), lineWidth: 0.5))
                             Text("#FF5C45").font(.system(size: 15, weight: .medium, design: .monospaced))
                         }
                     }
