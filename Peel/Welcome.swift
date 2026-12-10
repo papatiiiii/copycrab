@@ -1051,8 +1051,12 @@ private struct PermissionScene: View {
     private func crab(_ t: Double) -> CrabCursor.Pose {
         var pose = CrabCursor.Pose(clawOpen: true, eyes: .look(dx: -1, dy: -1))
         guard isOn else {
+            // Dozing, the same way Crabby naps in the app: sat down, heavy lids, z's drifting up.
+            let frame = Int(t / 0.55) % 4
             pose.eyes = .sleepy
             pose.mouth = .flat
+            pose.sitting = true
+            pose.extra = frame == 0 ? .none : .zzz(frame - 1)
             return pose
         }
         if t < 0.4 { pose.eyes = .wide; pose.mouth = .open; return pose }
