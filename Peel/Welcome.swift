@@ -233,16 +233,6 @@ struct WelcomeView: View {
                     .foregroundStyle(.tertiary)
                     .padding(.leading, 6)
             }
-            // With the permission sorted, the other bit of setup: ticked by default, next to the dots.
-            if model.step == 1 && model.canSee {
-                Toggle("Open at login", isOn: $model.openAtLogin)
-                    .toggleStyle(.checkbox)
-                    .controlSize(.small)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 6)
-                    .onAppear { model.offeredLogin = true }
-            }
             Spacer()
             secondaryButton
             primaryButton
@@ -998,9 +988,12 @@ private struct PermissionStep: View {
         } controls: {
             Group {
                 if model.canSee {
-                    Label("Screen Recording is on", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                        .font(.system(size: 12, weight: .medium))
+                    // The title and the switch already say it's on; the space goes to the other bit of setup.
+                    Toggle("Open Copycrab at login", isOn: $model.openAtLogin)
+                        .toggleStyle(.checkbox)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .onAppear { model.offeredLogin = true }
                 } else if model.waitingForSettings {
                     VStack(spacing: 6) {
                         HStack(spacing: 7) {
