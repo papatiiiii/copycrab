@@ -950,7 +950,7 @@ private struct PermissionStep: View {
         StepLayout(title: model.canSee ? "You’re all set" : "Let Crabby see your screen",
                    subtitle: model.canSee
                    ? "Thanks! It only ever looks inside the box you drag,\nand nothing ever leaves your Mac."
-                   : "Switch on Copycrab under Screen Recording.\nIt only ever looks inside the box you drag.") {
+                   : "Switch on Copycrab in System Settings,\nso Crabby can see what you pinch.") {
             PermissionScene(isOn: model.canSee)
         } controls: {
             Group {
@@ -972,9 +972,10 @@ private struct PermissionStep: View {
                     }
                     .font(.system(size: 11.5))
                 } else {
-                    Text("System Settings › Privacy & Security › Screen Recording")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.tertiary)
+                    Label("It only ever looks inside the box you drag.", systemImage: "eye")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .labelStyle(QuietLabel())
                 }
             }
             .transition(.opacity)
