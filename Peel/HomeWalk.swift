@@ -133,7 +133,7 @@ private struct HomeWalkView: View {
 /// and a straight arrow with a softened tip, pointing at the crab. Bubble and arrow are one shape, so it's seamless.
 private struct SpeechBubble: View {
     @Environment(\.colorScheme) private var colorScheme
-    static let arrow: CGFloat = 9
+    static let arrow: CGFloat = 6
 
     var body: some View {
         let shape = PopoverShape(arrow: Self.arrow)
@@ -153,14 +153,14 @@ private struct SpeechBubble: View {
         func path(in rect: CGRect) -> Path {
             let r: CGFloat = 10
             let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width - arrow, height: rect.height)
-            let mid = body.midY, half: CGFloat = 9
+            let mid = body.midY, half: CGFloat = 6
             var p = Path()
             p.move(to: CGPoint(x: body.minX + r, y: body.minY))
             p.addArc(tangent1End: CGPoint(x: body.maxX, y: body.minY), tangent2End: CGPoint(x: body.maxX, y: body.maxY), radius: r)
             // The arrow: straight sides, a slightly rounded tip, as on a native popover.
             p.addLine(to: CGPoint(x: body.maxX, y: mid - half))
-            p.addLine(to: CGPoint(x: rect.maxX - 1.6, y: mid - 1.6))
-            p.addQuadCurve(to: CGPoint(x: rect.maxX - 1.6, y: mid + 1.6), control: CGPoint(x: rect.maxX, y: mid))
+            p.addLine(to: CGPoint(x: rect.maxX - 1.2, y: mid - 1.2))
+            p.addQuadCurve(to: CGPoint(x: rect.maxX - 1.2, y: mid + 1.2), control: CGPoint(x: rect.maxX, y: mid))
             p.addLine(to: CGPoint(x: body.maxX, y: mid + half))
             p.addArc(tangent1End: CGPoint(x: body.maxX, y: body.maxY), tangent2End: CGPoint(x: body.minX, y: body.maxY), radius: r)
             p.addArc(tangent1End: CGPoint(x: body.minX, y: body.maxY), tangent2End: CGPoint(x: body.minX, y: body.minY), radius: r)
