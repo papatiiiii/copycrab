@@ -468,7 +468,7 @@ private struct IntroScene: View {
 
     private var examples: [Example] {
         [
-            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 46, y: 50), to: CGPoint(x: 146, y: 92),
+            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 31, y: 39), to: CGPoint(x: 127, y: 92),
                     message: "Pinched 3 words", tip: "Read straight off a photo"),
             Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
                     message: "Pinched a table", tip: "3 × 4 · pastes into cells"),
@@ -563,7 +563,7 @@ private extension View {
     }
 }
 
-/// A photo open in a window: a quiet beach, and an enamel sign that says, a little rudely, NO CRABS ALLOWED.
+/// A photo open in a window: a beach, an enamel sign that says NO CRABS ALLOWED, and a crab sneaking past it.
 private struct Polaroid: View {
     static let size = CGSize(width: 270, height: 136)
 
@@ -578,35 +578,10 @@ private struct Polaroid: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 22)
-            ZStack {
-                LinearGradient(colors: [Color(red: 0.80, green: 0.88, blue: 0.95), Color(red: 0.97, green: 0.91, blue: 0.86)],
-                               startPoint: .top, endPoint: .bottom)
-                VStack(spacing: 0) {
-                    Spacer()
-                    LinearGradient(colors: [Color(red: 0.45, green: 0.64, blue: 0.75), Color(red: 0.34, green: 0.54, blue: 0.67)],
-                                   startPoint: .top, endPoint: .bottom).frame(height: 30)
-                    Color(red: 0.94, green: 0.88, blue: 0.78).frame(height: 24)
-                }
-                // The sign on two thin posts.
-                VStack(spacing: 0) {
-                    VStack(spacing: 1) {
-                        Text("NO CRABS").font(.system(size: 12, weight: .heavy)).kerning(0.6)
-                        Text("ALLOWED").font(.system(size: 7.5, weight: .bold)).kerning(2)
-                    }
-                    .foregroundStyle(Color(red: 0.80, green: 0.16, blue: 0.14))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 3).fill(.white))
-                    .overlay(RoundedRectangle(cornerRadius: 3).inset(by: 2).strokeBorder(Color(red: 0.80, green: 0.16, blue: 0.14), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.15), radius: 1.5, y: 1)
-                    HStack(spacing: 44) {
-                        Rectangle().frame(width: 2.5, height: 26)
-                        Rectangle().frame(width: 2.5, height: 26)
-                    }
-                    .foregroundStyle(Color(white: 0.45))
-                }
-                .offset(x: -40, y: 4)
-            }
+            Image("WelcomeBeach")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fill)
             .frame(width: Self.size.width, height: Self.size.height - 22)
             .clipped()
         }
