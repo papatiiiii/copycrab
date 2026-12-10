@@ -17,7 +17,9 @@ enum SmartCatch {
         guard !text.isEmpty, text.count <= 160 else { return nil }
         if let colour = colour(in: text) { return colour }
         let flat = text.replacingOccurrences(of: "\n", with: ", ")
-        guard let match = mainMatch(in: flat) else { return nil }
+        // A short note with a date in it ("Lunch with Ana on 22 December at 12:30") is an event, even though
+        // the date is only half of it.
+        guard let match = mainMatch(in: flat) ?? (flat.count <= 80 ? dateMatch(in: flat) : nil) else { return nil }
         switch match.resultType {
         case .link:
             guard let url = match.url, url.scheme?.lowercased() == "mailto" else { return nil }
@@ -31,9 +33,9 @@ enum SmartCatch {
             return Catch(message: "Pinched an address", tip: shortAddress(match) ?? address, action: maps(address))
         case .date:
             guard let date = match.date else { return nil }
-            let rest = (flat as NSString).replacingCharacters(in: match.range, with: " ")
-                .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
-            return Catch(message: "Pinched a date", tip: describe(date, timed: hasTime(match, in: flat)),
+            let rest = eventTitle(flat, without: match.range)
+            let when = describe(date, timed: hasTime(match, in: flat))
+            return Catch(message: "Pinched a date", tip: rest.isEmpty ? when : rest + " · " + when,
                          action: calendar(date, duration: match.duration, timed: hasTime(match, in: flat), title: rest))
         default:
             return nil
@@ -52,8 +54,7 @@ enum SmartCatch {
         }
         if let date = matches.first(where: { $0.resultType == .date }), let when = date.date {
             // A short note ("Dinner with Sam on Friday at 7pm"): the rest of it names the event.
-            let rest = flat.count <= 80 ? (flat as NSString).replacingCharacters(in: date.range, with: " ")
-                .trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)) : ""
+            let rest = flat.count <= 80 ? eventTitle(flat, without: date.range) : ""
             return calendar(when, duration: date.duration, timed: hasTime(date, in: flat), title: rest)
         }
         return nil
@@ -78,6 +79,10 @@ enum SmartCatch {
             .flatMap { significant((text as NSString).substring(with: $0.range)) * 10 >= total * 6 ? $0 : nil }
     }
 
+    private static func dateMatch(in text: String) -> NSTextCheckingResult? {
+        detector?.matches(in: text, range: NSRange(text.startIndex..., in: text)).first { $0.resultType == .date }
+    }
+
     private static func significant(_ s: String) -> Int { s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.count }
 
     /// "#FF6B4A", "#f60" or "FF6B4A" on its own: the colour.
@@ -92,6 +97,21 @@ enum SmartCatch {
         let colour = NSColor(srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255,
                              blue: CGFloat(value & 0xFF) / 255, alpha: 1)
         return Catch(message: "Pinched a colour", tip: "#" + full.uppercased(), swatch: colour)
+    }
+
+    /// The words around the date, as the event's name: "Lunch with Ana on 22 December at 12:30" → "Lunch with Ana".
+    /// Little linking words left dangling where the date was ("on", "at", "from"…) go too.
+    static func eventTitle(_ text: String, without dateRange: NSRange) -> String {
+        let ns = text as NSString
+        let trim = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
+        let linking: Set<String> = ["on", "at", "from", "for", "by", "until", "till", "is", "starts", "the", "this", "next",
+                                    "op", "om", "van", "tot", "le", "am", "um", "el", "-", "–", "—", "@"]
+        var before = ns.substring(to: dateRange.location).split(separator: " ").map(String.init)
+        while let last = before.last, linking.contains(last.lowercased().trimmingCharacters(in: trim)) || last.trimmingCharacters(in: trim).isEmpty { before.removeLast() }
+        var after = ns.substring(from: NSMaxRange(dateRange)).split(separator: " ").map(String.init)
+        while let first = after.first, linking.contains(first.lowercased().trimmingCharacters(in: trim)) || first.trimmingCharacters(in: trim).isEmpty { after.removeFirst() }
+        let title = (before + after).joined(separator: " ").trimmingCharacters(in: trim)
+        return title.count > 60 ? String(title.prefix(59)) + "…" : title
     }
 
     private static func hasTime(_ match: NSTextCheckingResult, in text: String) -> Bool {
