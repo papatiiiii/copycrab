@@ -77,11 +77,18 @@ enum Welcome {
     }
 
     /// Called after every pinch: the try-it step celebrates (or nudges) if it's showing.
-    static func noticePinch(_ text: String?) {
+    static func noticePinch(_ text: String?, oneLine: Bool = false, secret: Bool = false) {
         guard let model, model.step == 2 else { return }
         withAnimation(.spring(duration: 0.4, bounce: 0.3)) {
-            model.pinched = text
-            model.missed = text == nil
+            // A trick only counts once the plain pinch has been done (its row isn't showing before that).
+            if text != nil, model.pinched != nil {
+                if oneLine { model.triedOneLine = true }
+                if secret { model.triedSecret = true }
+            }
+            if text != nil || model.pinched == nil {
+                model.pinched = text
+                model.missed = text == nil
+            }
         }
     }
 
@@ -117,6 +124,9 @@ final class WelcomeModel: ObservableObject {
     @Published var pinched: String?
     /// The try-it pinch found no text.
     @Published var missed = false
+    /// The two tricks on the try-it step, ticked once tried.
+    @Published var triedOneLine = false
+    @Published var triedSecret = false
 
     private var timer: Timer?
     private var activeObserver: Any?
@@ -449,7 +459,11 @@ private struct TryItStep: View {
                        ? "It’s on your clipboard: paste it anywhere with ⌘V. Crabby waits in your menu bar whenever you need it."
                        : "Press your shortcut, then drag a box over the card below.")
 
-            if changing {
+            if done {
+                // The shortcut has just been used: its place goes to the two tricks.
+                TricksRow(triedOneLine: model.triedOneLine, triedSecret: model.triedSecret)
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
+            } else if changing {
                 ShortcutRecorder()
                     .frame(height: 44)
             } else {
@@ -462,12 +476,14 @@ private struct TryItStep: View {
                 .accessibilityElement()
                 .accessibilityLabel("Shortcut \(shortcut.current.display)")
             }
-            Button(changing ? "Done Changing" : "Change Shortcut") {
-                withAnimation(.snappy) { changing.toggle() }
+            if !done {
+                Button(changing ? "Done Changing" : "Change Shortcut") {
+                    withAnimation(.snappy) { changing.toggle() }
+                }
+                .buttonStyle(.link)
+                .font(.system(size: 12))
+                .padding(.top, -10)
             }
-            .buttonStyle(.link)
-            .font(.system(size: 12))
-            .padding(.top, -10)
 
             TryCard(pinched: model.pinched, missed: model.missed)
 
@@ -492,6 +508,57 @@ private struct TryItStep: View {
         if s.flags.contains(.shift) { keys.append("⇧") }
         if s.flags.contains(.command) { keys.append("⌘") }
         return keys + [s.keyName]
+    }
+}
+
+/// "Two tricks while you drag": Crabby with the one-liner pennant, and Ninja Crabby. Each ticks once tried on the card.
+private struct TricksRow: View {
+    let triedOneLine: Bool
+    let triedSecret: Bool
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("Two tricks while you drag")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Trick(pose: CrabCursor.Pose(clawOpen: true, eyes: .look(dx: 1, dy: -1), pennant: true),
+                      key: "Hold ⇧", detail: "for one line", tried: triedOneLine)
+                Trick(pose: CrabCursor.Pose(clawOpen: true, eyes: .look(dx: 1, dy: -1), ninja: true),
+                      key: "Hold ⌥", detail: "in secret", tried: triedSecret)
+            }
+        }
+    }
+
+    private struct Trick: View {
+        let pose: CrabCursor.Pose
+        let key: String
+        let detail: String
+        let tried: Bool
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            HStack(spacing: 10) {
+                Image(nsImage: CrabCursor.badge(pose, height: 34))
+                    .frame(width: 46)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(key).font(.system(size: 13, weight: .semibold))
+                    Text(detail).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if tried {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(width: 196)
+            .background(shape.fill(.background.opacity(0.7)))
+            .overlay(shape.strokeBorder(.separator, lineWidth: 0.5))
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 

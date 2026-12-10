@@ -214,6 +214,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if let flag = args.firstIndex(of: "--welcome") {
             let step = args.count > flag + 1 ? Int(args[flag + 1]) ?? 1 : 1
             Welcome.show(step: max(0, min(2, step - 1)))
+            // --welcome 3 --welcome-pinched shows the try-it step after a pinch, with the ⌥ trick tried.
+            if args.contains("--welcome-pinched") {
+                Welcome.noticePinch("Crabs walk sideways")
+                Welcome.noticePinch("Crabs walk sideways", secret: true)
+            }
         } else if !args.dropFirst().contains(where: { $0.hasPrefix("--") }) {
             Welcome.showIfNeeded()
         }

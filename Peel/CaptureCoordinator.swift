@@ -112,7 +112,7 @@ final class CaptureCoordinator {
                 let keep = !testing && !secret   // history and stats
                 // A QR code in the box: what's inside it is what you're after, not the text around it.
                 if let payload = await qr {
-                    Welcome.noticePinch(payload)
+                    Welcome.noticePinch(payload, oneLine: oneLine, secret: secret)
                     if keep {
                         CaptureHistory.shared.add(StructuredText(blocks: [.paragraph(lines: [payload])]))
                     }
@@ -130,7 +130,7 @@ final class CaptureCoordinator {
                     }
                     return
                 }
-                Welcome.noticePinch(result.isEmpty ? nil : result.plainText(lineBreaks: .keep))
+                Welcome.noticePinch(result.isEmpty ? nil : result.plainText(lineBreaks: .keep), oneLine: oneLine, secret: secret)
                 guard !result.isEmpty else {
                     Toast.show(Quips.noText, crab: .sad, outfit: outfit)
                     CrabSounds.nothing()
