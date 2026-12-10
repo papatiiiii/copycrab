@@ -487,7 +487,7 @@ private struct IntroScene: View {
                     message: "Pinched an email address", tip: "cora@example.com", action: "Email", reaction: .whoa),
             Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
                     message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
-            Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 238, y: 104),
+            Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
                     message: "Pinched some code", tip: "4 lines of Swift", reaction: .nod),
             Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 103, y: 38), to: CGPoint(x: 27, y: 97),
                     message: "Nabbed 6 words", reaction: .read),
@@ -858,7 +858,7 @@ private struct TidePoster: View {
     }
 }
 
-/// A dark code editor with line numbers and a few coloured lines of Swift.
+/// A dark code editor with line numbers and four lines of Swift about how crabs get anywhere.
 private struct CodeEditor: View {
     static let size = CGSize(width: 270, height: 120)
 
@@ -874,9 +874,9 @@ private struct CodeEditor: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .trailing, spacing: 4) { ForEach(1..<5) { Text("\($0)") } }.foregroundStyle(gutter)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(keyword: "func ", keyword) + Text("pinch").foregroundColor(call) + Text("(_ text: ").foregroundColor(plain) + Text("String").foregroundColor(type) + Text(") {").foregroundColor(plain)
-                    Text("  clipboard.").foregroundColor(plain) + Text("copy").foregroundColor(call) + Text("(text)").foregroundColor(plain)
-                    Text("  crabby.mood = ").foregroundColor(plain) + Text(".delighted").foregroundColor(type)
+                    Text(keyword: "func ", keyword) + Text("walk").foregroundColor(call) + Text("(to place: ").foregroundColor(plain) + Text("Place").foregroundColor(type) + Text(") {").foregroundColor(plain)
+                    Text("  // forwards was never an option").foregroundColor(Color(white: 0.5))
+                    Text("  ").foregroundColor(plain) + Text("move").foregroundColor(call) + Text("(").foregroundColor(plain) + Text(".sideways").foregroundColor(type) + Text(", to: place)").foregroundColor(plain)
                     Text("}").foregroundColor(plain)
                 }
             }
