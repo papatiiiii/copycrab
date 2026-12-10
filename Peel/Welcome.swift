@@ -849,7 +849,7 @@ private struct TidePoster: View {
                 Text("TABLE 7").font(.system(size: 9, weight: .bold)).kerning(1.2).foregroundStyle(coral)
                 Text("The Salty Pier").font(.system(size: 16, weight: .semibold, design: .serif))
                 Text("Scan for the menu").font(.system(size: 11)).foregroundStyle(.secondary)
-                Text("Proudly crab-free").font(.system(size: 10, weight: .medium).italic()).foregroundStyle(.tertiary).padding(.top, 4)
+                Text("Crabs eat free").font(.system(size: 10, weight: .medium).italic()).foregroundStyle(.tertiary).padding(.top, 4)
             }
             Spacer(minLength: 0)
         }
