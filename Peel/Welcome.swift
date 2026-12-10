@@ -1155,7 +1155,7 @@ private struct TryItStep: View {
                     Trick(pose: CrabCursor.Pose(clawOpen: true, eyes: .look(dx: 1, dy: -1), pennant: true),
                           title: "One-liner", detail: "Hold ⇧ while dragging", tried: model.triedOneLine)
                     Trick(pose: CrabCursor.Pose(clawOpen: true, eyes: .look(dx: 1, dy: -1), ninja: true),
-                          title: "Secret pinch", detail: "Hold ⌥ · not saved", tried: model.triedSecret)
+                          title: "Secret pinch", detail: "Hold ⌥ · skips history", tried: model.triedSecret)
                 }
                 .transition(.opacity)
             } else {
