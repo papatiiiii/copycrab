@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import CoreImage
 
 /// The welcome window: three short steps on first launch. What Copycrab does, letting it see the screen
 /// (Screen Recording), and the shortcut with a card to try it on. It can be opened again from the menu or Settings.
@@ -39,7 +40,7 @@ enum Welcome {
         }
         let model = WelcomeModel(step: step)
         self.model = model
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 500),
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 476),
                               styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
@@ -201,7 +202,7 @@ struct WelcomeView: View {
 
             footer
         }
-        .frame(width: 520, height: 500)
+        .frame(width: 520, height: 476)
     }
 
     private var footer: some View {
@@ -419,82 +420,25 @@ private struct IntroStep: View {
                    subtitle: "Pinch the text off anything on your screen.\nCrabby knows a table, a date, a link or code when it sees one.") {
             IntroScene()
         } controls: {
-            FlowLayout(spacing: 6, lineSpacing: 6) {
-                Chip(symbol: "photo", text: "Photos & videos")
-                Chip(symbol: "tablecells", text: "Tables")
-                Chip(symbol: "list.bullet", text: "Lists")
-                Chip(symbol: "calendar", text: "Dates to Calendar")
-                Chip(symbol: "link", text: "Links & emails")
-                Chip(symbol: "chevron.left.forwardslash.chevron.right", text: "Code")
-                Chip(symbol: "qrcode", text: "QR codes")
-                Chip(symbol: "lock.fill", text: "Private, on your Mac")
+            HStack(spacing: 6) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text("Private by design. Everything is read on your Mac, never uploaded.")
+                    .foregroundStyle(.secondary)
             }
-            .frame(width: 472)
-        }
-    }
-
-    private struct Chip: View {
-        let symbol: String
-        let text: String
-        var body: some View {
-            HStack(spacing: 5) {
-                Image(systemName: symbol)
-                    .foregroundStyle(coral)
-                    .font(.system(size: 10.5, weight: .semibold))
-                Text(text).foregroundStyle(.primary.opacity(0.7))
-            }
-            .font(.system(size: 11.5, weight: .medium))
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(.primary.opacity(0.05)))
+            .font(.system(size: 11.5))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(.primary.opacity(0.045)))
         }
     }
 }
 
-/// Rows of chips, each row centred.
-private struct FlowLayout: Layout {
-    var spacing: CGFloat
-    var lineSpacing: CGFloat
-
-    private func rows(_ subviews: Subviews, width: CGFloat) -> [[(Subviews.Element, CGSize)]] {
-        var rows: [[(Subviews.Element, CGSize)]] = [[]]
-        var x: CGFloat = 0
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x + size.width > width, !rows[rows.count - 1].isEmpty {
-                rows.append([]); x = 0
-            }
-            rows[rows.count - 1].append((view, size))
-            x += size.width + spacing
-        }
-        return rows
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 440
-        let rows = rows(subviews, width: width)
-        let height = rows.map { $0.map(\.1.height).max() ?? 0 }.reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
-        return CGSize(width: width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in rows(subviews, width: bounds.width) {
-            let rowWidth = row.map(\.1.width).reduce(0, +) + spacing * CGFloat(max(0, row.count - 1))
-            var x = bounds.minX + (bounds.width - rowWidth) / 2
-            let height = row.map(\.1.height).max() ?? 0
-            for (view, size) in row {
-                view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += height + lineSpacing
-        }
-    }
-}
-
-/// One pinch in the welcome film: what's in the little window, where Crabby drags, and what the notice says.
+/// One pinch in the welcome film: the thing on screen, where Crabby drags (in stage points), and what the notice says.
 private struct Example {
-    let content: AnyView
+    let object: AnyView
+    let origin: CGPoint
     let from: CGPoint
     let to: CGPoint
     let message: String
@@ -502,31 +446,33 @@ private struct Example {
     var action: String? = nil
 }
 
-/// The welcome film: Crabby says hi, then pinches a photo, a table, a date and some code in turn,
-/// each with the notice it really gets. On a loop.
+/// The welcome film: Crabby says hi, then pinches a photo, a table, a ticket, a business card, a QR code
+/// and some code in turn, each with the notice it really gets. On a loop.
 private struct IntroScene: View {
     @State private var appeared = Date.now
-    private let origin = CGPoint(x: 86, y: 18)
-    private let size = CGSize(width: 300, height: 140)
     private let hello = 1.8
-    private let each = 3.8
+    private let each = 3.4
 
     private var examples: [Example] {
         [
-            Example(content: AnyView(PhotoSign()), from: CGPoint(x: 76, y: 50), to: CGPoint(x: 226, y: 108),
-                    message: "Pinched 5 words", tip: "Read straight off a photo"),
-            Example(content: AnyView(CrabTable()), from: CGPoint(x: 10, y: 27), to: CGPoint(x: 290, y: 126),
+            Example(object: AnyView(Polaroid()), origin: CGPoint(x: 116, y: 10), from: CGPoint(x: 16, y: 34), to: CGPoint(x: 148, y: 94),
+                    message: "Pinched 4 words", tip: "Read straight off a photo"),
+            Example(object: AnyView(Sheet()), origin: CGPoint(x: 101, y: 18), from: CGPoint(x: -4, y: -4), to: CGPoint(x: 274, y: 116),
                     message: "Pinched a table", tip: "3 × 4 · pastes into cells"),
-            Example(content: AnyView(Invite()), from: CGPoint(x: 10, y: 30), to: CGPoint(x: 250, y: 106),
+            Example(object: AnyView(Ticket()), origin: CGPoint(x: 91, y: 26), from: CGPoint(x: 92, y: 12), to: CGPoint(x: 284, y: 90),
                     message: "Pinched a date", action: "Add to Calendar"),
-            Example(content: AnyView(CodeSnippet()), from: CGPoint(x: 10, y: 30), to: CGPoint(x: 280, y: 114),
+            Example(object: AnyView(BusinessCard()), origin: CGPoint(x: 106, y: 16), from: CGPoint(x: 12, y: 96), to: CGPoint(x: 176, y: 118),
+                    message: "Pinched an email address", action: "Email"),
+            Example(object: AnyView(TidePoster()), origin: CGPoint(x: 126, y: 14), from: CGPoint(x: 8, y: 10), to: CGPoint(x: 112, y: 120),
+                    message: "Pinched a QR code", tip: "example.com/tides", action: "Open"),
+            Example(object: AnyView(CodeEditor()), origin: CGPoint(x: 86, y: 14), from: CGPoint(x: 26, y: 28), to: CGPoint(x: 292, y: 116),
                     message: "Pinched some code", tip: "4 lines of Swift"),
         ]
     }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: CrabCursor.reduceMotion)) { context in
-            let elapsed = CrabCursor.reduceMotion ? hello + each + 2.4 : context.date.timeIntervalSince(appeared)
+            let elapsed = CrabCursor.reduceMotion ? hello + 2.4 : context.date.timeIntervalSince(appeared)
             frame(at: elapsed)
         }
         .onAppear { appeared = .now }
@@ -535,7 +481,6 @@ private struct IntroScene: View {
     private func frame(at elapsed: Double) -> some View {
         let examples = examples
         let greeting = CGPoint(x: 214, y: 86)
-        // Saying hi first.
         if elapsed < hello {
             let wave = Int(elapsed / 0.3) % 2 == 0
             return AnyView(ZStack(alignment: .topLeading) {
@@ -548,116 +493,264 @@ private struct IntroScene: View {
         let index = Int(t / each) % examples.count
         let local = t.truncatingRemainder(dividingBy: each)
         let example = examples[index]
-        let previousEnd = t < each ? greeting : point(examples[(index + examples.count - 1) % examples.count].to)
+        let before = examples[(index + examples.count - 1) % examples.count]
+        let previousEnd = t < each ? greeting : point(before.to, in: before)
 
-        let shown = ease(local / 0.3) * (1 - ease((local - 3.4) / 0.35))
-        let approach = ease((local - 0.15) / 0.55)
-        let drag = ease((local - 0.8) / 0.9)
-        let released = local >= 1.8
-        let notice = ease((local - 1.9) / 0.3) * (1 - ease((local - 3.3) / 0.3))
-        let start = point(example.from), end = point(example.to)
+        let shown = ease(local / 0.3) * (1 - ease((local - 3.05) / 0.35))
+        let approach = ease((local - 0.1) / 0.5)
+        let drag = ease((local - 0.7) / 0.8)
+        let released = local >= 1.6
+        let notice = ease((local - 1.7) / 0.3) * (1 - ease((local - 2.95) / 0.3))
+        let start = point(example.from, in: example), end = point(example.to, in: example)
         let corner = lerp(start, end, drag)
-        let tip = local < 0.8 ? lerp(previousEnd, start, approach) : corner
-        let moving = (local > 0.15 && local < 0.7) || (local > 0.8 && local < 1.7)
-        var pose = CrabCursor.Pose(clawOpen: !released, eyes: released ? .happy : local < 0.8 ? .look(dx: -1, dy: -1) : .look(dx: 1, dy: 1))
+        let tip = local < 0.7 ? lerp(previousEnd, start, approach) : corner
+        let moving = (local > 0.1 && local < 0.6) || (local > 0.7 && local < 1.5)
+        var pose = CrabCursor.Pose(clawOpen: !released, eyes: released ? .happy : local < 0.7 ? .look(dx: -1, dy: -1) : .look(dx: 1, dy: 1))
         pose.step = moving ? (Int(local * 10) % 2 == 0 ? 1 : 2) : 0
 
         return AnyView(ZStack(alignment: .topLeading) {
-            MiniWindow(size: size) { example.content }
-                .offset(x: origin.x, y: origin.y)
+            example.object
+                .offset(x: example.origin.x, y: example.origin.y)
                 .opacity(shown)
+                .scaleEffect(0.97 + 0.03 * shown)
 
-            if local > 0.8 && local < 3.5 {
+            if local > 0.7 && local < 3.1 {
                 let rect = CGRect(x: min(start.x, corner.x), y: min(start.y, corner.y),
                                   width: abs(corner.x - start.x), height: abs(corner.y - start.y))
                 Rectangle()
                     .fill(Color(white: 0.55, opacity: 0.28))
-                    .overlay(Rectangle().strokeBorder(.white.opacity(0.8), lineWidth: 1))
+                    .overlay(Rectangle().strokeBorder(.white.opacity(0.85), lineWidth: 1))
                     .frame(width: rect.width, height: rect.height)
                     .offset(x: rect.minX, y: rect.minY)
-                    .opacity(1 - ease((local - 3.1) / 0.3))
+                    .opacity(1 - ease((local - 2.75) / 0.3))
             }
 
             CursorCrab(pose: pose, tip: tip)
 
             MiniNotice(message: example.message, tip: example.tip, action: example.action)
                 .frame(width: stageSize.width)
-                .offset(y: 172 + (1 - notice) * 8)
+                .offset(y: 174 + (1 - notice) * 8)
                 .opacity(notice)
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
     }
 
-    private func point(_ p: CGPoint) -> CGPoint { CGPoint(x: origin.x + p.x, y: origin.y + p.y) }
+    private func point(_ p: CGPoint, in example: Example) -> CGPoint {
+        CGPoint(x: example.origin.x + p.x, y: example.origin.y + p.y)
+    }
+}
 
-    private struct PhotoSign: View {
-        var body: some View {
+// MARK: The things Crabby pinches in the film
+
+/// A holiday snap: a beach shack's sign, by the sea.
+private struct Polaroid: View {
+    var body: some View {
+        VStack(spacing: 0) {
             ZStack {
-                LinearGradient(colors: [Color(red: 0.38, green: 0.67, blue: 0.78), Color(red: 0.12, green: 0.30, blue: 0.45)],
+                LinearGradient(colors: [Color(red: 1.0, green: 0.80, blue: 0.62), Color(red: 0.99, green: 0.62, blue: 0.55)],
                                startPoint: .top, endPoint: .bottom)
-                // A bit of sand and sea, so it reads as a photo.
-                VStack {
+                Circle().fill(Color(red: 1, green: 0.93, blue: 0.7)).frame(width: 34).offset(x: 72, y: -26)
+                // Sea and sand.
+                VStack(spacing: 0) {
                     Spacer()
-                    Ellipse().fill(Color(red: 0.93, green: 0.84, blue: 0.66).opacity(0.9)).frame(width: 300, height: 60).offset(y: 34)
+                    Wave().fill(Color(red: 0.24, green: 0.55, blue: 0.70)).frame(height: 34)
+                    Rectangle().fill(Color(red: 0.96, green: 0.86, blue: 0.68)).frame(height: 22)
                 }
-                VStack(spacing: 2) {
-                    Text("FRESH CRAB").font(.system(size: 19, weight: .heavy)).kerning(1)
-                    Text("Open daily from 9 am").font(.system(size: 11, weight: .medium)).opacity(0.9)
+                // The shack's sign on its post.
+                VStack(spacing: 0) {
+                    VStack(spacing: 1) {
+                        Text("FRESH CRAB").font(.system(size: 14, weight: .black)).kerning(0.6)
+                        Text("open daily").font(.system(size: 10, weight: .semibold, design: .serif)).italic()
+                    }
+                    .foregroundStyle(Color(red: 1, green: 0.96, blue: 0.88))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Color(red: 0.47, green: 0.29, blue: 0.20)))
+                    Rectangle().fill(Color(red: 0.40, green: 0.25, blue: 0.17)).frame(width: 5, height: 26)
                 }
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
-                .offset(y: -6)
+                .offset(x: -36, y: 8)
             }
-            .frame(width: 284, height: 110)
-            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .padding(.horizontal, 8)
-            .padding(.bottom, 8)
+            .frame(width: 224, height: 118)
+            .clipped()
+            Spacer(minLength: 0)
         }
+        .padding(8)
+        .frame(width: 240, height: 152)
+        .background(RoundedRectangle(cornerRadius: 3).fill(Color(white: 0.99)))
+        .shadow(color: .black.opacity(0.14), radius: 10, y: 5)
+        .rotationEffect(.degrees(-2))
     }
 
-    private struct CrabTable: View {
-        var body: some View {
-            Grid(alignment: .leading, horizontalSpacing: 28, verticalSpacing: 6) {
-                GridRow { Text("Crab"); Text("Legs"); Text("Pace") }
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Divider().gridCellUnsizedAxes(.horizontal)
-                GridRow { Text("Hermit"); Text("10"); Text("Slow") }
-                GridRow { Text("Fiddler"); Text("10"); Text("Quick") }
-                GridRow { Text("Coconut"); Text("10"); Text("Steady") }
+    private struct Wave: Shape {
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: 0, y: 8))
+            let w = rect.width / 6
+            for i in 0..<6 {
+                p.addQuadCurve(to: CGPoint(x: CGFloat(i + 1) * w, y: 8), control: CGPoint(x: (CGFloat(i) + 0.5) * w, y: i % 2 == 0 ? 0 : 16))
             }
-            .font(.system(size: 11.5))
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            p.addLine(to: CGPoint(x: 0, y: rect.maxY))
+            p.closeSubpath()
+            return p
         }
     }
+}
 
-    private struct Invite: View {
-        var body: some View {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Beach clean-up").font(.system(size: 14, weight: .semibold))
-                Text("Saturday 14 June, 10 am").font(.system(size: 12))
-                Text("Meet by the lifeguard hut. Gloves provided!")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
+/// A little spreadsheet: crabs, legs and pace.
+private struct Sheet: View {
+    private let rows = [["Crab", "Legs", "Pace"], ["Hermit", "10", "Slow"], ["Fiddler", "10", "Quick"], ["Coconut", "10", "Steady"]]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 0) {
+                    ForEach(rows[r].indices, id: \.self) { c in
+                        Text(rows[r][c])
+                            .font(.system(size: 11.5, weight: r == 0 ? .semibold : .regular))
+                            .foregroundStyle(r == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                            .frame(width: c == 0 ? 110 : 80, height: 28, alignment: .leading)
+                            .padding(.leading, 10)
+                            .overlay(alignment: .trailing) { if c < 2 { Rectangle().fill(.primary.opacity(0.08)).frame(width: 0.5) } }
+                    }
+                }
+                .background(r == 0 ? Color(red: 0.2, green: 0.6, blue: 0.35).opacity(0.1) : .clear)
+                .overlay(alignment: .bottom) { if r < 3 { Rectangle().fill(.primary.opacity(0.08)).frame(height: 0.5) } }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
         }
+        .frame(width: 270, height: 112, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
     }
+}
 
-    private struct CodeSnippet: View {
-        var body: some View {
+/// An event ticket with a coral stub.
+private struct Ticket: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                Text("SAT").font(.system(size: 10, weight: .bold)).kerning(1)
+                Text("14").font(.system(size: 26, weight: .bold, design: .rounded))
+                Text("JUNE").font(.system(size: 10, weight: .bold)).kerning(1)
+            }
+            .foregroundStyle(.white)
+            .frame(width: 78)
+            .frame(maxHeight: .infinity)
+            .background(coral)
+            Line().stroke(.primary.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(width: 1)
             VStack(alignment: .leading, spacing: 3) {
-                Text("func pinch(_ text: String) {")
-                Text("    let tidy = text.trimmed()")
-                Text("    clipboard.copy(tidy)")
-                Text("}")
+                Text("Beach clean-up").font(.system(size: 15, weight: .semibold))
+                Text("Saturday 14 June, 10 am").font(.system(size: 12))
+                Text("Meet by the lifeguard hut").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(width: 290, height: 100)
+        .background(Color(nsColor: .textBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .shadow(color: .black.opacity(0.1), radius: 10, y: 5)
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path { Path { p in p.move(to: CGPoint(x: rect.midX, y: 0)); p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) } }
+    }
+}
+
+/// A business card on cream card stock.
+private struct BusinessCard: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Cora Pincher").font(.system(size: 15, weight: .semibold, design: .serif))
+                    Text("Head of Snips").font(.system(size: 11)).foregroundStyle(.black.opacity(0.55))
+                }
+                Spacer()
+                Image(nsImage: CrabCursor.badge(CrabCursor.Pose(clawOpen: true, eyes: .happy), height: 22))
+            }
+            Spacer()
+            Text(verbatim: "cora@example.com").font(.system(size: 12, weight: .medium))
+            Text("Shell Street 12, Harbourside").font(.system(size: 10)).foregroundStyle(.black.opacity(0.5))
+        }
+        .foregroundStyle(.black.opacity(0.85))
+        .padding(14)
+        .frame(width: 260, height: 136)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color(red: 0.99, green: 0.96, blue: 0.90)))
+        .shadow(color: .black.opacity(0.13), radius: 10, y: 5)
+        .rotationEffect(.degrees(1))
+    }
+}
+
+/// A seaside poster with a (real) QR code.
+private struct TidePoster: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(nsImage: QRPicture.image(for: "https://example.com/tides", size: 92))
+                .interpolation(.none)
+                .padding(6)
+                .background(RoundedRectangle(cornerRadius: 6).fill(.white))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("TIDE TIMES").font(.system(size: 11, weight: .heavy)).kerning(1)
+                Text("Scan for today’s\nhigh and low").font(.system(size: 11)).opacity(0.85)
+            }
+            .foregroundStyle(.white)
+        }
+        .padding(12)
+        .frame(width: 236, height: 128, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.45, blue: 0.62), Color(red: 0.10, green: 0.30, blue: 0.47)], startPoint: .top, endPoint: .bottom)))
+        .shadow(color: .black.opacity(0.14), radius: 10, y: 5)
+    }
+}
+
+/// A dark code editor with a few coloured lines of Swift.
+private struct CodeEditor: View {
+    var body: some View {
+        let keyword = Color(red: 0.99, green: 0.37, blue: 0.64), type = Color(red: 0.42, green: 0.78, blue: 0.93)
+        let plain = Color(white: 0.88), call = Color(red: 0.63, green: 0.86, blue: 0.55)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
+                ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.18)).frame(width: 7, height: 7) }
+            }
+            .padding(.leading, 10)
+            .frame(height: 22)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(keyword: "func ", keyword) + Text("pinch").foregroundColor(call) + Text("(_ text: ").foregroundColor(plain) + Text("String").foregroundColor(type) + Text(") {").foregroundColor(plain)
+                Text("    ") + Text(keyword: "let ", keyword) + Text("tidy = text.").foregroundColor(plain) + Text("trimmed").foregroundColor(call) + Text("()").foregroundColor(plain)
+                Text("    clipboard.").foregroundColor(plain) + Text("copy").foregroundColor(call) + Text("(tidy)").foregroundColor(plain)
+                Text("}").foregroundColor(plain)
             }
             .font(.system(size: 11, design: .monospaced))
-            .foregroundStyle(.primary.opacity(0.8))
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
+            .padding(.leading, 30)
+            .padding(.top, 8)
+            Spacer(minLength: 0)
         }
+        .frame(width: 300, height: 130, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(red: 0.12, green: 0.12, blue: 0.15)))
+        .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
+    }
+}
+
+private extension Text {
+    init(keyword: String, _ color: Color) { self = Text(keyword).foregroundColor(color) }
+}
+
+/// A QR code drawn with Core Image.
+private enum QRPicture {
+    static func image(for text: String, size: CGFloat) -> NSImage {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return NSImage() }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage else { return NSImage() }
+        let scale = (size * 2) / output.extent.width
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let rep = NSCIImageRep(ciImage: scaled)
+        let image = NSImage(size: NSSize(width: size, height: size))
+        image.addRepresentation(rep)
+        return image
     }
 }
 
@@ -667,7 +760,7 @@ private struct PermissionStep: View {
     @ObservedObject var model: WelcomeModel
 
     var body: some View {
-        StepLayout(title: model.canSee ? "Crabby can see!" : "Let Crabby see your screen",
+        StepLayout(title: model.canSee ? "You’re all set" : "Let Crabby see your screen",
                    subtitle: model.canSee
                    ? "Thanks! It only ever looks inside the box you drag,\nand nothing ever leaves your Mac."
                    : "Switch on Copycrab under Screen Recording.\nIt only ever looks inside the box you drag.") {
@@ -709,7 +802,7 @@ private struct PermissionScene: View {
     @State private var pulse = false
     @State private var since = Date.now
 
-    private let origin = CGPoint(x: 40, y: 18)
+    private let origin = CGPoint(x: 40, y: 36)
     private let size = CGSize(width: 340, height: 158)
 
     var body: some View {
@@ -755,57 +848,25 @@ private struct PermissionScene: View {
             }
             .offset(x: origin.x, y: origin.y)
 
+            // Crabby as the pointer, its claw resting by the switch. Once it's on, a click of the claw and a smile.
             TimelineView(.animation(minimumInterval: 1 / 30, paused: CrabCursor.reduceMotion)) { context in
-                let t = CrabCursor.reduceMotion ? 0.5 : context.date.timeIntervalSince(since)
-                ZStack(alignment: .topLeading) {
-                    if isOn { sparkles(t) }
-                    // The crab beside the window's corner, with something to say.
-                    Bubble(text: isOn ? "I can see!" : "Flip this one!")
-                        .fixedSize()
-                        .frame(width: 140, alignment: .trailing)
-                        .offset(x: 250, y: 190 - 14)
-                    CursorCrab(pose: crab(t), tip: CGPoint(x: 400, y: isOn && hopping(t) ? 168 : 172), scale: 1.6)
-                }
+                let t = CrabCursor.reduceMotion ? 1 : context.date.timeIntervalSince(since)
+                CursorCrab(pose: crab(t), tip: CGPoint(x: 357, y: 131 + (isOn ? 0 : sin(t * 2.2) * 1.2)), scale: 1.45)
             }
-            .id(isOn)
             .onChange(of: isOn) { _, _ in since = .now }
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading)
     }
 
-    private func hopping(_ t: Double) -> Bool { Int(t / 0.32) % 2 == 0 }
-
-    /// Off: looks up at the switch tapping its feet, glances at you, blinks. On: a little dance.
     private func crab(_ t: Double) -> CrabCursor.Pose {
         if isOn {
-            let beat = Int(t / 0.32)
-            var pose = CrabCursor.Pose(clawOpen: beat % 2 == 0, eyes: .happy, pawUp: beat % 2 == 1)
-            pose.lean = beat % 4 < 2 ? -1 : 1
-            pose.step = beat % 2 + 1
-            return pose
+            let clicking = t < 0.18
+            return CrabCursor.Pose(clawOpen: !clicking, eyes: t < 0.18 ? .look(dx: -1, dy: -1) : .happy)
         }
-        let cycle = t.truncatingRemainder(dividingBy: 4.2)
-        var pose = CrabCursor.Pose(clawOpen: true, eyes: .look(dx: -1, dy: -1), mouth: .smile)
-        if cycle > 0.4 && cycle < 1.4 { pose.step = Int(cycle / 0.18) % 2 + 1 }   // tap tap tap
-        if cycle > 2.0 && cycle < 3.0 { pose.eyes = .look(dx: 0, dy: 0); pose.pawUp = true }   // looks at you, waves
-        if cycle > 3.5 && cycle < 3.62 { pose.eyes = .blink }
+        var pose = CrabCursor.Pose(clawOpen: true, eyes: .look(dx: -1, dy: -1))
+        let cycle = t.truncatingRemainder(dividingBy: 4.5)
+        if cycle > 3.2 && cycle < 3.33 { pose.eyes = .blink }
         return pose
-    }
-
-    /// Three little stars popping in turn around the switch.
-    private func sparkles(_ t: Double) -> some View {
-        let spots = [CGPoint(x: 326, y: 84), CGPoint(x: 374, y: 90), CGPoint(x: 362, y: 122)]
-        return ZStack(alignment: .topLeading) {
-            ForEach(0..<3) { i in
-                let phase = (t + Double(i) * 0.35).truncatingRemainder(dividingBy: 1.05) / 1.05
-                Image(systemName: "sparkle")
-                    .font(.system(size: [15, 11, 12][i], weight: .bold))
-                    .foregroundStyle(i == 1 ? Color.yellow : coral)
-                    .scaleEffect(sin(phase * .pi))
-                    .opacity(sin(phase * .pi))
-                    .offset(x: spots[i].x, y: spots[i].y)
-            }
-        }
     }
 
     private func row(icon: AnyView, name: AnyView, on: Bool, highlight: Bool) -> some View {
@@ -833,39 +894,6 @@ private struct PermissionScene: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 30)
-    }
-}
-
-/// A small speech bubble with its tail pointing right, at Crabby.
-private struct Bubble: View {
-    let text: String
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        Text(text)
-            .font(.system(size: 11.5, weight: .semibold))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(shape.fill(Color(nsColor: .textBackgroundColor)))
-            .overlay(shape.strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
-            .overlay(alignment: .trailing) {
-                Triangle().fill(Color(nsColor: .textBackgroundColor))
-                    .frame(width: 6, height: 9)
-                    .offset(x: 5.5)
-            }
-            .shadow(color: .black.opacity(0.1), radius: 4, y: 2)
-            .contentTransition(.opacity)
-    }
-
-    private struct Triangle: Shape {
-        func path(in rect: CGRect) -> Path {
-            var p = Path()
-            p.move(to: CGPoint(x: 0, y: rect.minY))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-            p.addLine(to: CGPoint(x: 0, y: rect.maxY))
-            p.closeSubpath()
-            return p
-        }
     }
 }
 
@@ -991,10 +1019,8 @@ private struct Keycap: View {
     }
 }
 
-/// Four things to pinch, each a kind of catch: a date, a colour, a table and a link. Crabby waits by the side.
+/// Four things to pinch, each a kind of catch: a date, a colour, a table and a link.
 private struct TryScene: View {
-    @State private var since = Date.now
-
     var body: some View {
         ZStack(alignment: .topLeading) {
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
@@ -1031,16 +1057,8 @@ private struct TryScene: View {
                     }
                 }
             }
-            .offset(x: 68, y: 16)
+            .offset(x: 46, y: 18)
 
-            // Crabby to the left, looking at the cards, bobbing gently.
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: CrabCursor.reduceMotion)) { context in
-                let t = CrabCursor.reduceMotion ? 0 : context.date.timeIntervalSince(since)
-                let cycle = t.truncatingRemainder(dividingBy: 3.6)
-                var pose = CrabCursor.Pose(clawOpen: !(cycle > 1.0 && cycle < 1.15 || cycle > 1.3 && cycle < 1.45), eyes: .look(dx: 1, dy: cycle < 1.8 ? -1 : 1))
-                if cycle > 2.9 && cycle < 3.02 { pose.eyes = .blink }
-                return CursorCrab(pose: pose, tip: CGPoint(x: 14, y: 96 + sin(t * 2.4) * 1.5), scale: 1.45)
-            }
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading)
     }
