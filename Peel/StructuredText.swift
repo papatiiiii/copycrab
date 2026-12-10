@@ -32,6 +32,10 @@ struct StructuredText: Equatable, Codable {
     /// For each paragraph (by block index), which of its line breaks only came from wrapping.
     /// Worked out from where the lines sat on screen; missing for older captures.
     var wraps: [Int: [Bool]]? = nil
+    /// Code: one paragraph of lines kept exactly, indentation included. Never joined, never tidied.
+    var isCode: Bool? = nil
+    /// For code: the text as an ordinary (spell-checked) reading, for the notice's "As text".
+    var asProse: [String]? = nil
 
     var isEmpty: Bool { blocks.isEmpty }
     var hasLists: Bool {
@@ -59,6 +63,9 @@ struct StructuredText: Equatable, Codable {
 
     /// Text for apps that only take plain text: "• item" and "1. item", one per line.
     func plainText(lineBreaks: LineBreaks) -> String {
+        if isCode == true, lineBreaks != .join, case .paragraph(let lines)? = blocks.first {
+            return lines.joined(separator: "\n")
+        }
         if lineBreaks == .join {
             // One line: paragraphs flow on, list items separated by semicolons.
             let pieces = blocks.enumerated().map { index, block -> String in
@@ -99,6 +106,10 @@ struct StructuredText: Equatable, Codable {
 
     /// Rich version, so Notes, Pages, Mail, Google Docs and Word paste a real list.
     func html(lineBreaks: LineBreaks) -> String {
+        if isCode == true, lineBreaks != .join {
+            let head = Self.element("head", Self.open("meta", attributes: " charset=\"utf-8\""))
+            return Self.element("html", head + Self.element("body", Self.element("pre", Self.escape(plainText(lineBreaks: .keep)))))
+        }
         let body = blocks.enumerated().map { index, block -> String in
             switch block {
             case .paragraph(let lines):

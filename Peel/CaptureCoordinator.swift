@@ -141,6 +141,21 @@ final class CaptureCoordinator {
                     CrabStats.shared.add(result)
                 }
                 Timing.note("history + stats", since: step)
+                // Code: copied exactly, indentation and all, with "As text" in case it was really prose.
+                if result.isCode == true, !oneLine {
+                    if !testing { Clipboard.write(result, lineBreaks: .keep) }
+                    let lines = result.plainText(lineBreaks: .keep).components(separatedBy: "\n").count
+                    let size = lines == 1 ? "1 line" : "\(lines) lines"
+                    let tip = CodeReader.language(result.plainText(lineBreaks: .keep).components(separatedBy: "\n")).map { "\(size) of \($0)" } ?? size
+                    let prose = result.asProse ?? []
+                    Toast.show(secret ? "Pinched code in secret" : "Pinched some code", crab: .caught, tip: secret ? Quips.secretTip : tip,
+                               action: prose.isEmpty ? nil : Toast.Action(title: "As text") {
+                                   let text = prose.joined(separator: "\n")
+                                   Clipboard.write(Prefs.tidyUp ? TextTidy.tidy(text) : text)
+                                   return "Copied as text ✓"
+                               }, outfit: outfit)
+                    return
+                }
                 // A table: copied so spreadsheets put each value in its own cell, with "As text" for plain lines.
                 if result.hasTables, !oneLine {
                     if !testing { Clipboard.write(result, lineBreaks: mode) }

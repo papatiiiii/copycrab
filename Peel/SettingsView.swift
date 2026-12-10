@@ -9,6 +9,8 @@ enum Prefs {
     }
     static var keepStructure: Bool { UserDefaults.standard.object(forKey: "keepStructure") as? Bool ?? true }
     static var keepHistory: Bool { UserDefaults.standard.object(forKey: "keepHistory") as? Bool ?? true }
+    /// Fixes stray spaces, look-alike characters in numbers and the like. On unless turned off.
+    static var tidyUp: Bool { UserDefaults.standard.object(forKey: "tidyUp") as? Bool ?? true }
     static var playSound: Bool { UserDefaults.standard.object(forKey: "playSound") as? Bool ?? true }
 }
 
@@ -17,6 +19,7 @@ struct SettingsView: View {
     @AppStorage("keepStructure") private var keepStructure = true
     @AppStorage("playSound") private var playSound = true
     @AppStorage("keepHistory") private var keepHistory = true
+    @AppStorage("tidyUp") private var tidyUp = true
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -44,6 +47,10 @@ struct SettingsView: View {
                     Text("Smart joins lines that only wrapped. Hold ⇧ while dragging for a one-liner.")
                 }
                 .onChange(of: lineBreaks) { _, mode in UserDefaults.standard.set(mode.rawValue, forKey: "lineBreaks") }
+                Toggle(isOn: $tidyUp) {
+                    Text("Tidy up text")
+                    Text("Fixes stray spaces, split words and look-alike characters. Code is always kept exactly.")
+                }
             }
             Section("General") {
                 Toggle(isOn: $keepHistory) {

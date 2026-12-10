@@ -4,6 +4,11 @@ import Vision
 /// Nothing leaves the Mac.
 enum TextRecognizer {
     static func recognize(_ image: CGImage, keepStructure: Bool) async throws -> StructuredText {
+        let result = try await read(image, keepStructure: keepStructure)
+        return Prefs.tidyUp ? TextTidy.tidy(result) : result
+    }
+
+    private static func read(_ image: CGImage, keepStructure: Bool) async throws -> StructuredText {
         // Plain line reading runs off the main thread, at the same time as the document reader below.
         let reading = Task.detached(priority: .userInitiated) { try recognizeLines(image) }
 
@@ -17,6 +22,15 @@ enum TextRecognizer {
         var started = Date.now
         let lines = try await reading.value
         Timing.note("line reader", since: started)
+        // Code: read again without spell-check, and keep its indentation.
+        if CodeReader.looksLikeCode(lines) {
+            documentReading?.cancel()
+            started = Date.now
+            let exact = (try? await Task.detached(priority: .userInitiated) { try recognizeLines(image, correction: false) }.value) ?? lines
+            Timing.note("code re-read", since: started)
+            let prose = ListDetector.structure(from: lines).plainText(lineBreaks: .smart).components(separatedBy: "\n")
+            return StructuredText(blocks: [.paragraph(lines: CodeReader.lines(exact.isEmpty ? lines : exact))], isCode: true, asProse: prose)
+        }
         guard keepStructure else {
             return StructuredText(blocks: lines.isEmpty ? [] : [.paragraph(lines: lines.map(\.text))],
                                   wraps: lines.isEmpty ? nil : [0: LineJoiner.wraps(lines)])
@@ -44,10 +58,10 @@ enum TextRecognizer {
         return try? await DocumentReader.structure(of: image)
     }
 
-    nonisolated static func recognizeLines(_ image: CGImage) throws -> [ListDetector.Line] {
+    nonisolated static func recognizeLines(_ image: CGImage, correction: Bool = true) throws -> [ListDetector.Line] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
+        request.usesLanguageCorrection = correction
         request.automaticallyDetectsLanguage = true
 
         try VNImageRequestHandler(cgImage: image).perform([request])
