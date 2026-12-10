@@ -420,7 +420,7 @@ private func lerp(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
 private struct IntroStep: View {
     var body: some View {
         StepLayout(title: "Welcome to Copycrab",
-                   subtitle: "Pinch the text off anything on your screen.\nCrabby knows a table, a date, a link or code when it sees one.") {
+                   subtitle: "Pinch the text off anything on your screen.\nCrabby figures out the rest.") {
             IntroScene()
         } controls: {
             Label("Super private: nothing ever leaves your Mac.", systemImage: "lock.fill")
