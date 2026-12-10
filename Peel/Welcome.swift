@@ -483,8 +483,8 @@ private struct IntroScene: View {
                     message: "Pinched a QR code", tip: "example.com/menu", action: "Open", reaction: .whoa),
             Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 238, y: 104),
                     message: "Pinched some code", tip: "4 lines of Swift", reaction: .nod),
-            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 31, y: 39), to: CGPoint(x: 127, y: 92),
-                    message: "Pinched 3 words", tip: "Read straight off a photo", reaction: .read),
+            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 115, y: 45), to: CGPoint(x: 47, y: 88),
+                    message: "Pinched 8 words", tip: "Read straight off a photo", reaction: .read),
         ]
     }
 
@@ -596,7 +596,7 @@ private extension View {
     }
 }
 
-/// A photo open in a window: a beach, an enamel sign that says NO CRABS ALLOWED, and a crab sneaking past it.
+/// A photo open in a window: a sandcastle for rent, sea view, no seagulls, and a crab arriving with its suitcase.
 private struct Polaroid: View {
     static let size = CGSize(width: 270, height: 136)
 
