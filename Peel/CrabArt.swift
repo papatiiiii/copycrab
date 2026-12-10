@@ -71,7 +71,8 @@ enum CrabCursor {
     /// The crab with its sticker outline, drawn from scratch at whatever size and screen scale it's shown at.
     static func badge(_ pose: Pose, height: CGFloat) -> NSImage {
         // The crab's own bounds on the grid (claws to toes).
-        let art = CGRect(x: 1, y: 2, width: 65, height: 61)   // includes the sticker outline
+        // (Wider with the one-liner pennant, which flies out to the right.)
+        let art = pose.pennant ? CGRect(x: 1, y: -2, width: 84, height: 65) : CGRect(x: 1, y: 2, width: 65, height: 61)   // includes the sticker outline
         let size = NSSize(width: (height * art.width / art.height).rounded(), height: height)
         return NSImage(size: size, flipped: true) { rect in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
@@ -107,7 +108,7 @@ enum CrabArt {
     static let paddingPoints: CGFloat = 2
     static let sizePoints: CGFloat = 32 + 2 * paddingPoints
     /// Wider for the "hi!" frames, which say it to the right of the crab (the hotspot doesn't move).
-    static func widthPoints(_ pose: CrabCursor.Pose) -> CGFloat { pose.extra == .hi ? sizePoints + 15 : sizePoints }
+    static func widthPoints(_ pose: CrabCursor.Pose) -> CGFloat { pose.extra == .hi || pose.pennant ? sizePoints + 15 : sizePoints }
     static let coral = CGColor(srgbRed: 1.0, green: 0.36, blue: 0.27, alpha: 1)
     static let black = CGColor(gray: 0.05, alpha: 1)
     static let white = CGColor(gray: 1, alpha: 1)
@@ -215,6 +216,8 @@ enum CrabArt {
             // The red headband along the top of the mask; its knot and tails fly out on the right.
             parts.insert((CGPath(roundedRect: CGRect(x: 25.5, y: 18.5 + drop, width: 26, height: 5.5), cornerWidth: 2.75, cornerHeight: 2.75, transform: nil), ninjaRed), at: 4)
         }
+        // The pennant goes behind the crab, so the little claw's pincers overlap the stick: held, not stuck on.
+        if pose.pennant { drawPennant(in: c, front: false) }
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth((index == 0 ? legWidth : line) + haloExtra); c.strokePath()
@@ -236,7 +239,7 @@ enum CrabArt {
         if !pose.ninja { drawMouth(pose.mouth, drop: drop, in: c) }
 
         drawExtra(pose.extra, in: c)
-        if pose.pennant { drawPennant(in: c) }
+        if pose.pennant { drawPennant(in: c, front: true) }
     }
 
     private static func drawMouth(_ mouth: CrabCursor.Mouth, drop: CGFloat, in c: CGContext) {
@@ -275,22 +278,26 @@ enum CrabArt {
     static let pennantYellow = CGColor(srgbRed: 1.0, green: 0.8, blue: 0.12, alpha: 1)
 
     /// A little yellow "1" pennant held up in the little claw: one line.
-    private static func drawPennant(in c: CGContext) {
-        // The stick, from the little claw's mouth up.
+    /// Drawn twice: behind the crab (`front` false), so the little claw's pincers overlap the stick's foot,
+    /// then the stick's upper part and the flag again in front, so the crab's white outline doesn't cut the stick.
+    private static func drawPennant(in c: CGContext, front: Bool) {
+        // The stick, from inside the little claw up.
         let stick = CGMutablePath()
-        stick.move(to: CGPoint(x: 54.5, y: 29)); stick.addLine(to: CGPoint(x: 56, y: 3.5))
-        c.addPath(stick); c.setStrokeColor(white); c.setLineWidth(2.2 + 4); c.strokePath()
-        c.addPath(stick); c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
-        // The pennant flies left from the top of the stick, over the crab's head, with a slight wave.
+        if front { stick.move(to: CGPoint(x: 54.75, y: 22)) } else { stick.move(to: CGPoint(x: 54, y: 33)) }
+        stick.addLine(to: CGPoint(x: 56, y: 1.5))
+        if !front { c.addPath(stick); c.setStrokeColor(white); c.setLineWidth(2.4 + 4); c.strokePath() }
+        c.addPath(stick); c.setStrokeColor(black); c.setLineWidth(2.4); c.strokePath()
+        guard front else { return }
+        // The pennant flies outward, away from the crab, with a calm, gentle wave.
         let flag = CGMutablePath()
-        flag.move(to: CGPoint(x: 56, y: 3.5))
-        flag.addQuadCurve(to: CGPoint(x: 37, y: 10.5), control: CGPoint(x: 46, y: 5))
-        flag.addQuadCurve(to: CGPoint(x: 55.6, y: 18), control: CGPoint(x: 46, y: 16.5))
+        flag.move(to: CGPoint(x: 56, y: 1.5))
+        flag.addQuadCurve(to: CGPoint(x: 81, y: 9.2), control: CGPoint(x: 69, y: 3.8))
+        flag.addQuadCurve(to: CGPoint(x: 55.5, y: 17), control: CGPoint(x: 69, y: 14.8))
         flag.closeSubpath()
-        sticker(flag, fill: pennantYellow, outline: 2, in: c)
-        // A bold "1" on the flag.
-        c.setStrokeColor(black); c.setLineWidth(2)
-        c.move(to: CGPoint(x: 48.2, y: 8.4)); c.addLine(to: CGPoint(x: 50, y: 7)); c.addLine(to: CGPoint(x: 50, y: 14.6)); c.strokePath()
+        sticker(flag, fill: pennantYellow, outline: 2.2, in: c)
+        // A bold "1" in the widest part of the flag, near the pole.
+        c.setStrokeColor(black); c.setLineWidth(2.8); c.setLineCap(.round); c.setLineJoin(.round)
+        c.move(to: CGPoint(x: 61.3, y: 6.2)); c.addLine(to: CGPoint(x: 64, y: 4.3)); c.addLine(to: CGPoint(x: 64, y: 14)); c.strokePath()
     }
 
     /// Something drawn as a sticker (white halo, then black outline over `fill`).
