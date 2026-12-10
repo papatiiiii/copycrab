@@ -472,7 +472,7 @@ private struct IntroScene: View {
                     message: "Pinched 3 words", tip: "Read straight off a photo"),
             Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
                     message: "Pinched a table", tip: "3 × 4 · pastes into cells"),
-            Example(object: AnyView(Ticket()), origin: Self.at(Ticket.size), from: CGPoint(x: 72, y: 22), to: CGPoint(x: 256, y: 80),
+            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 13, y: 51), to: CGPoint(x: 83, y: 63),
                     message: "Pinched a date", action: "Add to Calendar"),
             Example(object: AnyView(BusinessCard()), origin: Self.at(BusinessCard.size), from: CGPoint(x: 52, y: 80), to: CGPoint(x: 172, y: 100),
                     message: "Pinched an email address", action: "Email"),
@@ -647,6 +647,21 @@ private extension View {
             .background(Color(nsColor: .textBackgroundColor))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+            .objectShadow()
+    }
+}
+
+/// A party poster: Crabby pinches the date line off the print.
+private struct Poster: View {
+    static let size = CGSize(width: 96, height: 144)
+
+    var body: some View {
+        Image("WelcomePoster")
+            .resizable()
+            .interpolation(.high)
+            .frame(width: Self.size.width, height: Self.size.height)
+            .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).strokeBorder(.black.opacity(0.08), lineWidth: 0.5))
             .objectShadow()
     }
 }
