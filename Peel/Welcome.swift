@@ -511,10 +511,21 @@ private struct IntroScene: View {
         let greeting = CGPoint(x: 214, y: 86)
         if elapsed < hello {
             let wave = Int(elapsed / 0.3) % 2 == 0
+            // The first object starts to arrive while Crabby settles down to cursor size and glances at it,
+            // so there's no beat of empty stage between the hello and the first pinch.
+            let first = examples[0]
+            let arriving = Self.arrival(elapsed - hello)
             return AnyView(ZStack(alignment: .topLeading) {
                 let settle = ease((elapsed - (hello - 0.45)) / 0.45)
-                CursorCrab(pose: CrabCursor.Pose(clawOpen: true, eyes: .happy, pawUp: wave && settle == 0, extra: settle > 0.3 ? .none : .hi),
-                           tip: greeting, scale: 1.7 - 0.7 * settle)
+                if arriving > 0 {
+                    first.object
+                        .offset(x: first.origin.x, y: first.origin.y + (1 - arriving) * 6)
+                        .opacity(arriving)
+                        .scaleEffect(0.97 + 0.03 * arriving)
+                }
+                CursorCrab(pose: CrabCursor.Pose(clawOpen: true, eyes: settle > 0.5 ? .look(dx: -1, dy: -1) : .happy,
+                                                 pawUp: wave && settle == 0, extra: settle > 0.3 ? .none : .hi),
+                           tip: greeting, scale: 1.7 - 0.35 * settle)
                     .opacity(ease(elapsed / 0.3))
             }
             .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
@@ -527,8 +538,8 @@ private struct IntroScene: View {
         let previousEnd = t < each ? greeting : point(before.to, in: before)
 
         let first = t < each
-        let shown = ease(local / (first ? 0.6 : 0.3)) * (1 - ease((local - 3.05) / 0.35))
-        let approach = ease((local - 0.1) / 0.5)
+        let shown = (first ? Self.arrival(local) : ease(local / 0.3)) * (1 - ease((local - 3.05) / 0.35))
+        let approach = first ? ease((local - 0.05) / 0.6) : ease((local - 0.1) / 0.5)
         let drag = ease((local - 0.7) / 0.8)
         let released = local >= 1.6
         let notice = ease((local - 1.7) / 0.3) * (1 - ease((local - 2.95) / 0.3))
@@ -549,7 +560,7 @@ private struct IntroScene: View {
                 .offset(x: example.origin.x, y: example.origin.y)
                 .opacity(shown)
                 .scaleEffect(0.97 + 0.03 * shown)
-                .offset(y: first ? (1 - shown) * 6 : 0)
+                .offset(y: first ? (1 - min(shown, 1)) * 6 : 0)
 
             if local > 0.7 && local < 3.1 {
                 let rect = CGRect(x: min(start.x, corner.x), y: min(start.y, corner.y),
@@ -592,6 +603,9 @@ private struct IntroScene: View {
             if t < 0.6 { pose.eyes = .look(dx: -1, dy: -1); pose.lean = -1; pose.mouth = .flat } else if t < 1.0 { pose.mouth = .open }
         }
     }
+
+    /// How far the first object has faded in, from 0.6 s before the hello ends (t is time since it ended).
+    private static func arrival(_ t: Double) -> Double { ease((t + 0.6) / 0.9) }
 
     private func point(_ p: CGPoint, in example: Example) -> CGPoint {
         CGPoint(x: example.origin.x + p.x, y: example.origin.y + p.y)
