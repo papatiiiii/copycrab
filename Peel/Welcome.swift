@@ -404,7 +404,7 @@ private struct MiniNotice: View {
         .padding(.trailing, action == nil ? 13 : 7)
         .padding(.vertical, 7)
         .background(shape.fill(colorScheme == .dark ? Color(white: 0.25) : .white))
-        .overlay(shape.strokeBorder(.primary.opacity(colorScheme == .dark ? 0.14 : 0.08), lineWidth: 0.5))
+        .overlay(shape.strokeBorder(.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), lineWidth: 1))
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.10), radius: 10, y: 4)
     }
 }
