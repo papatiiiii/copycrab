@@ -65,7 +65,7 @@ enum Welcome {
     static func finish() {
         guard let window else { return }
         // The ticked-by-default "Open at login" box on the last step.
-        if let model, model.openAtLogin, SMAppService.mainApp.status != .enabled {
+        if let model, model.offeredLogin, model.openAtLogin, SMAppService.mainApp.status != .enabled {
             try? SMAppService.mainApp.register()
         }
         // The middle of the picture, in screen points.
@@ -130,8 +130,10 @@ final class WelcomeModel: ObservableObject {
     @Published var pinched: String?
     /// The try-it pinch found no text.
     @Published var missed = false
-    /// "Open at login" on the last step: ticked unless turned off; applied when Done is pressed.
+    /// "Open at login" on the "You're all set" step: ticked unless turned off; applied when Done is pressed.
     @Published var openAtLogin = true
+    /// Only a box the person has actually seen counts: skipping the permission step skips the login item too.
+    var offeredLogin = false
     /// The two tricks on the try-it step, ticked once tried.
     @Published var triedOneLine = false
     @Published var triedSecret = false
@@ -231,12 +233,15 @@ struct WelcomeView: View {
                     .foregroundStyle(.tertiary)
                     .padding(.leading, 6)
             }
-            if model.step == 2 {
+            // With the permission sorted, the other bit of setup: ticked by default, next to the dots.
+            if model.step == 1 && model.canSee {
                 Toggle("Open at login", isOn: $model.openAtLogin)
                     .toggleStyle(.checkbox)
+                    .controlSize(.small)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .padding(.leading, 6)
+                    .onAppear { model.offeredLogin = true }
             }
             Spacer()
             secondaryButton
