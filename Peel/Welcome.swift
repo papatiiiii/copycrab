@@ -516,7 +516,7 @@ private struct IntroScene: View {
             let first = examples[0]
             let arriving = Self.arrival(elapsed - hello)
             return AnyView(ZStack(alignment: .topLeading) {
-                let settle = ease((elapsed - (hello - 0.45)) / 0.45)
+                let settle = ease((elapsed - (hello - 0.25)) / 0.25)
                 if arriving > 0 {
                     first.object
                         .offset(x: first.origin.x, y: first.origin.y + (1 - arriving) * 6)
@@ -525,7 +525,7 @@ private struct IntroScene: View {
                 }
                 CursorCrab(pose: CrabCursor.Pose(clawOpen: true, eyes: settle > 0.5 ? .look(dx: -1, dy: -1) : .happy,
                                                  pawUp: wave && settle == 0, extra: settle > 0.3 ? .none : .hi),
-                           tip: greeting, scale: 1.7 - 0.35 * settle)
+                           tip: greeting, scale: 1.7)
                     .opacity(ease(elapsed / 0.3))
             }
             .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
@@ -539,14 +539,15 @@ private struct IntroScene: View {
 
         let first = t < each
         let shown = (first ? Self.arrival(local) : ease(local / 0.3)) * (1 - ease((local - 3.05) / 0.35))
-        let approach = first ? ease((local - 0.05) / 0.6) : ease((local - 0.1) / 0.5)
+        // From the hello, Crabby glides straight to the first corner, shrinking to cursor size on the way.
+        let approach = first ? ease(local / 0.7) : ease((local - 0.1) / 0.5)
         let drag = ease((local - 0.7) / 0.8)
         let released = local >= 1.6
         let notice = ease((local - 1.7) / 0.3) * (1 - ease((local - 2.95) / 0.3))
         let start = point(example.from, in: example), end = point(example.to, in: example)
         let corner = lerp(start, end, drag)
         let tip = local < 0.7 ? lerp(previousEnd, start, approach) : corner
-        let moving = (local > 0.1 && local < 0.6) || (local > 0.7 && local < 1.5)
+        let moving = (!first && local > 0.1 && local < 0.6) || (local > 0.7 && local < 1.5)
         // While dragging, the claw snips open and shut every 14 pt, like the real cursor.
         let dragged = hypot(corner.x - start.x, corner.y - start.y)
         let snipping = local >= 0.7 && !released
@@ -578,7 +579,7 @@ private struct IntroScene: View {
                 .offset(y: 168 + (1 - notice) * 8)
                 .opacity(notice)
 
-            CursorCrab(pose: pose, tip: tip)
+            CursorCrab(pose: pose, tip: tip, scale: first && local < 0.7 ? 1.7 - 0.35 * approach : 1.35)
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
     }
