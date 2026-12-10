@@ -17,8 +17,13 @@ enum TextTidy {
         s = replace(s, #"(?<=[\p{L}\p{N}\)\]"”’]) +(?=[,.](?:\s|$))"#, "")
         s = replace(s, #"(?<=\S) +(?=[\)\]\}])"#, "")
         s = replace(s, #"(?<=[\(\[\{]) +(?=\S)"#, "")
-        // An opening curly quote read as an asterisk: (*Q4 pipeline review”) → (“Q4 pipeline review”).
-        s = replace(s, #"(?<=^|[\s\(\[])\*(?=[\p{L}\p{N}][^*“”"\n]*”)"#, "“")
+        // An opening quote read as an asterisk: (*Q4 pipeline review”) → (“Q4 pipeline review”). Right after an
+        // opening bracket it always is; elsewhere only when a closing quote follows. Straight or curly to match the text.
+        let open = s.contains("”") || !s.contains("\"") ? "“" : "\""
+        s = replace(s, #"(?<=[\(\[])\*(?=[\p{L}\p{N}])(?![^*\n]*\*)"#, open)
+        s = replace(s, #"(?<=^|\s)\*(?=[\p{L}\p{N}][^*“”"\n]*[”"])"#, open)
+        // A full stop read as a bullet at the end of a sentence: "after lunch •" → "after lunch."
+        s = replace(s, #"(?<=[\p{L}\p{N}\)]) ?[•·]$"#, ".")
         // Look-alike letters inside a number: "1O0" → "100", "2l5" → "215". Only when the word is mostly digits.
         s = fixNumbers(s)
         return s

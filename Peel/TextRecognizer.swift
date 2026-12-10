@@ -35,7 +35,8 @@ enum TextRecognizer {
             return StructuredText(blocks: lines.isEmpty ? [] : [.paragraph(lines: lines.map(\.text))],
                                   wraps: lines.isEmpty ? nil : [0: LineJoiner.wraps(lines)])
         }
-        let fromLines = ListDetector.structure(from: lines)
+        // Words with a wide gap between them ("The   meeting") can come back as separate pieces of one line.
+        let fromLines = ListDetector.structure(from: joinRowPieces(lines))
 
         // One line, or one paragraph that only wrapped, can't be a list: no need to wait for the document reader.
         let plainProse = !fromLines.hasLists && (lines.count <= 1 || LineJoiner.wraps(lines).allSatisfy { $0 })
@@ -56,6 +57,25 @@ enum TextRecognizer {
     static func documentReaderAlone(_ image: CGImage) async -> StructuredText? {
         guard #available(macOS 26.0, *) else { return nil }
         return try? await DocumentReader.structure(of: image)
+    }
+
+    /// Pieces of text on the same row with only a small gap between them (under about two letters' height):
+    /// one line, not several. Columns further apart stay separate.
+    static func joinRowPieces(_ lines: [ListDetector.Line]) -> [ListDetector.Line] {
+        var out: [ListDetector.Line] = []
+        for line in lines {
+            if let index = out.lastIndex(where: { abs($0.box.midY - line.box.midY) < min($0.box.height, line.box.height) * 0.5 }) {
+                let a = out[index].box.minX <= line.box.minX ? out[index] : line
+                let b = a.box == line.box ? out[index] : line
+                let gap = b.box.minX - a.box.maxX
+                if gap < min(a.box.height, b.box.height) * 2, gap > -a.box.height {
+                    out[index] = ListDetector.Line(text: a.text + " " + b.text, box: a.box.union(b.box))
+                    continue
+                }
+            }
+            out.append(line)
+        }
+        return out
     }
 
     nonisolated static func recognizeLines(_ image: CGImage, correction: Bool = true) throws -> [ListDetector.Line] {
