@@ -122,6 +122,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // For trying it again: the next capture plays Crabby's first-ever entrance.
         if CommandLine.arguments.contains("--meet-crabby") { Greeting.forgetFirstMeeting() }
+        // For checking the look: Copycrab --capture-test starts a capture a second after launch.
+        if CommandLine.arguments.contains("--capture-test") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { CaptureCoordinator.shared.start() }
+        }
         // For testing without the screen: Copycrab --read IMAGE prints what would be copied.
         if let flag = CommandLine.arguments.firstIndex(of: "--read"), CommandLine.arguments.count > flag + 1 {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
