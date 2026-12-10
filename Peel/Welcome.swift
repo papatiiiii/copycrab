@@ -1305,8 +1305,8 @@ private struct TryScene: View {
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
             content
-                .padding(.leading, 16)
-                .padding(.trailing, 20)
+                .padding(.leading, 20)
+                .padding(.trailing, 16)
                 .frame(width: 192, height: 76, alignment: .leading)
                 .background(shape.fill(Color(nsColor: .textBackgroundColor)))
                 .overlay(shape.strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
