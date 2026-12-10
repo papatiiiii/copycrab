@@ -33,7 +33,7 @@ enum CrabCursor {
         case scrap
         /// "hi!" floating beside the crab: the once-a-day hello.
         case hi
-        /// A "shh" speech bubble beside the crab: ninja mode, keep it quiet.
+        /// "shh" beside the crab, hand-drawn like the z's: ninja mode, keep it quiet.
         case shh
     }
 
@@ -321,21 +321,19 @@ enum CrabArt {
             sticker(CGPath(ellipseIn: CGRect(x: ctr.x - r, y: ctr.y - r, width: 2 * r, height: 2 * r), transform: nil),
                     fill: CGColor(srgbRed: 0.85, green: 0.95, blue: 1, alpha: 1), outline: 1.8, in: c)
         case .shh:
-            // A little speech bubble up and to the right, its tail pointing back at the crab.
-            let body = CGPath(roundedRect: CGRect(x: 64, y: 1.5, width: 27, height: 14.5), cornerWidth: 7, cornerHeight: 7, transform: nil)
-            let tail = CGMutablePath()
-            tail.move(to: CGPoint(x: 67, y: 12)); tail.addLine(to: CGPoint(x: 61.5, y: 20)); tail.addLine(to: CGPoint(x: 72.5, y: 14)); tail.closeSubpath()
-            sticker(body.union(tail), fill: white, outline: 1.8, in: c)
-            let font = CTFontCreateWithName("SF Pro Rounded Bold" as CFString, 10.5, nil)
-            let fallback = NSFont.systemFont(ofSize: 10.5, weight: .heavy)
-            let attributes: [NSAttributedString.Key: Any] = [.font: CTFontCopyPostScriptName(font) as String == "SFProRounded-Bold" ? font : fallback,
-                                                             .foregroundColor: black]
-            let lineText = CTLineCreateWithAttributedString(NSAttributedString(string: "shh", attributes: attributes))
-            let width = CTLineGetTypographicBounds(lineText, nil, nil, nil)
-            c.saveGState()
-            c.textMatrix = CGAffineTransform(scaleX: 1, y: -1)   // the art is drawn y-down
-            c.textPosition = CGPoint(x: 77.5 - width / 2, y: 12.4)
-            CTLineDraw(lineText, c)
+            // Hand-drawn like the z's and "hi!", big enough to read at cursor size: s h h.
+            let p = CGMutablePath()
+            c.saveGState(); c.translateBy(x: 2, y: 0)   // clear of the headband tails
+            p.move(to: CGPoint(x: 68.5, y: 11.4))                                                          // s
+            p.addCurve(to: CGPoint(x: 64.2, y: 12.8), control1: CGPoint(x: 67.4, y: 9.5), control2: CGPoint(x: 64.2, y: 10))
+            p.addCurve(to: CGPoint(x: 68.8, y: 16.4), control1: CGPoint(x: 64.2, y: 14.8), control2: CGPoint(x: 68.8, y: 14.2))
+            p.addCurve(to: CGPoint(x: 63.8, y: 17.8), control1: CGPoint(x: 68.8, y: 19.8), control2: CGPoint(x: 64.6, y: 19.8))
+            for x in [CGFloat(72), 81.5] {                                                                  // h, h
+                p.move(to: CGPoint(x: x, y: 2)); p.addLine(to: CGPoint(x: x, y: 19))
+                p.move(to: CGPoint(x: x, y: 13.5)); p.addQuadCurve(to: CGPoint(x: x + 6, y: 14), control: CGPoint(x: x + 3, y: 8.5))
+                p.addLine(to: CGPoint(x: x + 6, y: 19))
+            }
+            sticker(p, fill: nil, outline: 2.8, in: c)
             c.restoreGState()
         case .hi:
             // Hand-drawn strokes like the z's, beside the crab's raised claw, big enough to read at cursor size.

@@ -50,7 +50,7 @@ final class SelectionView: NSView {
         updateCursor()
     }
 
-    /// The ninja's "shh": a speech bubble and a shifty glance left and right, once per capture.
+    /// The ninja's "shh" and a shifty glance left and right, once per capture.
     private var shhShowing = false
     private var shhShown = false
     private var glance: CrabCursor.Eyes?
