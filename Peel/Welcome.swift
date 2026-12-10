@@ -569,7 +569,7 @@ private struct IntroScene: View {
         pose.eyes = .happy
         switch reaction {
         case .proud:
-            pose.extra = t > 0.15 ? .scrap : .none
+            break
         case .dance:
             pose.lean = t < 1.2 ? (Int(t / 0.45) % 2 == 0 ? -1 : 1) : 0
             if t < 1.2 { pose.mouth = .open }
