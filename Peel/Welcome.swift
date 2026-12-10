@@ -1194,10 +1194,12 @@ private struct TryItStep: View {
                         .accessibilityLabel("Shortcut \(shortcut.current.display)")
                     }
                     HStack(spacing: 10) {
-                        Button(changing ? "Cancel" : "Change Shortcut") { withAnimation(.snappy) { changing.toggle() } }
-                            .buttonStyle(.link)
-                        if !model.canSee {
-                            Text("·").foregroundStyle(.tertiary)
+                        // Off, the pinch can't work yet: that's the only thing worth a line. (The shortcut can
+                        // still be changed in Settings.)
+                        if model.canSee {
+                            Button(changing ? "Cancel" : "Change Shortcut") { withAnimation(.snappy) { changing.toggle() } }
+                                .buttonStyle(.link)
+                        } else {
                             Label("Screen Recording is off", systemImage: "exclamationmark.triangle.fill")
                                 .labelStyle(QuietLabel())
                                 .foregroundStyle(.orange)
