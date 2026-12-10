@@ -462,7 +462,7 @@ private struct IntroStep: View {
 private struct QuietLabel: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 5) {
-            configuration.icon.font(.system(size: 9.5, weight: .semibold))
+            configuration.icon.font(.system(size: 10.5, weight: .semibold))
             configuration.title
         }
     }
@@ -1015,7 +1015,7 @@ private struct PermissionStep: View {
                     }
                     .font(.system(size: 11.5))
                 } else {
-                    Label("It only ever looks inside the box you drag.", systemImage: "eye")
+                    Label("It only ever looks inside the box you drag.", systemImage: "rectangle.dashed")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .labelStyle(QuietLabel())
