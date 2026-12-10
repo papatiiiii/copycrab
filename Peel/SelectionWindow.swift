@@ -151,6 +151,7 @@ final class SelectionView: NSView {
         CrabSounds.grab()
         // The big claw snaps shut as you press, like a pinch; it opens again as you drag or let go.
         if !CrabCursor.reduceMotion {
+            actTimer?.invalidate(); act = nil   // a shrug or greeting still playing gives way
             clawOpen = false
             pressedAt = ProcessInfo.processInfo.systemUptime
             updateCursor()
@@ -205,12 +206,15 @@ final class SelectionView: NSView {
             startPoint = nil
             currentPoint = nil
             needsDisplay = true
-            // Just a click: the claw has snapped shut; open it again, after a beat so even a quick click shows the snap.
-            let shut = ProcessInfo.processInfo.systemUptime - pressedAt
-            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, 0.12 - shut)) { [weak self] in
-                guard let self, !self.finishing, self.startPoint == nil else { return }
-                self.clawOpen = true
-                self.updateCursor()
+            // Just a click: the claw has snapped shut on nothing. Hold the snap a beat (so even a quick click
+            // shows it), then a little shrug — little claw up, eyes up, mouth flat — and back to normal.
+            clawOpen = true
+            if !CrabCursor.reduceMotion {
+                let shut = max(0.12 - (ProcessInfo.processInfo.systemUptime - pressedAt), 0.04)
+                play([(Pose(clawOpen: false, eyes: gaze), shut),
+                      (Pose(eyes: .look(dx: 0, dy: -1), pawUp: true, mouth: .flat), 0.42)])
+            } else {
+                updateCursor()
             }
         }
     }
