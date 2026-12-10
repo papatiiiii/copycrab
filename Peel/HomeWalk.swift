@@ -129,41 +129,39 @@ private struct HomeWalkView: View {
     }
 }
 
-/// "Find me up here!" in a rounded bubble whose tail grows out of its right side towards the crab:
-/// one outline, one fill, so the tail is part of the bubble rather than stuck on.
+/// "Find me up here!" in a little popover, like the ones macOS shows from the menu bar: the popover material
+/// and a straight arrow with a softened tip, pointing at the crab. Bubble and arrow are one shape, so it's seamless.
 private struct SpeechBubble: View {
     @Environment(\.colorScheme) private var colorScheme
-    static let tail: CGFloat = 8
+    static let arrow: CGFloat = 9
 
     var body: some View {
-        let dark = colorScheme == .dark
-        let shape = BubbleShape(tail: Self.tail)
+        let shape = PopoverShape(arrow: Self.arrow)
         Text("Find me up here!")
-            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .font(.system(size: 14, weight: .semibold))
             .padding(.leading, 14)
-            .padding(.trailing, 14 + Self.tail)
+            .padding(.trailing, 14 + Self.arrow)
             .padding(.vertical, 9)
-            .background(shape.fill(dark ? Color(white: 0.25) : .white))
-            .overlay(shape.stroke(.primary.opacity(dark ? 0.08 : 0.06), lineWidth: 1))
-            .shadow(color: .black.opacity(dark ? 0.35 : 0.14), radius: 8, y: 3)
+            .background(ActiveMaterial(material: .popover).clipShape(shape))
+            .overlay(shape.stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08), lineWidth: 1))
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.16), radius: 9, y: 4)
             .fixedSize()
     }
 
-    private struct BubbleShape: Shape {
-        let tail: CGFloat
+    private struct PopoverShape: Shape {
+        let arrow: CGFloat
         func path(in rect: CGRect) -> Path {
-            let r: CGFloat = 12
-            let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width - tail, height: rect.height)
-            let mid = body.midY
+            let r: CGFloat = 10
+            let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width - arrow, height: rect.height)
+            let mid = body.midY, half: CGFloat = 9
             var p = Path()
             p.move(to: CGPoint(x: body.minX + r, y: body.minY))
             p.addArc(tangent1End: CGPoint(x: body.maxX, y: body.minY), tangent2End: CGPoint(x: body.maxX, y: body.maxY), radius: r)
-            // The tail: eases out of the side and comes to a soft point, a little below the middle.
-            p.addLine(to: CGPoint(x: body.maxX, y: mid - 7))
-            p.addCurve(to: CGPoint(x: rect.maxX, y: mid + 3),
-                       control1: CGPoint(x: body.maxX, y: mid - 1), control2: CGPoint(x: rect.maxX - 3, y: mid + 2))
-            p.addCurve(to: CGPoint(x: body.maxX, y: mid + 8),
-                       control1: CGPoint(x: rect.maxX - 3, y: mid + 5), control2: CGPoint(x: body.maxX + 1, y: mid + 7))
+            // The arrow: straight sides, a slightly rounded tip, as on a native popover.
+            p.addLine(to: CGPoint(x: body.maxX, y: mid - half))
+            p.addLine(to: CGPoint(x: rect.maxX - 1.6, y: mid - 1.6))
+            p.addQuadCurve(to: CGPoint(x: rect.maxX - 1.6, y: mid + 1.6), control: CGPoint(x: rect.maxX, y: mid))
+            p.addLine(to: CGPoint(x: body.maxX, y: mid + half))
             p.addArc(tangent1End: CGPoint(x: body.maxX, y: body.maxY), tangent2End: CGPoint(x: body.minX, y: body.maxY), radius: r)
             p.addArc(tangent1End: CGPoint(x: body.minX, y: body.maxY), tangent2End: CGPoint(x: body.minX, y: body.minY), radius: r)
             p.addArc(tangent1End: CGPoint(x: body.minX, y: body.minY), tangent2End: CGPoint(x: body.maxX, y: body.minY), radius: r)
