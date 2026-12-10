@@ -47,8 +47,6 @@ enum Welcome {
         window.title = "Welcome to Copycrab"
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
-        // The system's own "pop" for a window that wants attention: a quick scale-up with a little settle.
-        window.animationBehavior = .alertPanel
         window.contentView = NSHostingView(rootView: WelcomeView(model: model))
         let delegate = WelcomeWindowDelegate()
         self.delegate = delegate
