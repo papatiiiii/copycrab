@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// After the welcome: Crabby scuttles from the window up to the menu bar icon, waves and says "I live here!",
+/// After the welcome: Crabby scuttles from the window up to the menu bar icon, waves and says "Find me up here!",
 /// then hops into the icon. Shows new people where Copycrab lives, since there's no Dock icon.
 @MainActor
 enum HomeWalk {
@@ -114,7 +114,8 @@ private struct HomeWalkView: View {
         ZStack(alignment: .topLeading) {
             if model.bubble {
                 SpeechBubble()
-                    .position(x: crabCentre.x - crabHeight / 2 - 66, y: 120 - crabCentre.y - 4)
+                    .frame(width: crabCentre.x - crabHeight / 2 - 1, height: 120, alignment: .trailing)
+                    .offset(y: 120 - 2 * crabCentre.y - 4)
                     .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
             }
             Image(nsImage: CrabCursor.badge(model.pose, height: crabHeight))
@@ -128,34 +129,44 @@ private struct HomeWalkView: View {
     }
 }
 
-/// "I live here!" in a little rounded bubble, its tail pointing right at the crab.
+/// "Find me up here!" in a rounded bubble whose tail grows out of its right side towards the crab:
+/// one outline, one fill, so the tail is part of the bubble rather than stuck on.
 private struct SpeechBubble: View {
     @Environment(\.colorScheme) private var colorScheme
+    static let tail: CGFloat = 8
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        Text("I live here!")
+        let dark = colorScheme == .dark
+        let shape = BubbleShape(tail: Self.tail)
+        Text("Find me up here!")
             .font(.system(size: 15, weight: .semibold, design: .rounded))
-            .padding(.horizontal, 14)
+            .padding(.leading, 14)
+            .padding(.trailing, 14 + Self.tail)
             .padding(.vertical, 9)
-            .background(ActiveMaterial().clipShape(shape))
-            .overlay(shape.strokeBorder(Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12), lineWidth: 0.5))
-            .overlay(alignment: .trailing) {
-                Tail()
-                    .fill(.regularMaterial)
-                    .frame(width: 9, height: 12)
-                    .offset(x: 8)
-            }
-            .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+            .background(shape.fill(dark ? Color(white: 0.25) : .white))
+            .overlay(shape.stroke(.primary.opacity(dark ? 0.08 : 0.06), lineWidth: 1))
+            .shadow(color: .black.opacity(dark ? 0.35 : 0.14), radius: 8, y: 3)
             .fixedSize()
     }
 
-    private struct Tail: Shape {
+    private struct BubbleShape: Shape {
+        let tail: CGFloat
         func path(in rect: CGRect) -> Path {
+            let r: CGFloat = 12
+            let body = CGRect(x: rect.minX, y: rect.minY, width: rect.width - tail, height: rect.height)
+            let mid = body.midY
             var p = Path()
-            p.move(to: CGPoint(x: 0, y: rect.minY))
-            p.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-            p.addLine(to: CGPoint(x: 0, y: rect.maxY))
+            p.move(to: CGPoint(x: body.minX + r, y: body.minY))
+            p.addArc(tangent1End: CGPoint(x: body.maxX, y: body.minY), tangent2End: CGPoint(x: body.maxX, y: body.maxY), radius: r)
+            // The tail: eases out of the side and comes to a soft point, a little below the middle.
+            p.addLine(to: CGPoint(x: body.maxX, y: mid - 7))
+            p.addCurve(to: CGPoint(x: rect.maxX, y: mid + 3),
+                       control1: CGPoint(x: body.maxX, y: mid - 1), control2: CGPoint(x: rect.maxX - 3, y: mid + 2))
+            p.addCurve(to: CGPoint(x: body.maxX, y: mid + 8),
+                       control1: CGPoint(x: rect.maxX - 3, y: mid + 5), control2: CGPoint(x: body.maxX + 1, y: mid + 7))
+            p.addArc(tangent1End: CGPoint(x: body.maxX, y: body.maxY), tangent2End: CGPoint(x: body.minX, y: body.maxY), radius: r)
+            p.addArc(tangent1End: CGPoint(x: body.minX, y: body.maxY), tangent2End: CGPoint(x: body.minX, y: body.minY), radius: r)
+            p.addArc(tangent1End: CGPoint(x: body.minX, y: body.minY), tangent2End: CGPoint(x: body.maxX, y: body.minY), radius: r)
             p.closeSubpath()
             return p
         }
