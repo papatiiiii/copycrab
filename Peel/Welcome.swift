@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import CoreImage
+import ServiceManagement
 
 /// The welcome window: three short steps on first launch. What Copycrab does, letting it see the screen
 /// (Screen Recording), and the shortcut with a card to try it on. It can be opened again from the menu or Settings.
@@ -63,6 +64,10 @@ enum Welcome {
     /// The last step's button: the window closes and Crabby scuttles off to its home in the menu bar.
     static func finish() {
         guard let window else { return }
+        // The ticked-by-default "Open at login" box on the last step.
+        if let model, model.openAtLogin, SMAppService.mainApp.status != .enabled {
+            try? SMAppService.mainApp.register()
+        }
         // The middle of the picture, in screen points.
         let start = CGPoint(x: window.frame.midX, y: window.frame.maxY - 36 - 115)
         window.performClose(nil)
@@ -125,6 +130,8 @@ final class WelcomeModel: ObservableObject {
     @Published var pinched: String?
     /// The try-it pinch found no text.
     @Published var missed = false
+    /// "Open at login" on the last step: ticked unless turned off; applied when Done is pressed.
+    @Published var openAtLogin = true
     /// The two tricks on the try-it step, ticked once tried.
     @Published var triedOneLine = false
     @Published var triedSecret = false
@@ -222,6 +229,13 @@ struct WelcomeView: View {
                     .buttonStyle(.link)
                     .font(.system(size: 12))
                     .foregroundStyle(.tertiary)
+                    .padding(.leading, 6)
+            }
+            if model.step == 2 {
+                Toggle("Open at login", isOn: $model.openAtLogin)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
                     .padding(.leading, 6)
             }
             Spacer()
