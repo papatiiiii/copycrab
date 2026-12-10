@@ -33,7 +33,8 @@ enum Toast {
 
     private static func show(_ message: String, symbol: String = "", crab: ToastCrab?, tip: String? = nil, action: Action? = nil,
                              swatch: NSColor? = nil, outfit: Outfit, pending: Bool) {
-        let duration: Double = message.count > 24 ? 5 : (action != nil || tip != nil) ? 3.5 : 2
+        // Dozing Crabby (no Screen Recording) carries the one thing you must do: it stays long enough to act on.
+        let duration: Double = crab == .dozing ? 8 : message.count > 24 ? 5 : (action != nil || tip != nil) ? 3.5 : 2
         // A notice is waiting for this result: change it where it is.
         if let model, model.isPending, let panel, panel.isVisible {
             withAnimation(.snappy(duration: 0.28)) {
