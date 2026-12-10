@@ -55,6 +55,16 @@ enum Greeting {
     /// True once per day: the first time the crab appears. Marks it as used.
     static func takeDailyWave() -> Bool { take("helloWaveDay") }
 
+    /// True only the very first time the crab appears, ever. Marks it as used.
+    static func takeFirstMeeting() -> Bool {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: "metCrabby") else { return false }
+        defaults.set(true, forKey: "metCrabby")
+        return true
+    }
+
+    static func forgetFirstMeeting() { UserDefaults.standard.removeObject(forKey: "metCrabby") }
+
     private static func take(_ key: String) -> Bool {
         let defaults = UserDefaults.standard
         guard defaults.string(forKey: key) != today else { return false }
