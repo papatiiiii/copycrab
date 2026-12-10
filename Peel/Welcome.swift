@@ -488,7 +488,7 @@ private struct IntroScene: View {
             Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
                     message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
             Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
-                    message: "Pinched some code", tip: "4 lines of Swift", reaction: .nod),
+                    message: "Pinched a snippet", tip: "4 lines of Swift", reaction: .nod),
             Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 103, y: 38), to: CGPoint(x: 27, y: 97),
                     message: "Nabbed 6 words", reaction: .read),
         ]

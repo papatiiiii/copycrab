@@ -150,7 +150,7 @@ final class CaptureCoordinator {
                     let size = lines == 1 ? "1 line" : "\(lines) lines"
                     let tip = CodeReader.language(result.plainText(lineBreaks: .keep).components(separatedBy: "\n")).map { "\(size) of \($0)" } ?? size
                     let prose = result.asProse ?? []
-                    Toast.show(secret ? "Pinched code in secret" : Quips.verb() + " some code", crab: .caught, tip: secret ? Quips.secretTip : tip,
+                    Toast.show(secret ? "Pinched a snippet in secret" : Quips.verb() + " a snippet", crab: .caught, tip: secret ? Quips.secretTip : tip,
                                action: prose.isEmpty ? nil : Toast.Action(title: "As text") {
                                    let text = prose.joined(separator: "\n")
                                    Clipboard.write(Prefs.tidyUp ? TextTidy.tidy(text) : text)
