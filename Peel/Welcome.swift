@@ -59,6 +59,15 @@ enum Welcome {
 
     static func close() { window?.performClose(nil) }
 
+    /// The last step's button: the window closes and Crabby scuttles off to its home in the menu bar.
+    static func finish() {
+        guard let window else { return }
+        // Where the big crab sits in the window (centred, near the top), in screen points.
+        let start = CGPoint(x: window.frame.midX, y: window.frame.maxY - 44 - 46)
+        window.performClose(nil)
+        HomeWalk.run(from: start)
+    }
+
     fileprivate static func didClose() {
         model?.stop()
         model = nil
@@ -228,7 +237,7 @@ struct WelcomeView: View {
                     .controlSize(.large)
             }
         default:
-            Button(model.pinched == nil ? "Done" : "Start Pinching") { Welcome.close() }
+            Button(model.pinched == nil ? "Done" : "Start Pinching") { Welcome.finish() }
                 .welcomePrimary()
         }
     }

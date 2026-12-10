@@ -205,7 +205,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ShortcutStore.shared.start()
         // The welcome steps: on first launch, or straight away with --welcome [STEP] (1 to 3) for checking the look.
         let args = CommandLine.arguments
-        if let flag = args.firstIndex(of: "--welcome") {
+        // For checking the look: --home-walk sends Crabby from the middle of the screen to the menu bar.
+        if args.contains("--home-walk"), let screen = NSScreen.main {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))   // the menu bar icon appears just after launch
+                HomeWalk.run(from: CGPoint(x: screen.frame.midX, y: screen.frame.midY + 120))
+            }
+        } else if let flag = args.firstIndex(of: "--welcome") {
             let step = args.count > flag + 1 ? Int(args[flag + 1]) ?? 1 : 1
             Welcome.show(step: max(0, min(2, step - 1)))
         } else if !args.dropFirst().contains(where: { $0.hasPrefix("--") }) {
