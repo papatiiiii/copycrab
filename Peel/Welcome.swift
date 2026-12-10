@@ -482,15 +482,15 @@ private struct IntroScene: View {
             Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
                     message: "Pinched a table", tip: "3 × 4", action: "As text", reaction: .proud),
             Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
-                    message: "Pinched a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
+                    message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
             Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 15, y: 94), to: CGPoint(x: 137, y: 112),
                     message: "Pinched an email address", tip: "cora@example.com", action: "Email", reaction: .whoa),
             Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
-                    message: "Pinched a QR code", tip: "example.com", action: "Open", reaction: .whoa),
+                    message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
             Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 238, y: 104),
                     message: "Pinched some code", tip: "4 lines of Swift", reaction: .nod),
             Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 103, y: 38), to: CGPoint(x: 27, y: 97),
-                    message: "Pinched 6 words", reaction: .read),
+                    message: "Nabbed 6 words", reaction: .read),
         ]
     }
 

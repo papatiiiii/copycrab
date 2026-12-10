@@ -118,13 +118,13 @@ final class CaptureCoordinator {
                     }
                     if let link = LinkSnip.link(in: payload) {
                         if !testing { Clipboard.write(link.text) }
-                        Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
+                        Toast.show(Quips.verb() + " a QR code", crab: .caught, tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
                     } else {
                         if !testing { Clipboard.write(payload) }
                         let preview = payload.count > 32 ? String(payload.prefix(31)) + "…" : payload
                         // A QR code holding an email address, phone number, address, date or colour gets its button.
                         let smart = SmartCatch.whole(payload)
-                        Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : smart?.tip ?? preview,
+                        Toast.show(Quips.verb() + " a QR code", crab: .caught, tip: secret ? Quips.secretTip : smart?.tip ?? preview,
                                    action: smart?.action ?? LinkSnip.firstLink(in: payload).map { Self.open($0, title: "Open link") },
                                    swatch: smart?.swatch, outfit: outfit)
                     }
@@ -150,7 +150,7 @@ final class CaptureCoordinator {
                     let size = lines == 1 ? "1 line" : "\(lines) lines"
                     let tip = CodeReader.language(result.plainText(lineBreaks: .keep).components(separatedBy: "\n")).map { "\(size) of \($0)" } ?? size
                     let prose = result.asProse ?? []
-                    Toast.show(secret ? "Pinched code in secret" : "Pinched some code", crab: .caught, tip: secret ? Quips.secretTip : tip,
+                    Toast.show(secret ? "Pinched code in secret" : Quips.verb() + " some code", crab: .caught, tip: secret ? Quips.secretTip : tip,
                                action: prose.isEmpty ? nil : Toast.Action(title: "As text") {
                                    let text = prose.joined(separator: "\n")
                                    Clipboard.write(Prefs.tidyUp ? TextTidy.tidy(text) : text)
@@ -161,14 +161,14 @@ final class CaptureCoordinator {
                 // A table: copied so spreadsheets put each value in its own cell, with "As text" for plain lines.
                 if result.hasTables, !oneLine {
                     if !testing { Clipboard.write(result, lineBreaks: mode) }
-                    Toast.show(secret ? "Pinched a table in secret" : "Pinched a table", crab: .caught,
+                    Toast.show(secret ? "Pinched a table in secret" : Quips.verb() + " a table", crab: .caught,
                                tip: secret ? Quips.secretTip : Self.tableSize(result), action: Self.asText(result), outfit: outfit)
                     return
                 }
                 // A snip that is just a web address: copy it stitched back together and offer to open it.
                 if let link = LinkSnip.link(in: result) {
                     if !testing { Clipboard.write(link.text) }
-                    Toast.show(secret ? "Pinched a link in secret" : "Pinched a link", crab: .caught,
+                    Toast.show(secret ? "Pinched a link in secret" : Quips.verb() + " a link", crab: .caught,
                                tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
                     return
                 }

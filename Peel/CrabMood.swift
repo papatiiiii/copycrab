@@ -7,6 +7,9 @@ import AppKit
 /// Short, warm lines for the notice. Picked at random so it doesn't feel canned.
 @MainActor
 enum Quips {
+    /// The verb on a notice, so every catch doesn't read the same: mostly "Pinched", sometimes "Nabbed" or "Caught".
+    nonisolated static func verb() -> String { ["Pinched", "Pinched", "Nabbed", "Caught"].randomElement()! }
+
     static func copied(_ result: StructuredText) -> String {
         if case .list(let list)? = result.blocks.first(where: { if case .list = $0 { true } else { false } }),
            list.items.count > 1, Bool.random() {
