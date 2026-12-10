@@ -33,8 +33,6 @@ enum CrabCursor {
         case scrap
         /// "hi!" floating beside the crab: the once-a-day hello.
         case hi
-        /// "shh" beside the crab, hand-drawn like the z's: ninja mode, keep it quiet.
-        case shh
     }
 
     /// Everything a single cursor frame can show.
@@ -109,7 +107,7 @@ enum CrabArt {
     static let paddingPoints: CGFloat = 2
     static let sizePoints: CGFloat = 32 + 2 * paddingPoints
     /// Wider for the "hi!" frames, which say it to the right of the crab (the hotspot doesn't move).
-    static func widthPoints(_ pose: CrabCursor.Pose) -> CGFloat { pose.extra == .hi || pose.extra == .shh ? sizePoints + 15 : sizePoints }
+    static func widthPoints(_ pose: CrabCursor.Pose) -> CGFloat { pose.extra == .hi ? sizePoints + 15 : sizePoints }
     static let coral = CGColor(srgbRed: 1.0, green: 0.36, blue: 0.27, alpha: 1)
     static let black = CGColor(gray: 0.05, alpha: 1)
     static let white = CGColor(gray: 1, alpha: 1)
@@ -320,21 +318,6 @@ enum CrabArt {
             let (ctr, r) = spots[min(max(frame, 0), 2)]
             sticker(CGPath(ellipseIn: CGRect(x: ctr.x - r, y: ctr.y - r, width: 2 * r, height: 2 * r), transform: nil),
                     fill: CGColor(srgbRed: 0.85, green: 0.95, blue: 1, alpha: 1), outline: 1.8, in: c)
-        case .shh:
-            // Hand-drawn like the z's and "hi!", big enough to read at cursor size: s h h.
-            let p = CGMutablePath()
-            c.saveGState(); c.translateBy(x: 2, y: 0)   // clear of the headband tails
-            p.move(to: CGPoint(x: 68.5, y: 11.4))                                                          // s
-            p.addCurve(to: CGPoint(x: 64.2, y: 12.8), control1: CGPoint(x: 67.4, y: 9.5), control2: CGPoint(x: 64.2, y: 10))
-            p.addCurve(to: CGPoint(x: 68.8, y: 16.4), control1: CGPoint(x: 64.2, y: 14.8), control2: CGPoint(x: 68.8, y: 14.2))
-            p.addCurve(to: CGPoint(x: 63.8, y: 17.8), control1: CGPoint(x: 68.8, y: 19.8), control2: CGPoint(x: 64.6, y: 19.8))
-            for x in [CGFloat(72), 81.5] {                                                                  // h, h
-                p.move(to: CGPoint(x: x, y: 2)); p.addLine(to: CGPoint(x: x, y: 19))
-                p.move(to: CGPoint(x: x, y: 13.5)); p.addQuadCurve(to: CGPoint(x: x + 6, y: 14), control: CGPoint(x: x + 3, y: 8.5))
-                p.addLine(to: CGPoint(x: x + 6, y: 19))
-            }
-            sticker(p, fill: nil, outline: 2.8, in: c)
-            c.restoreGState()
         case .hi:
             // Hand-drawn strokes like the z's, beside the crab's raised claw, big enough to read at cursor size.
             let p = CGMutablePath()
