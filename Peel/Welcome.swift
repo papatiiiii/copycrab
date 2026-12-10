@@ -968,7 +968,7 @@ private struct PermissionStep: View {
     var body: some View {
         StepLayout(title: model.canSee ? "You’re all set" : "Crabby needs screen access",
                    subtitle: model.canSee
-                   ? "Thanks! It only ever looks inside the box you drag,\nand nothing ever leaves your Mac."
+                   ? "Thanks! Crabby only looks inside the box you drag,\nand nothing ever leaves your Mac."
                    : "Switch on Copycrab in System Settings,\nso it can see what you pinch.") {
             PermissionScene(isOn: model.canSee)
         } controls: {
