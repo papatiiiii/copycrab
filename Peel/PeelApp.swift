@@ -76,6 +76,10 @@ struct MenuContent: View {
     }
 
     @ViewBuilder private var appButtons: some View {
+        Button("Welcome to Copycrab…") {
+            Welcome.show()
+        }
+
         Button("Settings…") {
             NSApp.activate()
             openSettings()
@@ -199,5 +203,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CatchPreview.shared.start()
         // Global shortcut (⇧⌘2 unless changed in Settings) works from any app.
         ShortcutStore.shared.start()
+        // The welcome steps: on first launch, or straight away with --welcome [STEP] (1 to 3) for checking the look.
+        let args = CommandLine.arguments
+        if let flag = args.firstIndex(of: "--welcome") {
+            let step = args.count > flag + 1 ? Int(args[flag + 1]) ?? 1 : 1
+            Welcome.show(step: max(0, min(2, step - 1)))
+        } else if !args.dropFirst().contains(where: { $0.hasPrefix("--") }) {
+            Welcome.showIfNeeded()
+        }
     }
 }

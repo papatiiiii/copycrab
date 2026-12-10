@@ -60,6 +60,9 @@ struct SettingsView: View {
                 .onChange(of: keepHistory) { _, isOn in
                     if !isOn { CaptureHistory.shared.clear() }
                 }
+                LabeledContent("Welcome tour") {
+                    Button("Show Again") { Welcome.show() }
+                }
                 Toggle("Open at login", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, isOn in
                         do {
