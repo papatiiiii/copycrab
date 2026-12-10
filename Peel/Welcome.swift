@@ -221,7 +221,7 @@ struct WelcomeView: View {
                 Button("Skip") { model.go(to: 2) }
                     .buttonStyle(.link)
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.tertiary)
                     .padding(.leading, 6)
             }
             Spacer()
