@@ -483,8 +483,8 @@ private struct IntroScene: View {
                     message: "Pinched a table", tip: "3 × 4", action: "As text", reaction: .proud),
             Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
                     message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
-            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 15, y: 94), to: CGPoint(x: 163, y: 112),
-                    message: "Pinched an email address", tip: "pinch.me@example.com", action: "Email", reaction: .whoa),
+            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 15, y: 94), to: CGPoint(x: 138, y: 112),
+                    message: "Pinched an email address", tip: "snip@example.com", action: "Email", reaction: .whoa),
             Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
                     message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
             Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 238, y: 104),
@@ -776,7 +776,7 @@ private struct VideoCall: View {
                     Text("Don’t be shellfish.").font(.system(size: 14, weight: .bold)).foregroundStyle(.black.opacity(0.88))
                     Spacer(minLength: 0)
                     Text("Questions, ideas, gossip:").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
-                    Text(verbatim: "pinch.me@example.com").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                    Text(verbatim: "snip@example.com").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
