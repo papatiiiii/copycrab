@@ -32,9 +32,15 @@ enum ScreenGrabber {
 
         // Only the selected rectangle is captured, at the screen's full sharpness.
         let config = SCStreamConfiguration()
-        config.sourceRect = region.rect
-        config.width = Int(region.rect.width * region.scale)
-        config.height = Int(region.rect.height * region.scale)
+        // Snapped outward to whole screen pixels. A box that starts half a pixel off (trackpads give fractional
+        // positions) makes the capture resample every pixel, which blurs small text just enough for the reader
+        // to see "Gente" for "Genie" and "avallable" for "available", especially on non-Retina screens.
+        let s = region.scale
+        let minX = (region.rect.minX * s).rounded(.down), minY = (region.rect.minY * s).rounded(.down)
+        let maxX = (region.rect.maxX * s).rounded(.up), maxY = (region.rect.maxY * s).rounded(.up)
+        config.sourceRect = CGRect(x: minX / s, y: minY / s, width: (maxX - minX) / s, height: (maxY - minY) / s)
+        config.width = Int(maxX - minX)
+        config.height = Int(maxY - minY)
         config.showsCursor = false
         config.captureResolution = .best
 
