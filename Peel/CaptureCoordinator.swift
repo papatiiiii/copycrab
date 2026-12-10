@@ -78,8 +78,10 @@ final class CaptureCoordinator {
         dismissOverlays()
         // The notice appears the moment you let go and fills in when the text is read.
         Clipboard.concealed = secret
-        let outfit = Toast.Outfit(ninja: secret, pennant: oneLine)
-        Toast.showPending(secret ? "Pinching in secret…" : oneLine ? "Pinching a one-liner…" : "Pinching…", outfit: outfit)
+        let basket = Basket.shared
+        let collecting = basket.isCollecting
+        let outfit = Toast.Outfit(ninja: secret, pennant: oneLine, basket: collecting)
+        Toast.showPending(collecting ? "Adding to the basket…" : secret ? "Pinching in secret…" : oneLine ? "Pinching a one-liner…" : "Pinching…", outfit: outfit)
         // The snip sounds as you let go, with the claw closing: the notice filling in is the "got it".
         CrabSounds.snip()
         Timing.note("overlay gone, notice up", since: letGo)
@@ -110,11 +112,20 @@ final class CaptureCoordinator {
                 defer { Timing.note("let go → result in notice", since: letGo) }
                 let testing = CommandLine.arguments.contains("--snip-test")   // leaves history and clipboard alone
                 let keep = !testing && !secret   // history and stats
+                // Collect mode: the pinch goes in the basket and the clipboard gets the whole basket.
+                // (Checked again now: Done may have been pressed while this pinch was being read.)
+                @MainActor func collected(_ text: String) -> Bool {
+                    guard collecting, basket.isCollecting, !testing else { return false }
+                    basket.add(text)
+                    basket.showAdded(outfit: outfit)
+                    return true
+                }
                 // A QR code in the box: what's inside it is what you're after, not the text around it.
                 if let payload = await qr {
                     if keep {
                         CaptureHistory.shared.add(StructuredText(blocks: [.paragraph(lines: [payload])]))
                     }
+                    if collected(LinkSnip.link(in: payload)?.text ?? payload) { return }
                     if let link = LinkSnip.link(in: payload) {
                         if !testing { Clipboard.write(link.text) }
                         Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
@@ -141,6 +152,7 @@ final class CaptureCoordinator {
                     CrabStats.shared.add(result)
                 }
                 Timing.note("history + stats", since: step)
+                if collected(Self.collectText(result, lineBreaks: mode, oneLine: oneLine)) { return }
                 // Code: copied exactly, indentation and all, with "As text" in case it was really prose.
                 if result.isCode == true, !oneLine {
                     if !testing { Clipboard.write(result, lineBreaks: .keep) }
@@ -196,6 +208,13 @@ final class CaptureCoordinator {
 }
 
 extension CaptureCoordinator {
+
+    /// What a pinch adds to the basket: the same text a normal pinch would copy, as plain text.
+    static func collectText(_ result: StructuredText, lineBreaks mode: LineBreaks, oneLine: Bool) -> String {
+        if result.isCode == true, !oneLine { return result.plainText(lineBreaks: .keep) }
+        if let link = LinkSnip.link(in: result) { return link.text }
+        return result.plainText(lineBreaks: mode)
+    }
 
     /// The notice's button: switch the line breaks if that matters, otherwise open a link the snip contains.
     static func noticeAction(for result: StructuredText, copiedAs mode: LineBreaks) -> Toast.Action? {

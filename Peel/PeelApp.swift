@@ -11,13 +11,45 @@ struct PeelApp: App {
         MenuBarExtra {
             MenuContent()
         } label: {
-            Image("MenuBarIcon")
-                .accessibilityLabel("Copycrab")
+            MenuBarLabel()
         }
         Settings {
             SettingsView()
         }
     }
+}
+
+/// The menu bar crab. While collecting, a basket and the number of pinches in it sit beside it.
+struct MenuBarLabel: View {
+    @ObservedObject private var basket = Basket.shared
+
+    var body: some View {
+        if basket.isCollecting {
+            Image(nsImage: Self.withBasket)
+                .accessibilityLabel("Copycrab, collecting \(basket.count) pinches")
+            if basket.count > 0 { Text("\(basket.count)") }
+        } else {
+            Image("MenuBarIcon")
+                .accessibilityLabel("Copycrab")
+        }
+    }
+
+    /// The menu bar crab with a small basket symbol after it, as one template image so it follows the menu bar's colour.
+    static let withBasket: NSImage = {
+        let crab = NSImage(named: "MenuBarIcon") ?? NSImage()
+        let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+        let symbol = NSImage(systemSymbolName: "basket.fill", accessibilityDescription: nil)?.withSymbolConfiguration(config) ?? NSImage()
+        let gap: CGFloat = 2
+        let size = NSSize(width: crab.size.width + gap + symbol.size.width, height: max(crab.size.height, symbol.size.height))
+        let image = NSImage(size: size, flipped: false) { _ in
+            crab.draw(in: NSRect(x: 0, y: (size.height - crab.size.height) / 2, width: crab.size.width, height: crab.size.height))
+            symbol.draw(in: NSRect(x: crab.size.width + gap, y: (size.height - symbol.size.height) / 2 - 1,
+                                   width: symbol.size.width, height: symbol.size.height))
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
 }
 
 struct MenuContent: View {
@@ -26,6 +58,7 @@ struct MenuContent: View {
     @AppStorage("keepHistory") private var keepHistory = true
     @ObservedObject private var stats = CrabStats.shared
     @ObservedObject private var shortcut = ShortcutStore.shared
+    @ObservedObject private var basket = Basket.shared
 
     /// Today's captures if there are any, otherwise the most recent ones.
     private var catchOfTheDay: (title: String, entries: [CaptureHistory.Entry]) {
@@ -38,6 +71,25 @@ struct MenuContent: View {
             CaptureCoordinator.shared.start()
         }
         .keyboardShortcut(shortcut.current.keyEquivalent ?? "2", modifiers: shortcut.current.eventModifiers)
+
+        // Collect mode: each pinch adds to the basket instead of replacing what was copied.
+        Toggle("Collect Pinches", isOn: Binding(get: { basket.isCollecting }, set: { _ in basket.toggle() }))
+        if basket.isCollecting {
+            Section(basket.count == 0 ? "Basket: empty, pinch away" : "Basket: \(basket.summary)") {
+                if basket.count > 0 {
+                    Button("Copy All Again") {
+                        basket.copyAll()
+                        Toast.show("Copied the basket", crab: .caught, tip: basket.summary, outfit: Toast.Outfit(basket: true))
+                    }
+                    Button("Take Out Last Pinch") {
+                        basket.removeLast()
+                        Toast.show(basket.count == 0 ? "Basket's empty" : "Took out the last pinch", crab: .caught,
+                                   tip: basket.count == 0 ? nil : basket.summary, outfit: Toast.Outfit(basket: true))
+                    }
+                }
+                Button("Done Collecting") { basket.stop() }
+            }
+        }
 
         // The last few captures, newest first. Click one to copy it again.
         if keepHistory && !history.entries.isEmpty {
@@ -152,6 +204,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 CrabSounds.wake()
                 try? await Task.sleep(for: .seconds(1))
                 CaptureCoordinator.shared.finishForTest()
+            }
+        }
+        // For checking collect mode: Copycrab --basket-demo starts collecting and adds two pinches.
+        if CommandLine.arguments.contains("--basket-demo") {
+            Task { @MainActor in
+                Basket.shared.start()
+                try? await Task.sleep(for: .seconds(1.5))
+                Basket.shared.add("Invoice #4471, due 12 January")
+                Basket.shared.add("Acme Ltd\n22 Harbour Street\nBristol")
+                Basket.shared.showAdded(outfit: Toast.Outfit(basket: true))
             }
         }
         // For checking the look: Copycrab --show-toast shows the "Copied" pill once at launch.

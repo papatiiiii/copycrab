@@ -40,6 +40,8 @@ final class SelectionView: NSView {
     private var oneLine = false
     /// ⌥ held: pinching in secret, nothing kept. The crab wears a ninja mask.
     private var secret = false
+    /// Collect mode is on: the crab carries its basket.
+    private let collecting = Basket.shared.isCollecting
 
     private func noteModifiers(_ flags: NSEvent.ModifierFlags) {
         let shift = flags.contains(.shift), option = flags.contains(.option)
@@ -322,6 +324,7 @@ final class SelectionView: NSView {
         var pose = basePose
         pose.pennant = oneLine
         pose.ninja = secret
+        pose.basket = collecting
         if secret, let glance { pose.eyes = glance }
         return pose
     }
