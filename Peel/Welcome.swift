@@ -227,10 +227,7 @@ struct WelcomeView: View {
     }
 
     @ViewBuilder private var secondaryButton: some View {
-        if model.step == 1 && !model.canSee {
-            Button("Not Now") { model.go(to: 2) }
-                .controlSize(.large)
-        } else if model.step > 0 {
+        if model.step > 0 {
             Button("Back") { model.go(to: model.step - 1) }
                 .controlSize(.large)
         }
@@ -972,10 +969,16 @@ private struct PermissionStep: View {
                     }
                     .font(.system(size: 11.5))
                 } else {
-                    Label("It only ever looks inside the box you drag.", systemImage: "eye")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .labelStyle(QuietLabel())
+                    VStack(spacing: 8) {
+                        Label("It only ever looks inside the box you drag.", systemImage: "eye")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .labelStyle(QuietLabel())
+                        Button("Skip for now") { model.go(to: 2) }
+                            .buttonStyle(.link)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.tertiary)
+                    }
                 }
             }
             .transition(.opacity)
@@ -1149,9 +1152,11 @@ private struct TryItStep: View {
                             .buttonStyle(.link)
                         if !model.canSee {
                             Text("·").foregroundStyle(.tertiary)
-                            Button("Screen Recording is off") { model.go(to: 1) }
+                            Label("Screen Recording is off", systemImage: "exclamationmark.triangle.fill")
+                                .labelStyle(QuietLabel())
+                                .foregroundStyle(.orange)
+                            Button("Turn On") { model.go(to: 1) }
                                 .buttonStyle(.link)
-                                .tint(.orange)
                         }
                     }
                     .font(.system(size: 11.5))
