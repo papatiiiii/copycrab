@@ -285,16 +285,20 @@ enum CrabArt {
         let stick = CGMutablePath()
         if front { stick.move(to: CGPoint(x: 54.75, y: 22)) } else { stick.move(to: CGPoint(x: 54, y: 33)) }
         stick.addLine(to: CGPoint(x: 56, y: 1.5))
-        if !front { c.addPath(stick); c.setStrokeColor(white); c.setLineWidth(2.4 + 4); c.strokePath() }
-        c.addPath(stick); c.setStrokeColor(black); c.setLineWidth(2.4); c.strokePath()
-        guard front else { return }
         // The pennant flies outward, away from the crab, with a calm, gentle wave.
         let flag = CGMutablePath()
         flag.move(to: CGPoint(x: 56, y: 1.5))
         flag.addQuadCurve(to: CGPoint(x: 81, y: 9.2), control: CGPoint(x: 69, y: 3.8))
         flag.addQuadCurve(to: CGPoint(x: 55.5, y: 17), control: CGPoint(x: 69, y: 14.8))
         flag.closeSubpath()
-        sticker(flag, fill: pennantYellow, outline: 2.2, in: c)
+        // White halos first (stick behind the crab, flag in front), then the black stick on top of them,
+        // so no white line ever cuts between the flag and its stick.
+        if !front { c.addPath(stick); c.setStrokeColor(white); c.setLineWidth(2.4 + 4); c.strokePath() }
+        if front { c.addPath(flag); c.setStrokeColor(white); c.setLineWidth(2.2 + 4); c.strokePath() }
+        c.addPath(stick); c.setStrokeColor(black); c.setLineWidth(2.4); c.strokePath()
+        guard front else { return }
+        c.addPath(flag); c.setFillColor(pennantYellow); c.fillPath()
+        c.addPath(flag); c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
         // A bold "1" in the widest part of the flag, near the pole.
         c.setStrokeColor(black); c.setLineWidth(2.8); c.setLineCap(.round); c.setLineJoin(.round)
         c.move(to: CGPoint(x: 61.3, y: 6.2)); c.addLine(to: CGPoint(x: 64, y: 4.3)); c.addLine(to: CGPoint(x: 64, y: 14)); c.strokePath()
