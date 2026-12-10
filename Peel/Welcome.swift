@@ -313,7 +313,7 @@ private struct Stage<Content: View>: View {
         ZStack(alignment: .topLeading) {
             shape.fill(.primary.opacity(colorScheme == .dark ? 0.05 : 0.035))
             Canvas { context, size in
-                let dot = Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.11)
+                let dot = Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.11)
                 var y: CGFloat = 8
                 while y < size.height {
                     var x: CGFloat = 8
