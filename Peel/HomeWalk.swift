@@ -9,7 +9,7 @@ enum HomeWalk {
 
     /// The crab's size once home; it starts the size of the crab in the welcome window's notice.
     private static let crabHeight: CGFloat = 52
-    private static let startScale: CGFloat = 0.6
+    private static let startScale: CGFloat = 1
     /// The panel travels with the crab: the bubble on the left, the crab on the right.
     private static let size = NSSize(width: 300, height: 120)
     private static let crabCentre = CGPoint(x: 245, y: 60)   // from the panel's bottom-left
