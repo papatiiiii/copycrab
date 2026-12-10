@@ -217,6 +217,13 @@ struct WelcomeView: View {
             .animation(.snappy, value: model.step)
             .accessibilityElement()
             .accessibilityLabel("Step \(model.step + 1) of 3")
+            if model.step == 1 && !model.canSee {
+                Button("Skip") { model.go(to: 2) }
+                    .buttonStyle(.link)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 6)
+            }
             Spacer()
             secondaryButton
             primaryButton
@@ -969,16 +976,10 @@ private struct PermissionStep: View {
                     }
                     .font(.system(size: 11.5))
                 } else {
-                    VStack(spacing: 8) {
-                        Label("It only ever looks inside the box you drag.", systemImage: "eye")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .labelStyle(QuietLabel())
-                        Button("Skip for now") { model.go(to: 2) }
-                            .buttonStyle(.link)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.tertiary)
-                    }
+                    Label("It only ever looks inside the box you drag.", systemImage: "eye")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .labelStyle(QuietLabel())
                 }
             }
             .transition(.opacity)
