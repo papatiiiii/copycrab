@@ -947,10 +947,10 @@ private struct PermissionStep: View {
     @ObservedObject var model: WelcomeModel
 
     var body: some View {
-        StepLayout(title: model.canSee ? "You’re all set" : "Let Crabby see your screen",
+        StepLayout(title: model.canSee ? "You’re all set" : "Crabby needs screen access",
                    subtitle: model.canSee
                    ? "Thanks! It only ever looks inside the box you drag,\nand nothing ever leaves your Mac."
-                   : "Switch on Copycrab in System Settings,\nso Crabby can see what you pinch.") {
+                   : "Switch on Copycrab in System Settings,\nso it can see what you pinch.") {
             PermissionScene(isOn: model.canSee)
         } controls: {
             Group {
