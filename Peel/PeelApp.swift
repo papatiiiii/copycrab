@@ -26,6 +26,7 @@ struct MenuContent: View {
     @AppStorage("keepHistory") private var keepHistory = true
     @ObservedObject private var stats = CrabStats.shared
     @ObservedObject private var shortcut = ShortcutStore.shared
+    @ObservedObject private var access = ScreenAccess.shared
 
     /// Today's captures if there are any, otherwise the most recent ones.
     private var catchOfTheDay: (title: String, entries: [CaptureHistory.Entry]) {
@@ -34,6 +35,15 @@ struct MenuContent: View {
     }
 
     var body: some View {
+        // Without Screen Recording nothing can be pinched: say so first, with the way to fix it.
+        if !access.isGranted {
+            Button {
+                ScreenAccess.openSettings()
+            } label: {
+                Label("Turn On Screen Recording…", systemImage: "exclamationmark.triangle.fill")
+            }
+            Divider()
+        }
         Button("Pinch Text") {
             CaptureCoordinator.shared.start()
         }

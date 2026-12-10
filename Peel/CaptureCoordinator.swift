@@ -14,10 +14,11 @@ final class CaptureCoordinator {
     func start() {
         guard overlays.isEmpty else { return }
 
-        // macOS asks once for Screen Recording permission.
-        guard CGPreflightScreenCaptureAccess() else {
-            CGRequestScreenCaptureAccess()
-            Toast.show(Quips.noPermission, symbol: "lock.fill")
+        // macOS asks once for Screen Recording permission. After that, only the notice's button gets you there.
+        guard ScreenAccess.granted else {
+            if !ScreenAccess.pretendOff { CGRequestScreenCaptureAccess() }
+            Toast.show(Quips.noPermission, crab: .dozing,
+                       action: Toast.Action(title: "Open Settings") { ScreenAccess.openSettings(); return "Opening Settings…" })
             return
         }
 
@@ -236,5 +237,35 @@ extension CaptureCoordinator {
 extension NSScreen {
     var displayID: CGDirectDisplayID {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
+    }
+}
+
+/// Whether Copycrab may read the screen (Screen Recording), checked every couple of seconds
+/// so the menu and Settings can say so, and clear the warning by themselves once it's on.
+@MainActor
+final class ScreenAccess: ObservableObject {
+    static let shared = ScreenAccess()
+    /// For checking the look: --no-permission makes the whole app behave as if Screen Recording were off.
+    static let pretendOff = CommandLine.arguments.contains("--no-permission") || CommandLine.arguments.contains("--welcome-no-permission")
+    static var granted: Bool { !pretendOff && CGPreflightScreenCaptureAccess() }
+
+    @Published private(set) var isGranted = ScreenAccess.granted
+    private var timer: Timer?
+
+    private init() {
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                let now = ScreenAccess.granted
+                if self?.isGranted != now { self?.isGranted = now }
+            }
+        }
+    }
+
+    /// System Settings, at the Screen Recording page.
+    static func openSettings() {
+        if !pretendOff { CGRequestScreenCaptureAccess() }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
     }
 }

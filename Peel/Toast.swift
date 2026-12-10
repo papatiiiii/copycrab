@@ -308,6 +308,8 @@ enum ToastCrab: Equatable {
     case dance
     /// Busy reading: eyes on the work, claw clicking.
     case snipping
+    /// Can't see (no Screen Recording): sat down, eyes shut, z's drifting up.
+    case dozing
 }
 
 /// The cursor's crab, in colour, as the notice's icon.
@@ -338,6 +340,9 @@ struct ToastCrabView: View {
             return Pose(clawOpen: even, eyes: .happy, step: even ? 1 : 2, pawUp: true, lean: even ? -1 : 1)
         case .snipping:
             return Pose(clawOpen: frame % 2 == 0, eyes: .focused(dx: 0, dy: 1))
+        case .dozing:
+            let z = frame % 4
+            return Pose(eyes: .sleepy, mouth: .flat, extra: z == 0 ? .none : .zzz(z - 1), sitting: true)
         }
     }
 
@@ -348,6 +353,13 @@ struct ToastCrabView: View {
             .accessibilityHidden(true)
             .task(id: kind) {
                 guard animate else { return }
+                if kind == .dozing {
+                    while !Task.isCancelled {
+                        frame += 1
+                        try? await Task.sleep(for: .milliseconds(550))
+                    }
+                    return
+                }
                 if kind == .snipping {
                     // Snip, snip… until the result arrives.
                     while !Task.isCancelled {
@@ -375,7 +387,7 @@ struct ToastCrabView: View {
                         try? await Task.sleep(for: .milliseconds(150))
                     }
                     withAnimation(.spring(duration: 0.25)) { lift = 0 }
-                case .snipping: break
+                case .snipping, .dozing: break
                 }
             }
             // While the pointer rests on the notice, Crabby keeps an eye on it and blinks now and then.

@@ -38,7 +38,7 @@ enum Quips {
         defaults.set(count + 1, forKey: key)
         return "Tip: hold ⇧ while dragging for a one-liner"
     }
-    static let noPermission = "I can’t see! Turn on Screen Recording for Copycrab"
+    static let noPermission = "I can’t see your screen yet"
     static let failed = "Couldn’t read the screen. Try again?"
 }
 
