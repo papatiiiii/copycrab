@@ -340,6 +340,7 @@ private struct Stage<Content: View>: View {
 private struct MiniWindow<Content: View>: View {
     let size: CGSize
     @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -356,7 +357,9 @@ private struct MiniWindow<Content: View>: View {
         .background(Color(nsColor: .textBackgroundColor))
         // Clipped, so the sidebar's tint follows the rounded corners instead of poking out square.
         .clipShape(shape)
-        .overlay(shape.strokeBorder(.primary.opacity(0.07), lineWidth: 1))
+        // In dark mode the window's own darker fill already sets it apart; a light line there only traced
+        // the lighter sidebar. In light mode a faint edge keeps the white window off the pale stage.
+        .overlay(shape.strokeBorder(.primary.opacity(colorScheme == .dark ? 0 : 0.06), lineWidth: 1))
         .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
         .shadow(color: .black.opacity(0.05), radius: 1, y: 0.5)
     }
