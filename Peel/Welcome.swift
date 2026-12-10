@@ -569,21 +569,15 @@ private struct IntroScene: View {
         pose.eyes = .happy
         switch reaction {
         case .proud:
-            pose.hop = t < 0.25
             pose.extra = t > 0.15 ? .scrap : .none
         case .dance:
-            let beat = Int(t / 0.22) % 2 == 0
-            pose.hop = beat
-            pose.pawUp = !beat
-            pose.lean = beat ? -1 : 1
+            pose.lean = t < 1.2 ? (Int(t / 0.45) % 2 == 0 ? -1 : 1) : 0
         case .whoa:
-            if t < 0.55 { pose.eyes = .wide; pose.mouth = .open } else { pose.hop = t < 0.75 }
+            if t < 0.4 { pose.eyes = .wide }
         case .nod:
-            let n = Int(t / 0.2)
-            pose.eyes = n < 4 && n % 2 == 1 ? .look(dx: 0, dy: 1) : .happy
-            pose.hop = n < 4 && n % 2 == 0
+            if t > 0.2 && t < 0.45 { pose.eyes = .look(dx: 0, dy: 1) }
         case .read:
-            if t < 0.6 { pose.eyes = .look(dx: -1, dy: -1); pose.lean = -1 } else { pose.mouth = .open; pose.hop = t < 0.8 }
+            if t < 0.6 { pose.eyes = .look(dx: -1, dy: -1); pose.lean = -1 }
         }
     }
 
