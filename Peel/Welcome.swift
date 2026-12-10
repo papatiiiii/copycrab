@@ -1103,9 +1103,13 @@ private struct PermissionScene: View {
             Spacer()
             Capsule()
                 .fill(on ? AnyShapeStyle(Color(nsColor: .systemBlue)) : AnyShapeStyle(Color.primary.opacity(0.12)))
-                .frame(width: 26, height: 15)
+                // Whole-point sizes (28 × 16, a 12 pt knob 2 pt in), so it sits on exact pixels on any screen.
+                .frame(width: 28, height: 16)
                 .overlay(alignment: on ? .trailing : .leading) {
-                    Circle().fill(.white).shadow(color: .black.opacity(0.2), radius: 0.5, y: 0.5).padding(1.5)
+                    Circle().fill(.white)
+                        .frame(width: 12, height: 12)
+                        .shadow(color: .black.opacity(0.18), radius: 1, y: 1)
+                        .padding(2)
                 }
                 .background {
                     if highlight {
