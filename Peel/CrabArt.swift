@@ -206,7 +206,11 @@ enum CrabArt {
     static func draw(_ pose: CrabCursor.Pose, haloExtra: CGFloat = 5, in c: CGContext) {
         let eyes = pose.eyes
         c.setLineCap(.round); c.setLineJoin(.round)
-        var parts = parts(clawOpen: pose.clawOpen, step: pose.step, pawUp: pose.pawUp, sitting: pose.sitting)
+        // Holding the pennant, the little claw never lets go: "paw up" becomes a flick of the wrist that waves the flag.
+        let flagWave = pose.pennant && pose.pawUp && !pose.sitting
+        var parts = parts(clawOpen: pose.clawOpen, step: pose.step, pawUp: pose.pawUp && !pose.pennant, sitting: pose.sitting)
+        var flick = wristFlick
+        if flagWave, let paw = parts[3].0.copy(using: &flick) { parts[3].0 = paw }
         if pose.ninja {
             // Ninja: a black suit and a black mask around the eyes, red headband tails flying. The claws stay coral.
             drawNinjaTails(drop: pose.sitting ? sitDrop : 0, in: c)
@@ -217,7 +221,7 @@ enum CrabArt {
             parts.insert((CGPath(roundedRect: CGRect(x: 25.5, y: 18.5 + drop, width: 26, height: 5.5), cornerWidth: 2.75, cornerHeight: 2.75, transform: nil), ninjaRed), at: 4)
         }
         // The pennant goes behind the crab, so the little claw's pincers overlap the stick: held, not stuck on.
-        if pose.pennant { drawPennant(in: c, front: false) }
+        if pose.pennant { drawPennant(in: c, front: false, waving: flagWave) }
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth((index == 0 ? legWidth : line) + haloExtra); c.strokePath()
@@ -239,7 +243,7 @@ enum CrabArt {
         if !pose.ninja { drawMouth(pose.mouth, drop: drop, in: c) }
 
         drawExtra(pose.extra, in: c)
-        if pose.pennant { drawPennant(in: c, front: true) }
+        if pose.pennant { drawPennant(in: c, front: true, waving: flagWave) }
     }
 
     private static func drawMouth(_ mouth: CrabCursor.Mouth, drop: CGFloat, in c: CGContext) {
@@ -280,7 +284,13 @@ enum CrabArt {
     /// A little yellow "1" pennant held up in the little claw: one line.
     /// Drawn twice: behind the crab (`front` false), so the little claw's pincers overlap the stick's foot,
     /// then the stick's upper part and the flag again in front, so the crab's white outline doesn't cut the stick.
-    private static func drawPennant(in c: CGContext, front: Bool) {
+    /// The little claw's wrist (the end of its arm), and the flick that waves the flag: claw and pennant turn together.
+    static let wrist = CGPoint(x: 52.5, y: 34)
+    static let wristFlick = CGAffineTransform(translationX: wrist.x, y: wrist.y).rotated(by: 0.2).translatedBy(x: -wrist.x, y: -wrist.y)
+
+    private static func drawPennant(in c: CGContext, front: Bool, waving: Bool) {
+        c.saveGState(); defer { c.restoreGState() }
+        if waving { c.concatenate(wristFlick) }
         // The stick, from inside the little claw up.
         let stick = CGMutablePath()
         if front { stick.move(to: CGPoint(x: 54.75, y: 22)) } else { stick.move(to: CGPoint(x: 54, y: 33)) }

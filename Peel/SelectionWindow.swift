@@ -211,8 +211,10 @@ final class SelectionView: NSView {
             clawOpen = true
             if !CrabCursor.reduceMotion {
                 let shut = max(0.12 - (ProcessInfo.processInfo.systemUptime - pressedAt), 0.04)
-                play([(Pose(clawOpen: false, eyes: gaze), shut),
-                      (Pose(eyes: .look(dx: 0, dy: -1), pawUp: true, mouth: .flat), 0.42)])
+                let huh = Pose(eyes: .look(dx: 0, dy: -1), mouth: .flat), flick = Pose(eyes: .look(dx: 0, dy: -1), pawUp: true, mouth: .flat)
+                // Holding the one-liner pennant, the shrug becomes two quick flag waves from the little claw.
+                play(oneLine ? [(Pose(clawOpen: false, eyes: gaze), shut), (flick, 0.12), (huh, 0.09), (flick, 0.12), (huh, 0.12)]
+                             : [(Pose(clawOpen: false, eyes: gaze), shut), (flick, 0.42)])
             } else {
                 updateCursor()
             }
