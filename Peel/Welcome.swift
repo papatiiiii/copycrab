@@ -1285,7 +1285,7 @@ private struct TryScene: View {
                     Card {
                         HStack(spacing: 10) {
                             RoundedRectangle(cornerRadius: 6, style: .continuous).fill(coral).frame(width: 24, height: 24)
-                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.black.opacity(0.1), lineWidth: 0.5))
+                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 1))
                             Text("#FF5C45").font(.system(size: 15, weight: .medium, design: .monospaced))
                         }
                     }
