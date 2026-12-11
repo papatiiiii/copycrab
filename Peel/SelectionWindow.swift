@@ -27,6 +27,9 @@ final class SelectionWindow: NSWindow {
 
     override var canBecomeKey: Bool { true }
 
+    /// Sets the crab pointer now, if the pointer is over this screen (see SelectionView.showCursor).
+    func showCursor() { (contentView as? SelectionView)?.showCursor() }
+
     /// Stops the crab's timers and gives up the custom cursor.
     func tearDown() {
         (contentView as? SelectionView)?.tearDown()
@@ -129,9 +132,7 @@ final class SelectionView: NSView {
         // and nothing changes it again until the mouse moves. So set the crab again a moment later.
         for delay in [0.08, 0.25] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, !self.finishing, self.introStart == nil || self.introHandedOver,
-                      self.window?.isVisible == true, self.mouseIsHere else { return }
-                self.cursor.set()
+                self?.showCursor()
             }
         }
         // Wait a beat, so the window is on screen before the first frame.
@@ -142,6 +143,13 @@ final class SelectionView: NSView {
     }
 
     override func cursorUpdate(with event: NSEvent) { cursor.set() }
+
+    /// Shows the current crab pointer straight away, without waiting for the mouse to move.
+    func showCursor() {
+        guard !finishing, introStart == nil || introHandedOver, window?.isVisible == true, mouseIsHere else { return }
+        window?.invalidateCursorRects(for: self)
+        cursor.set()
+    }
 
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)

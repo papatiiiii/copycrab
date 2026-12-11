@@ -8,6 +8,7 @@ final class CaptureCoordinator {
 
     private var overlays: [SelectionWindow] = []
     private var resignObserver: NSObjectProtocol?
+    private var becomeActiveObserver: NSObjectProtocol?
     /// The app you were in when the capture started; it gets focus back afterwards.
     private var previousApp: NSRunningApplication?
 
@@ -23,7 +24,9 @@ final class CaptureCoordinator {
         }
 
         previousApp = NSWorkspace.shared.frontmostApplication
-        NSApp.activate()
+        // Copycrab has to be the active app for its pointer to show. The polite activate() can be turned down
+        // (it was when started from the menu, so the normal pointer stayed until a click), so insist.
+        NSApp.activate(ignoringOtherApps: true)
         // Before Crabby's first-ever entrance the normal pointer stays until the big crab takes its place,
         // so the small crab doesn't show first.
         let firstMeeting = Greeting.firstMeetingPending && !CrabCursor.reduceMotion
@@ -45,6 +48,12 @@ final class CaptureCoordinator {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismissOverlays() }
         }
+        // If becoming active lands a moment later, show the crab then rather than waiting for the mouse to move.
+        becomeActiveObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.overlays.forEach { $0.showCursor() } }
+        }
         // The window under the mouse gets the keyboard, so Esc cancels.
         let mouse = NSEvent.mouseLocation
         (overlays.first { $0.frame.contains(mouse) } ?? overlays.first)?.makeKey()
@@ -54,6 +63,8 @@ final class CaptureCoordinator {
         guard !overlays.isEmpty else { return }
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         resignObserver = nil
+        if let becomeActiveObserver { NotificationCenter.default.removeObserver(becomeActiveObserver) }
+        becomeActiveObserver = nil
         overlays.forEach { $0.tearDown(); $0.orderOut(nil) }
         overlays.removeAll()
         CrabSounds.rest()
