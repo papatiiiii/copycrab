@@ -25,7 +25,7 @@ Press **⇧⌘2** and Crabby, the little crab in your menu bar, becomes your cur
 
 ## Private by design
 
-Text is read on your Mac with Apple's Vision framework. Copycrab never connects to the internet, and nothing you pinch ever leaves your Mac. Recent captures are stored only on your Mac, and you can turn them off.
+Text is read on your Mac with Apple's Vision framework. Copycrab never connects to the internet, and nothing you pinch ever leaves your Mac. Copycrab can't go online, and macOS enforces it. Recent captures are stored only on your Mac, and you can turn them off.
 
 ## Install
 
