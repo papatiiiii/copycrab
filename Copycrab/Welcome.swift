@@ -328,6 +328,8 @@ private struct StepLayout<Scene: View, Controls: View>: View {
 /// The rounded panel the pictures sit on: a faint dot grid, like a design canvas.
 private struct Stage<Content: View>: View {
     var height: CGFloat = stageSize.height
+    /// Off only for the README GIF, where the fine dots turn to mush.
+    var dots = true
     @ViewBuilder var content: Content
     @Environment(\.colorScheme) private var colorScheme
 
@@ -335,18 +337,20 @@ private struct Stage<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         ZStack(alignment: .topLeading) {
             shape.fill(.primary.opacity(colorScheme == .dark ? 0.05 : 0.035))
-            Canvas { context, size in
-                let dot = Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.11)
-                // Centred, so the margin around the dots is the same on every side.
-                let x0 = 8 + size.width.truncatingRemainder(dividingBy: 16) / 2
-                var y = 8 + size.height.truncatingRemainder(dividingBy: 16) / 2
-                while y < size.height - 4 {
-                    var x = x0
-                    while x < size.width - 4 {
-                        context.fill(Path(ellipseIn: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5)), with: .color(dot))
-                        x += 16
+            if dots {
+                Canvas { context, size in
+                    let dot = Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.11)
+                    // Centred, so the margin around the dots is the same on every side.
+                    let x0 = 8 + size.width.truncatingRemainder(dividingBy: 16) / 2
+                    var y = 8 + size.height.truncatingRemainder(dividingBy: 16) / 2
+                    while y < size.height - 4 {
+                        var x = x0
+                        while x < size.width - 4 {
+                            context.fill(Path(ellipseIn: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5)), with: .color(dot))
+                            x += 16
+                        }
+                        y += 16
                     }
-                    y += 16
                 }
             }
             content
@@ -1359,7 +1363,7 @@ func renderWelcomeFilm(to dir: String, fps: Double = 30, skipHello: Bool = false
     let start = skipHello ? scene.filmLength + 0.01 : 0
     let count = Int((length * fps).rounded())
     for i in 0..<count {
-        let view = Stage { scene.filmFrame(at: start + Double(i) / fps) }
+        let view = Stage(dots: false) { scene.filmFrame(at: start + Double(i) / fps) }
             .background(Color.white)
             .environment(\.colorScheme, .light)
         let renderer = ImageRenderer(content: view)
