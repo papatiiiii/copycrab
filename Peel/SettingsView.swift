@@ -21,10 +21,20 @@ struct SettingsView: View {
     @AppStorage("keepHistory") private var keepHistory = true
     @AppStorage("tidyUp") private var tidyUp = true
     @State private var openAtLogin = SMAppService.mainApp.status == .enabled
+    @ObservedObject private var access = ScreenAccess.shared
 
     var body: some View {
         Form {
             Section("Capture") {
+                if !access.isGranted {
+                    LabeledContent {
+                        Button("Turn On…") { ScreenAccess.openSettings() }
+                    } label: {
+                        Label("Screen Recording is off", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        Text("Copycrab can't see your screen until it's on.")
+                    }
+                }
                 LabeledContent("Shortcut") {
                     ShortcutRecorder()
                 }
@@ -59,6 +69,9 @@ struct SettingsView: View {
                 }
                 .onChange(of: keepHistory) { _, isOn in
                     if !isOn { CaptureHistory.shared.clear() }
+                }
+                LabeledContent("Welcome tour") {
+                    Button("Show Again") { Welcome.show() }
                 }
                 Toggle("Open at login", isOn: $openAtLogin)
                     .onChange(of: openAtLogin) { _, isOn in

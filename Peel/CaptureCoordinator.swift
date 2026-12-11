@@ -14,16 +14,20 @@ final class CaptureCoordinator {
     func start() {
         guard overlays.isEmpty else { return }
 
-        // macOS asks once for Screen Recording permission.
-        guard CGPreflightScreenCaptureAccess() else {
-            CGRequestScreenCaptureAccess()
-            Toast.show(Quips.noPermission, symbol: "lock.fill")
+        // macOS asks once for Screen Recording permission. After that, only the notice's button gets you there.
+        guard ScreenAccess.granted else {
+            if !ScreenAccess.pretendOff { CGRequestScreenCaptureAccess() }
+            Toast.show(Quips.noPermission, crab: .dozing,
+                       action: Toast.Action(title: "Open Settings") { ScreenAccess.openSettings(); return "Opening Settings…" })
             return
         }
 
         previousApp = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
-        CrabCursor.cursor(CrabCursor.Pose()).push()
+        // Before Crabby's first-ever entrance the normal pointer stays until the big crab takes its place,
+        // so the small crab doesn't show first.
+        let firstMeeting = Greeting.firstMeetingPending && !CrabCursor.reduceMotion
+        (firstMeeting ? NSCursor.arrow : CrabCursor.cursor(CrabCursor.Pose())).push()
         ScreenGrabber.prepare()
         CrabSounds.wake()
         for screen in NSScreen.screens {
@@ -59,7 +63,7 @@ final class CaptureCoordinator {
         NSCursor.arrow.set()
         if let previousApp, previousApp != NSRunningApplication.current {
             previousApp.activate()
-        } else {
+        } else if Welcome.windowNumber == nil {
             NSApp.deactivate()
         }
         previousApp = nil
@@ -122,24 +126,26 @@ final class CaptureCoordinator {
                 }
                 // A QR code in the box: what's inside it is what you're after, not the text around it.
                 if let payload = await qr {
+                    Welcome.noticePinch(payload, oneLine: oneLine, secret: secret)
                     if keep {
                         CaptureHistory.shared.add(StructuredText(blocks: [.paragraph(lines: [payload])]))
                     }
                     if collected(LinkSnip.link(in: payload)?.text ?? payload) { return }
                     if let link = LinkSnip.link(in: payload) {
                         if !testing { Clipboard.write(link.text) }
-                        Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
+                        Toast.show(Quips.verb() + " a QR code", crab: .caught, tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
                     } else {
                         if !testing { Clipboard.write(payload) }
                         let preview = payload.count > 32 ? String(payload.prefix(31)) + "…" : payload
                         // A QR code holding an email address, phone number, address, date or colour gets its button.
                         let smart = SmartCatch.whole(payload)
-                        Toast.show("Pinched a QR code", crab: .caught, tip: secret ? Quips.secretTip : smart?.tip ?? preview,
+                        Toast.show(Quips.verb() + " a QR code", crab: .caught, tip: secret ? Quips.secretTip : smart?.tip ?? preview,
                                    action: smart?.action ?? LinkSnip.firstLink(in: payload).map { Self.open($0, title: "Open link") },
                                    swatch: smart?.swatch, outfit: outfit)
                     }
                     return
                 }
+                Welcome.noticePinch(result.isEmpty ? nil : result.plainText(lineBreaks: .keep), oneLine: oneLine, secret: secret)
                 guard !result.isEmpty else {
                     Toast.show(Quips.noText, crab: .sad, outfit: outfit)
                     CrabSounds.nothing()
@@ -160,7 +166,7 @@ final class CaptureCoordinator {
                     let size = lines == 1 ? "1 line" : "\(lines) lines"
                     let tip = CodeReader.language(result.plainText(lineBreaks: .keep).components(separatedBy: "\n")).map { "\(size) of \($0)" } ?? size
                     let prose = result.asProse ?? []
-                    Toast.show(secret ? "Pinched code in secret" : "Pinched some code", crab: .caught, tip: secret ? Quips.secretTip : tip,
+                    Toast.show(secret ? "Pinched a snippet in secret" : Quips.verb() + " a snippet", crab: .caught, tip: secret ? Quips.secretTip : tip,
                                action: prose.isEmpty ? nil : Toast.Action(title: "As text") {
                                    let text = prose.joined(separator: "\n")
                                    Clipboard.write(Prefs.tidyUp ? TextTidy.tidy(text) : text)
@@ -171,14 +177,14 @@ final class CaptureCoordinator {
                 // A table: copied so spreadsheets put each value in its own cell, with "As text" for plain lines.
                 if result.hasTables, !oneLine {
                     if !testing { Clipboard.write(result, lineBreaks: mode) }
-                    Toast.show(secret ? "Pinched a table in secret" : "Pinched a table", crab: .caught,
+                    Toast.show(secret ? "Pinched a table in secret" : Quips.verb() + " a table", crab: .caught,
                                tip: secret ? Quips.secretTip : Self.tableSize(result), action: Self.asText(result), outfit: outfit)
                     return
                 }
                 // A snip that is just a web address: copy it stitched back together and offer to open it.
                 if let link = LinkSnip.link(in: result) {
                     if !testing { Clipboard.write(link.text) }
-                    Toast.show(secret ? "Pinched a link in secret" : "Pinched a link", crab: .caught,
+                    Toast.show(secret ? "Pinched a link in secret" : Quips.verb() + " a link", crab: .caught,
                                tip: secret ? Quips.secretTip : link.domain, action: Self.open(link.url, title: "Open"), outfit: outfit)
                     return
                 }
@@ -253,5 +259,35 @@ extension CaptureCoordinator {
 extension NSScreen {
     var displayID: CGDirectDisplayID {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
+    }
+}
+
+/// Whether Copycrab may read the screen (Screen Recording), checked every couple of seconds
+/// so the menu and Settings can say so, and clear the warning by themselves once it's on.
+@MainActor
+final class ScreenAccess: ObservableObject {
+    static let shared = ScreenAccess()
+    /// For checking the look: --no-permission makes the whole app behave as if Screen Recording were off.
+    static let pretendOff = CommandLine.arguments.contains("--no-permission") || CommandLine.arguments.contains("--welcome-no-permission")
+    static var granted: Bool { !pretendOff && CGPreflightScreenCaptureAccess() }
+
+    @Published private(set) var isGranted = ScreenAccess.granted
+    private var timer: Timer?
+
+    private init() {
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                let now = ScreenAccess.granted
+                if self?.isGranted != now { self?.isGranted = now }
+            }
+        }
+    }
+
+    /// System Settings, at the Screen Recording page.
+    static func openSettings() {
+        if !pretendOff { CGRequestScreenCaptureAccess() }
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
     }
 }

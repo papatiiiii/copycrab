@@ -96,6 +96,9 @@ enum CrabCursor {
 
     private static var cache: [Pose: NSCursor] = [:]
 
+    /// An invisible pointer, for when Crabby is drawn big in the window instead.
+    static let hidden = NSCursor(image: NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in true }, hotSpot: .zero)
+
     static func cursor(clawOpen: Bool, eyes: Eyes, step: Int = 0) -> NSCursor {
         cursor(Pose(clawOpen: clawOpen, eyes: eyes, step: step))
     }

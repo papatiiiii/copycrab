@@ -24,18 +24,18 @@ enum SmartCatch {
         case .link:
             guard let url = match.url, url.scheme?.lowercased() == "mailto" else { return nil }
             let address = String(url.absoluteString.dropFirst("mailto:".count))
-            return Catch(message: "Pinched an email address", tip: address, action: open(url, title: "Email"))
+            return Catch(message: Quips.verb() + " an email address", tip: address, action: open(url, title: "Email"))
         case .phoneNumber:
             guard let number = match.phoneNumber, let url = phoneURL(number) else { return nil }
-            return Catch(message: "Pinched a phone number", tip: number, action: open(url, title: "Call"))
+            return Catch(message: Quips.verb() + " a phone number", tip: number, action: open(url, title: "Call"))
         case .address:
             let address = (flat as NSString).substring(with: match.range)
-            return Catch(message: "Pinched an address", tip: shortAddress(match) ?? address, action: maps(address))
+            return Catch(message: Quips.verb() + " an address", tip: shortAddress(match) ?? address, action: maps(address))
         case .date:
             guard let date = match.date else { return nil }
             let rest = eventTitle(flat, without: match.range)
             let when = describe(date, timed: hasTime(match, in: flat))
-            return Catch(message: "Pinched a date", tip: rest.isEmpty ? when : rest + " · " + when,
+            return Catch(message: Quips.verb() + " a date", tip: rest.isEmpty ? when : rest + " · " + when,
                          action: calendar(date, duration: match.duration, timed: hasTime(match, in: flat), title: rest))
         default:
             return nil
@@ -96,7 +96,7 @@ enum SmartCatch {
         guard let value = UInt32(full, radix: 16) else { return nil }
         let colour = NSColor(srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255,
                              blue: CGFloat(value & 0xFF) / 255, alpha: 1)
-        return Catch(message: "Pinched a colour", tip: "#" + full.uppercased(), swatch: colour)
+        return Catch(message: Quips.verb() + " a colour", tip: "#" + full.uppercased(), swatch: colour)
     }
 
     /// The words around the date, as the event's name: "Lunch with Ana on 22 December at 12:30" → "Lunch with Ana".

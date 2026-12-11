@@ -41,6 +41,7 @@ struct MenuContent: View {
     @ObservedObject private var stats = CrabStats.shared
     @ObservedObject private var shortcut = ShortcutStore.shared
     @ObservedObject private var basket = Basket.shared
+    @ObservedObject private var access = ScreenAccess.shared
 
     /// Today's captures if there are any, otherwise the most recent ones.
     private var catchOfTheDay: (title: String, entries: [CaptureHistory.Entry]) {
@@ -49,6 +50,15 @@ struct MenuContent: View {
     }
 
     var body: some View {
+        // Without Screen Recording nothing can be pinched: say so first, with the way to fix it.
+        if !access.isGranted {
+            Button {
+                ScreenAccess.openSettings()
+            } label: {
+                Label("Turn On Screen Recording…", systemImage: "exclamationmark.triangle.fill")
+            }
+            Divider()
+        }
         Button("Pinch Text") {
             CaptureCoordinator.shared.start()
         }
@@ -110,6 +120,10 @@ struct MenuContent: View {
     }
 
     @ViewBuilder private var appButtons: some View {
+        Button("Welcome to Copycrab…") {
+            Welcome.show()
+        }
+
         Button("Settings…") {
             NSApp.activate()
             openSettings()
@@ -150,6 +164,12 @@ struct CatchRow: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // For trying it again: the next capture plays Crabby's first-ever entrance.
+        if CommandLine.arguments.contains("--meet-crabby") { Greeting.forgetFirstMeeting() }
+        // For checking the look: Copycrab --capture-test starts a capture a second after launch.
+        if CommandLine.arguments.contains("--capture-test") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { CaptureCoordinator.shared.start() }
+        }
         // For testing without the screen: Copycrab --read IMAGE prints what would be copied.
         if let flag = CommandLine.arguments.firstIndex(of: "--read"), CommandLine.arguments.count > flag + 1 {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
@@ -243,5 +263,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CatchPreview.shared.start()
         // Global shortcut (⇧⌘2 unless changed in Settings) works from any app.
         ShortcutStore.shared.start()
+        // The welcome steps: on first launch, or straight away with --welcome [STEP] (1 to 3) for checking the look.
+        let args = CommandLine.arguments
+        // For checking the look: --home-walk sends Crabby from the middle of the screen to the menu bar.
+        if args.contains("--home-walk"), let screen = NSScreen.main {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))   // the menu bar icon appears just after launch
+                HomeWalk.run(from: CGPoint(x: screen.frame.midX, y: screen.frame.midY + 120))
+            }
+        } else if let flag = args.firstIndex(of: "--welcome") {
+            let step = args.count > flag + 1 ? Int(args[flag + 1]) ?? 1 : 1
+            Welcome.show(step: max(0, min(2, step - 1)))
+            // --welcome 3 --welcome-pinched shows the try-it step after a pinch, with the ⌥ trick tried.
+            if args.contains("--welcome-pinched") {
+                Welcome.noticePinch("Crabs walk sideways")
+                Welcome.noticePinch("Crabs walk sideways", secret: true)
+            }
+        } else if !args.dropFirst().contains(where: { $0.hasPrefix("--") }) {
+            Welcome.showIfNeeded()
+        }
     }
 }

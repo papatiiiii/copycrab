@@ -114,6 +114,13 @@ final class SelectionView: NSView {
         scheduleBlink()
         if let window, bounds.contains(window.mouseLocationOutsideOfEventStream) {
             hoverPoint = window.mouseLocationOutsideOfEventStream
+            // Before the first-ever entrance, the small crab mustn't show: the normal pointer stays
+            // until the big crab springs up a beat later and takes its place.
+            if Greeting.firstMeetingPending, !CrabCursor.reduceMotion {
+                cursor = NSCursor.arrow
+                window.invalidateCursorRects(for: self)
+                cursor.set()
+            }
         }
         // Wait a beat, so the window is on screen before the first frame.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
@@ -154,6 +161,7 @@ final class SelectionView: NSView {
         // The big claw snaps shut as you press, like a pinch; it opens again as you drag or let go.
         if !CrabCursor.reduceMotion {
             actTimer?.invalidate(); act = nil   // a shrug or greeting still playing gives way
+            if introStart != nil { endIntro() }
             clawOpen = false
             pressedAt = ProcessInfo.processInfo.systemUptime
             updateCursor()
@@ -252,6 +260,7 @@ final class SelectionView: NSView {
         // Practically invisible, but enough that every pixel belongs to this window.
         NSColor(white: 0, alpha: 0.004).setFill()
         bounds.fill()
+        drawIntro()
         switch Self.style {
         case .screenshot:
             // Like macOS's own ⇧⌘4: the screen isn't dimmed, just a soft grey box.
@@ -354,6 +363,8 @@ final class SelectionView: NSView {
     }
 
     private func updateCursor() {
+        // During the first-ever entrance the big crab is drawn in the window, and the real cursor stays hidden.
+        if introStart != nil, !introHandedOver { return }
         let new = CrabCursor.cursor(pose)
         guard new !== cursor else { return }
         cursor = new
@@ -384,7 +395,14 @@ final class SelectionView: NSView {
 
     /// Hello! Often it just appears; otherwise one of a few short greetings, picked at random.
     private func sayHello() {
-        guard !CrabCursor.reduceMotion, mouseIsHere else { scheduleIdle(); return }
+        guard !CrabCursor.reduceMotion, mouseIsHere else { showCrabAgain(); scheduleIdle(); return }
+        // The very first time ever: the big entrance.
+        if Greeting.takeFirstMeeting() {
+            _ = Greeting.takeDailyWave()
+            meetCrabby()
+            return
+        }
+        showCrabAgain()
         // The first time today: a wave and a little "hi!" beside the crab.
         if Greeting.takeDailyWave() {
             let up = Pose(eyes: .happy, pawUp: true, extra: .hi), down = Pose(eyes: .happy, extra: .hi)
@@ -517,10 +535,149 @@ final class SelectionView: NSView {
     func tearDown() {
         finishing = true
         isDozing = false
+        introTimer?.invalidate(); introTimer = nil
         [restTimer, standTimer, blinkTimer, actTimer, idleTimer].forEach { $0?.invalidate() }
         glanceTimers.forEach { $0.invalidate() }
         restTimer = nil; standTimer = nil; blinkTimer = nil; actTimer = nil; idleTimer = nil
         trackingAreas.forEach(removeTrackingArea)
+    }
+
+    // MARK: First meeting
+
+    /// The very first capture ever: Crabby springs up big right at the pointer, wide-eyed, waves "hi!",
+    /// then shrinks down onto the pointer and becomes the cursor, with a snip and a ripple from its claw.
+    private var introStart: TimeInterval?
+    private var introHandedOver = false
+    private var introTimer: CADisplayLink?
+    private var introDirty: NSRect = .zero
+    private static var blank: NSCursor { CrabCursor.hidden }
+    private static var bigCrabs: [Pose: NSImage] = [:]
+
+    private enum Intro {
+        static let pop = 0.42, waveEnd = 1.2, shrinkEnd = 1.75, rippleEnd = 2.25
+        static let big: CGFloat = 3
+        /// When the normal pointer gives way: the big crab is already half there.
+        static let swap = 0.04
+    }
+
+    /// If the pointer was hidden for an entrance that isn't happening after all, the small crab comes back.
+    private func showCrabAgain() {
+        if cursor === Self.blank || cursor === NSCursor.arrow, introStart == nil { updateCursor() }
+    }
+
+    private func meetCrabby() {
+        introStart = ProcessInfo.processInfo.systemUptime
+        introHandedOver = false
+        // The normal pointer stays a moment longer: it's hidden on the first frame the big crab can be seen.
+        // In step with the screen's refresh, so the motion is as smooth as the display allows.
+        let link = displayLink(target: self, selector: #selector(introFrame))
+        link.add(to: .main, forMode: .common)
+        introTimer = link
+        introTick()
+    }
+
+    private var introTime: Double { introStart.map { ProcessInfo.processInfo.systemUptime - $0 } ?? 0 }
+
+    private var pointer: CGPoint {
+        guard let window else { return .zero }
+        return convert(window.mouseLocationOutsideOfEventStream, from: nil)
+    }
+
+    @objc private func introFrame(_ link: CADisplayLink) { introTick() }
+
+    private func introTick() {
+        guard introStart != nil, !finishing else { return }
+        let t = introTime
+        setNeedsDisplay(introDirty)
+        if t >= Intro.rippleEnd { endIntro(); return }
+        if t >= Intro.swap, !introHandedOver, cursor !== Self.blank {
+            cursor = Self.blank
+            window?.invalidateCursorRects(for: self)
+            if mouseIsHere { cursor.set() }
+        }
+        if t >= Intro.shrinkEnd, !introHandedOver {
+            // It lands: now it's the real cursor. A quick snip-snip to say "ready".
+            introHandedOver = true
+            CrabSounds.snip()
+            let shut = Pose(clawOpen: false, eyes: .happy), open = Pose(eyes: .happy)
+            play([(shut, 0.07), (open, 0.07), (shut, 0.07), (open, 0.35)]) { [weak self] in self?.scheduleIdle() }
+        }
+        // Everything the next frame may touch: the big crab (with its "hi!" and shadow) and the ripple.
+        let p = pointer, reach = 40 * Intro.big
+        introDirty = NSRect(x: p.x - 30 * Intro.big, y: p.y - reach, width: reach + 50 * Intro.big, height: reach + 30 * Intro.big).integral
+        setNeedsDisplay(introDirty)
+    }
+
+    private func endIntro() {
+        introTimer?.invalidate(); introTimer = nil
+        setNeedsDisplay(introDirty)
+        let wasHandedOver = introHandedOver
+        introStart = nil
+        introHandedOver = false
+        if !wasHandedOver { act = nil; updateCursor() }
+    }
+
+    private func drawIntro() {
+        guard introStart != nil else { return }
+        let t = introTime, p = pointer
+        func ease(_ x: Double) -> Double { let x = min(max(x, 0), 1); return x * x * (3 - 2 * x) }
+
+        guard t < Intro.shrinkEnd else {
+            // The ripple from the claw as it lands.
+            let k = min((t - Intro.shrinkEnd) / (Intro.rippleEnd - Intro.shrinkEnd), 1)
+            let r = 5 + 26 * CGFloat(1 - pow(1 - k, 3))
+            let ring = NSBezierPath(ovalIn: NSRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+            ring.lineWidth = 2.5 * CGFloat(1 - k) + 0.5
+            NSColor(cgColor: CrabArt.coral)!.withAlphaComponent(0.7 * (1 - k)).setStroke()
+            ring.stroke()
+            return
+        }
+
+        var pose: Pose, scale: CGFloat, alpha: CGFloat = 1
+        if t < Intro.pop {
+            // Springs up out of nowhere, a touch too far, then settles: wide-eyed, "oh! hello".
+            let x = t / Intro.pop
+            let spring = 1 - exp(-5.5 * x) * cos(x * .pi * 1.6)
+            scale = Intro.big * CGFloat(spring) / CGFloat(1 - exp(-5.5) * cos(.pi * 1.6))
+            alpha = CGFloat(ease(t / 0.12))
+            pose = Pose(eyes: .wide, mouth: .open)
+        } else if t < Intro.waveEnd {
+            let wave = Int((t - Intro.pop) / 0.17) % 2 == 0
+            scale = Intro.big
+            pose = Pose(eyes: .happy, pawUp: wave, extra: .hi)
+        } else {
+            // Down onto the pointer, eyes on where you'll aim.
+            let x = min(max((t - Intro.waveEnd) / (Intro.shrinkEnd - Intro.waveEnd), 0), 1)
+            let k = x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
+            scale = Intro.big - (Intro.big - 1) * CGFloat(k)
+            pose = Pose(eyes: k < 0.4 ? .happy : CrabCursor.restingEyes)
+        }
+        // The shadow fades out as it shrinks, so the hand-over to the real cursor (which has none) is seamless.
+        let lift = (scale - 1) / (Intro.big - 1)
+        guard scale > 0.05 else { return }
+
+        let image = Self.bigCrab(pose)
+        // Keep the claw's mouth (the hotspot) right on the pointer at every size.
+        let aim = CGPoint(x: CrabArt.aim.x / 2 + CrabArt.paddingPoints, y: CrabArt.aim.y / 2 + CrabArt.paddingPoints)
+        let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
+        let frame = NSRect(x: p.x - aim.x * scale, y: p.y + aim.y * scale - size.height, width: size.width, height: size.height)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.22 * alpha * max(lift, 0))
+        shadow.shadowBlurRadius = 2 + 2 * scale
+        shadow.shadowOffset = NSSize(width: 0, height: -1 - scale)
+        shadow.set()
+        image.draw(in: frame, from: .zero, operation: .sourceOver, fraction: alpha)
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// The crab drawn sharp enough to show three times cursor size on a Retina screen.
+    private static func bigCrab(_ pose: Pose) -> NSImage {
+        if let cached = bigCrabs[pose] { return cached }
+        let image = NSImage(size: NSSize(width: CrabArt.widthPoints(pose), height: CrabArt.sizePoints))
+        image.addRepresentation(CrabArt.bitmap(pose, scale: 8))
+        bigCrabs[pose] = image
+        return image
     }
 
     /// Every few seconds the crab blinks. Stops by itself once the capture is over.

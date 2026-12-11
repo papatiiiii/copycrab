@@ -28,7 +28,9 @@ enum ScreenGrabber {
             throw GrabError.displayNotFound
         }
         let ownApp = content.applications.filter { $0.bundleIdentifier == Bundle.main.bundleIdentifier }
-        let filter = SCContentFilter(display: display, excludingApplications: ownApp, exceptingWindows: [])
+        // Except the welcome window, whose try-it card is there to be pinched.
+        let welcome = content.windows.filter { Welcome.windowNumber == Int($0.windowID) }
+        let filter = SCContentFilter(display: display, excludingApplications: ownApp, exceptingWindows: welcome)
 
         // Only the selected rectangle is captured, at the screen's full sharpness.
         let config = SCStreamConfiguration()

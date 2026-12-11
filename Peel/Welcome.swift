@@ -1,0 +1,1331 @@
+import SwiftUI
+import AppKit
+import CoreImage
+import ServiceManagement
+
+/// The welcome window: three short steps on first launch. What Copycrab does, letting it see the screen
+/// (Screen Recording), and the shortcut with a card to try it on. It can be opened again from the menu or Settings.
+@MainActor
+enum Welcome {
+    private static var window: NSWindow?
+    private static var model: WelcomeModel?
+    private static var delegate: WelcomeWindowDelegate?
+
+    private static let seenKey = "welcomeSeen"
+    /// Set while the person is off in System Settings: if Copycrab is restarted for the permission to take,
+    /// the welcome opens again where they left off.
+    private static let resumeKey = "welcomeResumeStep"
+
+    /// The window's number while it's open, so the screen capture can include it (Copycrab's own windows are
+    /// otherwise left out) and the try-it card can be pinched.
+    static var windowNumber: Int? { window?.isVisible == true ? window?.windowNumber : nil }
+
+    /// At launch: the first time ever, or coming back from a restart for the permission.
+    static func showIfNeeded() {
+        let defaults = UserDefaults.standard
+        if let step = defaults.object(forKey: resumeKey) as? Int {
+            show(step: step)
+        } else if !defaults.bool(forKey: seenKey) {
+            show(step: 0)
+        }
+    }
+
+    static func show(step: Int = 0) {
+        UserDefaults.standard.set(true, forKey: seenKey)
+        UserDefaults.standard.removeObject(forKey: resumeKey)
+        if let window, let model {
+            model.step = step
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let model = WelcomeModel(step: step)
+        self.model = model
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 476),
+                              styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.title = "Welcome to Copycrab"
+        window.isMovableByWindowBackground = true
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: WelcomeView(model: model))
+        let delegate = WelcomeWindowDelegate()
+        self.delegate = delegate
+        window.delegate = delegate
+        window.center()
+        self.window = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        model.start()
+    }
+
+    static func close() { window?.performClose(nil) }
+
+    /// The last step's button: the window closes and Crabby scuttles off to its home in the menu bar.
+    static func finish() {
+        guard let window else { return }
+        // The ticked-by-default "Open at login" box on the last step.
+        if let model, model.offeredLogin, model.openAtLogin, SMAppService.mainApp.status != .enabled {
+            try? SMAppService.mainApp.register()
+        }
+        // The middle of the picture, in screen points.
+        let start = CGPoint(x: window.frame.midX, y: window.frame.maxY - 36 - 115)
+        window.performClose(nil)
+        HomeWalk.run(from: start)
+    }
+
+    fileprivate static func didClose() {
+        model?.stop()
+        model = nil
+        window = nil
+        delegate = nil
+        UserDefaults.standard.removeObject(forKey: resumeKey)
+    }
+
+    /// Called after every pinch: the try-it step celebrates (or nudges) if it's showing.
+    static func noticePinch(_ text: String?, oneLine: Bool = false, secret: Bool = false) {
+        guard let model, model.step == 2 else { return }
+        withAnimation(.spring(duration: 0.4, bounce: 0.3)) {
+            // A trick only counts once the plain pinch has been done (its row isn't showing before that).
+            if text != nil, model.pinched != nil {
+                if oneLine { model.triedOneLine = true }
+                if secret { model.triedSecret = true }
+            }
+            if text != nil || model.pinched == nil {
+                model.pinched = text
+                model.missed = text == nil
+            }
+        }
+    }
+
+    /// Off to System Settings: remember to come back to the permission step after a restart.
+    fileprivate static func rememberPermissionStep() {
+        UserDefaults.standard.set(1, forKey: resumeKey)
+    }
+
+    /// macOS only lets a running app see the screen after a restart once the permission is turned on.
+    static func relaunch() {
+        rememberPermissionStep()
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/bin/sh")
+        task.arguments = ["-c", "sleep 0.7; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? task.run()
+        NSApp.terminate(nil)
+    }
+}
+
+private final class WelcomeWindowDelegate: NSObject, NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        MainActor.assumeIsolated { Welcome.didClose() }
+    }
+}
+
+@MainActor
+final class WelcomeModel: ObservableObject {
+    @Published var step: Int
+    @Published var canSee = false
+    /// The person has been sent to System Settings and we're waiting for the switch.
+    @Published var waitingForSettings = false
+    /// The text of the try-it pinch, once it's done.
+    @Published var pinched: String?
+    /// The try-it pinch found no text.
+    @Published var missed = false
+    /// "Open at login" on the "You're all set" step: ticked unless turned off; applied when Done is pressed.
+    @Published var openAtLogin = true
+    /// Only a box the person has actually seen counts: skipping the permission step skips the login item too.
+    var offeredLogin = false
+    /// The two tricks on the try-it step, ticked once tried.
+    @Published var triedOneLine = false
+    @Published var triedSecret = false
+
+    private var timer: Timer?
+    private var activeObserver: Any?
+    /// For checking the look: --welcome-no-permission shows the steps as if Screen Recording were off.
+    private let pretendNoPermission = CommandLine.arguments.contains("--welcome-no-permission")
+
+    init(step: Int) {
+        self.step = step
+        check()
+    }
+
+    func start() {
+        // Every second, and whenever Copycrab comes back to the front: has Screen Recording been turned on?
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.check() }
+        }
+        activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.check() }
+        }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
+        activeObserver = nil
+    }
+
+    func check() {
+        let now = !pretendNoPermission && CGPreflightScreenCaptureAccess()
+        guard now != canSee else { return }
+        withAnimation(.spring(duration: 0.45, bounce: 0.35)) {
+            canSee = now
+            if now { waitingForSettings = false }
+        }
+    }
+
+    func openSystemSettings() {
+        // The first time, this also puts Copycrab in the Screen Recording list.
+        if !pretendNoPermission { CGRequestScreenCaptureAccess() }
+        Welcome.rememberPermissionStep()
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
+        withAnimation(.snappy) { waitingForSettings = true }
+    }
+
+    func go(to step: Int) {
+        withAnimation(.snappy(duration: 0.3)) { self.step = step }
+    }
+}
+
+// MARK: - The window
+
+private let coral = Color(cgColor: CrabArt.coral)
+private let stageSize = CGSize(width: 472, height: 230)
+
+struct WelcomeView: View {
+    @ObservedObject var model: WelcomeModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                switch model.step {
+                case 0: IntroStep().transition(.pageTurn)
+                case 1: PermissionStep(model: model).transition(.pageTurn)
+                default: TryItStep(model: model).transition(.pageTurn)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.top, 36)
+
+            footer
+        }
+        .frame(width: 520, height: 476)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(0..<3) { index in
+                    Capsule()
+                        .fill(index == model.step ? AnyShapeStyle(.primary.opacity(0.75)) : AnyShapeStyle(.primary.opacity(0.15)))
+                        .frame(width: index == model.step ? 16 : 6, height: 6)
+                }
+            }
+            .animation(.snappy, value: model.step)
+            .accessibilityElement()
+            .accessibilityLabel("Step \(model.step + 1) of 3")
+            if model.step == 1 && !model.canSee {
+                Button("Skip") { model.go(to: 2) }
+                    .buttonStyle(.link)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.tertiary)
+                    .padding(.leading, 6)
+            }
+            Spacer()
+            secondaryButton
+            primaryButton
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 20)
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder private var secondaryButton: some View {
+        if model.step > 0 {
+            Button("Back") { model.go(to: model.step - 1) }
+                .controlSize(.large)
+        }
+    }
+
+    @ViewBuilder private var primaryButton: some View {
+        switch model.step {
+        case 0:
+            Button("Continue") { model.go(to: 1) }
+                .welcomePrimary()
+        case 1:
+            if model.canSee {
+                Button("Continue") { model.go(to: 2) }
+                    .welcomePrimary()
+            } else {
+                Button("Open System Settings") { model.openSystemSettings() }
+                    .welcomePrimary()
+            }
+        default:
+            Button("Done") { Welcome.finish() }
+                .welcomePrimary()
+        }
+    }
+}
+
+private extension View {
+    func welcomePrimary() -> some View {
+        buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
+    }
+}
+
+private extension AnyTransition {
+    static var pageTurn: AnyTransition {
+        .asymmetric(insertion: .opacity.combined(with: .offset(x: 18)), removal: .opacity.combined(with: .offset(x: -18)))
+    }
+}
+
+/// One step: a picture on a quiet stage, a title and a line under it, then whatever the step needs.
+private struct StepLayout<Scene: View, Controls: View>: View {
+    let title: String
+    let subtitle: String
+    var stageHeight: CGFloat = stageSize.height
+    @ViewBuilder var scene: Scene
+    @ViewBuilder var controls: Controls
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Stage(height: stageHeight) { scene }
+            VStack(spacing: 7) {
+                Text(title)
+                    .font(.system(size: 22, weight: .semibold))
+                    .kerning(-0.2)
+                    .contentTransition(.opacity)
+                Text(subtitle)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(2)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 450)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+            }
+            .padding(.top, 22)
+            controls
+                .padding(.top, 16)
+        }
+    }
+}
+
+/// The rounded panel the pictures sit on: a faint dot grid, like a design canvas.
+private struct Stage<Content: View>: View {
+    var height: CGFloat = stageSize.height
+    @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        ZStack(alignment: .topLeading) {
+            shape.fill(.primary.opacity(colorScheme == .dark ? 0.05 : 0.035))
+            Canvas { context, size in
+                let dot = Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.11)
+                var y: CGFloat = 8
+                while y < size.height {
+                    var x: CGFloat = 8
+                    while x < size.width {
+                        context.fill(Path(ellipseIn: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5)), with: .color(dot))
+                        x += 16
+                    }
+                    y += 16
+                }
+            }
+            content
+        }
+        .frame(width: stageSize.width, height: height)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.primary.opacity(0.07), lineWidth: 0.5))
+    }
+}
+
+/// A little app window for the pictures: three quiet dots and a white page.
+private struct MiniWindow<Content: View>: View {
+    let size: CGSize
+    @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
+                ForEach(0..<3) { _ in Circle().fill(.primary.opacity(0.13)).frame(width: 7, height: 7) }
+            }
+            .padding(.leading, 10)
+            .frame(height: 22)
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(width: size.width, height: size.height)
+        .background(Color(nsColor: .textBackgroundColor))
+        // Clipped, so the sidebar's tint follows the rounded corners instead of poking out square.
+        .clipShape(shape)
+        // In dark mode the window's own darker fill already sets it apart; a light line there only traced
+        // the lighter sidebar. In light mode a faint edge keeps the white window off the pale stage.
+        .overlay(shape.strokeBorder(.primary.opacity(colorScheme == .dark ? 0 : 0.06), lineWidth: 1))
+        .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
+        .shadow(color: .black.opacity(0.05), radius: 1, y: 0.5)
+    }
+}
+
+/// Crabby at cursor size (where it's cutest), a touch enlarged. Placed by the tip of its claw, like the real cursor.
+private struct CursorCrab: View {
+    let pose: CrabCursor.Pose
+    /// Where the claw tip points, in the parent's coordinates.
+    let tip: CGPoint
+    var scale: CGFloat = 1.35
+
+    var body: some View {
+        let image = CrabCursor.image(pose)
+        let aim = CGPoint(x: (CrabArt.aim.x / 2 + CrabArt.paddingPoints) * scale, y: (CrabArt.aim.y / 2 + CrabArt.paddingPoints) * scale)
+        Image(nsImage: image)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: image.size.width * scale, height: image.size.height * scale)
+            .shadow(color: .black.opacity(0.15), radius: 2, y: 1)
+            .offset(x: tip.x - aim.x, y: tip.y - aim.y)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The notice as it looks after a pinch, small, for the pictures.
+private struct MiniNotice: View {
+    let message: String
+    var tip: String? = nil
+    var action: String? = nil
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        HStack(spacing: 7) {
+            Image(nsImage: CrabCursor.badge(CrabCursor.Pose(clawOpen: false, eyes: .happy), height: 22))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(message).font(.system(size: 12, weight: .semibold))
+                if let tip { Text(tip).font(.system(size: 10)).foregroundStyle(.secondary) }
+            }
+            if let action {
+                Text(action)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(.primary.opacity(0.1)))
+                    .padding(.leading, 4)
+            }
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, action == nil ? 13 : 7)
+        .padding(.vertical, 7)
+        .background(shape.fill(colorScheme == .dark ? Color(white: 0.25) : .white))
+        .overlay(shape.strokeBorder(.primary.opacity(colorScheme == .dark ? 0.08 : 0.05), lineWidth: 1))
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.10), radius: 10, y: 4)
+    }
+}
+
+private func clamp(_ x: Double) -> Double { min(1, max(0, x)) }
+private func ease(_ x: Double) -> Double { let t = clamp(x); return t * t * (3 - 2 * t) }
+private func lerp(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
+    CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+}
+
+// MARK: Step 1: welcome, and what it can do
+
+private struct IntroStep: View {
+    var body: some View {
+        StepLayout(title: "Meet your new shortcut",
+                   subtitle: "Pinch any text from your screen, paste it anywhere.\nCrabby knows what it caught.") {
+            IntroScene()
+        } controls: {
+            Label("Super private: nothing ever leaves your Mac.", systemImage: "lock.fill")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .labelStyle(QuietLabel())
+        }
+    }
+}
+
+private struct QuietLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.icon.font(.system(size: 10.5, weight: .semibold))
+            configuration.title
+        }
+    }
+}
+
+/// One pinch in the welcome film: the thing on screen, where Crabby drags (in stage points), and what the notice says.
+private struct Example {
+    let object: AnyView
+    let origin: CGPoint
+    let from: CGPoint
+    let to: CGPoint
+    let message: String
+    var tip: String? = nil
+    var action: String? = nil
+    /// How Crabby takes this catch, once the box is let go.
+    var reaction: Reaction = .proud
+}
+
+private enum Reaction { case proud, dance, whoa, nod, read }
+
+/// The welcome film: Crabby says hi, then pinches a photo, a table, a ticket, a business card, a QR code
+/// and some code in turn, each with the notice it really gets. On a loop.
+private struct IntroScene: View {
+    @State private var appeared = Date.now
+    private let hello = 1.8
+    private let each = 3.4
+    /// For checking the look: --welcome-film N holds the film on example N (1 to 6), selection drawn and notice up.
+    private static let frozenAt: Double? = {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--welcome-film"), i + 1 < args.count, let n = Double(args[i + 1]) else { return nil }
+        return 1.8 + (n - 1) * 3.4 + 2.5
+    }()
+
+    /// Every object is centred on the stage and sits on the same line, so the film doesn't jump about.
+    private static func at(_ size: CGSize) -> CGPoint { CGPoint(x: (stageSize.width - size.width) / 2, y: 152 - size.height) }
+
+    /// The flyer's date, written the way the real notice writes it (in your own language and clock).
+    private static let partyTime: String = {
+        let date = DateComponents(calendar: .current, year: 2031, month: 6, day: 14, hour: 21).date ?? .now
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+    }()
+
+    private var examples: [Example] {
+        [
+            Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
+                    message: "Pinched a table", tip: "3 × 4", action: "As text", reaction: .proud),
+            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
+                    message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
+            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 15, y: 94), to: CGPoint(x: 137, y: 112),
+                    message: "Pinched an email address", tip: "cora@example.com", action: "Email", reaction: .whoa),
+            Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
+                    message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
+            Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
+                    message: "Pinched a snippet", tip: "4 lines of Swift", reaction: .nod),
+            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 103, y: 38), to: CGPoint(x: 27, y: 97),
+                    message: "Nabbed 6 words", reaction: .read),
+        ]
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: CrabCursor.reduceMotion)) { context in
+            let elapsed = Self.frozenAt ?? (CrabCursor.reduceMotion ? hello + 2.4 : context.date.timeIntervalSince(appeared))
+            frame(at: elapsed)
+        }
+        .onAppear { appeared = .now }
+    }
+
+    private func frame(at elapsed: Double) -> some View {
+        let examples = examples
+        let greeting = CGPoint(x: 214, y: 86)
+        if elapsed < hello {
+            let wave = Int(elapsed / 0.3) % 2 == 0
+            // The first object starts to arrive while Crabby settles down to cursor size and glances at it,
+            // so there's no beat of empty stage between the hello and the first pinch.
+            let first = examples[0]
+            let arriving = Self.arrival(elapsed - hello)
+            return AnyView(ZStack(alignment: .topLeading) {
+                let settle = ease((elapsed - (hello - 0.25)) / 0.25)
+                if arriving > 0 {
+                    first.object
+                        .offset(x: first.origin.x, y: first.origin.y + (1 - arriving) * 6)
+                        .opacity(arriving)
+                        .scaleEffect(0.97 + 0.03 * arriving)
+                }
+                CursorCrab(pose: CrabCursor.Pose(clawOpen: true, eyes: settle > 0.5 ? .look(dx: -1, dy: -1) : .happy,
+                                                 pawUp: wave && settle == 0, extra: settle > 0.3 ? .none : .hi),
+                           tip: greeting, scale: 1.7)
+                    .opacity(ease(elapsed / 0.3))
+            }
+            .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
+        }
+        let t = elapsed - hello
+        let index = Int(t / each) % examples.count
+        let local = t.truncatingRemainder(dividingBy: each)
+        let example = examples[index]
+        let before = examples[(index + examples.count - 1) % examples.count]
+        let previousEnd = t < each ? greeting : point(before.to, in: before)
+
+        let first = t < each
+        let shown = (first ? Self.arrival(local) : ease(local / 0.3)) * (1 - ease((local - 3.05) / 0.35))
+        // From the hello, Crabby glides straight to the first corner, shrinking to cursor size on the way.
+        let approach = first ? ease(local / 0.7) : ease((local - 0.1) / 0.5)
+        let drag = ease((local - 0.7) / 0.8)
+        let released = local >= 1.6
+        let notice = ease((local - 1.7) / 0.3) * (1 - ease((local - 2.95) / 0.3))
+        let start = point(example.from, in: example), end = point(example.to, in: example)
+        let corner = lerp(start, end, drag)
+        let tip = local < 0.7 ? lerp(previousEnd, start, approach) : corner
+        let moving = (!first && local > 0.1 && local < 0.6) || (local > 0.7 && local < 1.5)
+        // While dragging, the claw snips open and shut every 14 pt, like the real cursor.
+        let dragged = hypot(corner.x - start.x, corner.y - start.y)
+        let snipping = local >= 0.7 && !released
+        var pose = CrabCursor.Pose(clawOpen: snipping ? Int(dragged / 14) % 2 == 0 : !released,
+                                   eyes: local < 0.7 ? .look(dx: -1, dy: -1) : .look(dx: 1, dy: 1))
+        pose.step = moving ? (Int(local * 10) % 2 == 0 ? 1 : 2) : 0
+        if released { react(&pose, example.reaction, since: local - 1.6) }
+
+        return AnyView(ZStack(alignment: .topLeading) {
+            example.object
+                .offset(x: example.origin.x, y: example.origin.y)
+                .opacity(shown)
+                .scaleEffect(0.97 + 0.03 * shown)
+                .offset(y: first ? (1 - min(shown, 1)) * 6 : 0)
+
+            if local > 0.7 && local < 3.1 {
+                let rect = CGRect(x: min(start.x, corner.x), y: min(start.y, corner.y),
+                                  width: abs(corner.x - start.x), height: abs(corner.y - start.y))
+                Rectangle()
+                    .fill(Color(white: 0.55, opacity: 0.28))
+                    .overlay(Rectangle().strokeBorder(.white.opacity(0.85), lineWidth: 1))
+                    .frame(width: rect.width, height: rect.height)
+                    .offset(x: rect.minX, y: rect.minY)
+                    .opacity(1 - ease((local - 2.75) / 0.3))
+            }
+
+            MiniNotice(message: example.message, tip: example.tip, action: example.action)
+                .frame(width: stageSize.width)
+                .offset(y: 168 + (1 - notice) * 8)
+                .opacity(notice)
+
+            CursorCrab(pose: pose, tip: tip, scale: first && local < 0.7 ? 1.7 - 0.35 * approach : 1.35)
+        }
+        .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
+    }
+
+    /// Each catch gets its own little response: proud of a table, a dance for a party, a "whoa" at a link,
+    /// a knowing nod at code, and a careful read of a sign.
+    private func react(_ pose: inout CrabCursor.Pose, _ reaction: Reaction, since t: Double) {
+        pose.clawOpen = false
+        pose.eyes = .happy
+        switch reaction {
+        case .proud:
+            break
+        case .dance:
+            pose.lean = t < 1.2 ? (Int(t / 0.45) % 2 == 0 ? -1 : 1) : 0
+            if t < 1.2 { pose.mouth = .open }
+        case .whoa:
+            if t < 0.5 { pose.eyes = .wide; pose.mouth = .open }
+        case .nod:
+            pose.mouth = .flat
+            if t > 0.2 && t < 0.45 { pose.eyes = .look(dx: 0, dy: 1) }
+        case .read:
+            if t < 0.6 { pose.eyes = .look(dx: -1, dy: -1); pose.lean = -1; pose.mouth = .flat } else if t < 1.0 { pose.mouth = .open }
+        }
+    }
+
+    /// How far the first object has faded in, from 0.6 s before the hello ends (t is time since it ended).
+    private static func arrival(_ t: Double) -> Double { ease((t + 0.6) / 0.9) }
+
+    private func point(_ p: CGPoint, in example: Example) -> CGPoint {
+        CGPoint(x: example.origin.x + p.x, y: example.origin.y + p.y)
+    }
+}
+
+// MARK: The things Crabby pinches in the film
+
+/// Shared look for the film's objects: one corner radius, one soft shadow.
+private extension View {
+    func objectShadow() -> some View {
+        shadow(color: .black.opacity(0.10), radius: 12, y: 6)
+            .shadow(color: .black.opacity(0.06), radius: 1, y: 0.5)
+    }
+}
+
+/// A photo open in a window: a homemade sandcastle for rent (sea view, no seagulls), and a real crab thinking it over.
+private struct Polaroid: View {
+    static let size = CGSize(width: 270, height: 136)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                HStack(spacing: 5) {
+                    ForEach(0..<3) { _ in Circle().fill(.primary.opacity(0.13)).frame(width: 7, height: 7) }
+                    Spacer()
+                }
+                Text("beach.jpg").font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 22)
+            Image("WelcomeBeach")
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fill)
+            .frame(width: Self.size.width, height: Self.size.height - 22)
+            .clipped()
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(Color(nsColor: .textBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+        .objectShadow()
+    }
+}
+
+/// A spreadsheet with column letters and row numbers. Every crab walks sideways; one of them snips a lot.
+private struct Sheet: View {
+    static let size = CGSize(width: 270, height: 124)
+    private let rows = [["Crab", "Walks", "Snips a day"], ["Hermit", "Sideways", "12"], ["Fiddler", "Sideways", "40"], ["Crabby", "Sideways", "1,204"]]
+    private let widths: [CGFloat] = [80, 80, 92]
+    private let line = Color.primary.opacity(0.08)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Color.clear.frame(width: 18)
+                ForEach(0..<3) { c in
+                    Text(["A", "B", "C"][c]).frame(width: widths[c])
+                }
+            }
+            .font(.system(size: 9, weight: .medium))
+            .foregroundStyle(.tertiary)
+            .frame(height: 16)
+            .background(Color.primary.opacity(0.04))
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 0) {
+                    Text("\(r + 1)")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 18, height: 26)
+                        .background(Color.primary.opacity(0.04))
+                    ForEach(0..<3) { c in
+                        Text(rows[r][c])
+                            .font(.system(size: 11.5, weight: r == 0 ? .semibold : .regular))
+                            .monospacedDigit()
+                            .frame(width: widths[c] - 16, height: 26, alignment: c == 2 ? .trailing : .leading)
+                            .padding(.horizontal, 8)
+                            .overlay(alignment: .leading) { Rectangle().fill(line).frame(width: 0.5) }
+                    }
+                }
+                .overlay(alignment: .top) { Rectangle().fill(line).frame(height: 0.5) }
+                .background(r == 3 ? coral.opacity(0.08) : .clear)
+            }
+        }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .background(Color(nsColor: .textBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+        .objectShadow()
+    }
+}
+
+/// The white surface every object in the film shares.
+private extension View {
+    func objectCard(_ size: CGSize) -> some View {
+        frame(width: size.width, height: size.height)
+            .background(Color(nsColor: .textBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+            .objectShadow()
+    }
+}
+
+/// The party flyer, the way you'd really see it: a friend sent it in a chat. Crabby pinches the date off the picture.
+private struct Poster: View {
+    static let size = CGSize(width: 270, height: 146)
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            Image("WelcomePoster")
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 90, height: 135)
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.black.opacity(0.08), lineWidth: 0.5))
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 4) {
+                bubble("u coming??")
+                bubble("dress code: claws out")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5.5)
+        .objectCard(Self.size)
+    }
+
+    private func bubble(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12))
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.primary.opacity(0.08)))
+    }
+}
+
+/// An invitation, with a little calendar page for the date.
+private struct Ticket: View {
+    static let size = CGSize(width: 270, height: 100)
+
+    var body: some View {
+        HStack(spacing: 14) {
+            VStack(spacing: 0) {
+                Text("SAT").font(.system(size: 8.5, weight: .bold)).kerning(0.8)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 15)
+                    .background(coral)
+                Text("14").font(.system(size: 24, weight: .medium))
+                    .foregroundStyle(.black.opacity(0.85))
+                    .frame(maxHeight: .infinity)
+            }
+            .frame(width: 46, height: 52)
+            .background(Color(white: 0.985))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.primary.opacity(0.12), lineWidth: 0.5))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Low Tide Disco").font(.system(size: 14, weight: .semibold))
+                Text("Saturday 14 June, 9 pm").font(.system(size: 12)).foregroundStyle(.primary.opacity(0.75))
+                Text("Pier 3 · claws in the air").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18)
+        .objectCard(Self.size)
+    }
+}
+
+/// A video call with a shared slide: the email is in a picture of a screen, so normal copy can't reach it.
+private struct VideoCall: View {
+    static let size = CGSize(width: 270, height: 126)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                HStack(spacing: 5) {
+                    ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
+                    Spacer()
+                }
+                Text("All hands (and claws)").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 22)
+            HStack(alignment: .top, spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Don’t be shellfish.").font(.system(size: 14, weight: .bold)).foregroundStyle(.black.opacity(0.88))
+                    Spacer(minLength: 0)
+                    Text("Questions, ideas, gossip:").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
+                    Text(verbatim: "cora@example.com").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(width: 192, height: 96, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(white: 0.98)))
+                VStack(spacing: 6) {
+                    tile("CP", coral)
+                    tile("HM", Color(red: 0.30, green: 0.52, blue: 0.86))
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(Color(white: 0.13))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5))
+        .objectShadow()
+    }
+
+    private func tile(_ initials: String, _ color: Color) -> some View {
+        Text(initials)
+            .font(.system(size: 9, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(width: 24, height: 24)
+            .background(Circle().fill(color))
+            .frame(width: 56, height: 45)
+            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(white: 0.21)))
+    }
+}
+
+/// A contact card for the crab in charge.
+private struct BusinessCard: View {
+    static let size = CGSize(width: 260, height: 112)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 11) {
+                Text("CP")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(LinearGradient(colors: [coral.opacity(0.85), coral], startPoint: .top, endPoint: .bottom)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Cora Pincher").font(.system(size: 14, weight: .semibold))
+                    Text("Chief Claw Officer").font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+            }
+            Rectangle().fill(.primary.opacity(0.08)).frame(height: 0.5)
+            HStack(spacing: 10) {
+                Text("email").font(.system(size: 10.5)).foregroundStyle(.tertiary).frame(width: 30, alignment: .leading)
+                Text(verbatim: "cora@example.com").font(.system(size: 12)).foregroundStyle(Color(nsColor: .linkColor))
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .objectCard(Self.size)
+    }
+}
+
+/// A notice by the harbour with a working QR code.
+private struct TidePoster: View {
+    static let size = CGSize(width: 260, height: 112)
+
+    var body: some View {
+        HStack(spacing: 14) {
+            QRPicture(for: "https://example.com/menu", size: 84)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("TABLE 7").font(.system(size: 9, weight: .bold)).kerning(1.2).foregroundStyle(coral)
+                Text("The Salty Pier").font(.system(size: 16, weight: .semibold, design: .serif))
+                Text("Scan for the menu").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("Crabs eat free").font(.system(size: 10, weight: .medium).italic()).foregroundStyle(.tertiary).padding(.top, 4)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .objectCard(Self.size)
+    }
+}
+
+/// A dark code editor with line numbers and four lines of Swift about how crabs get anywhere.
+private struct CodeEditor: View {
+    static let size = CGSize(width: 270, height: 120)
+
+    var body: some View {
+        let keyword = Color(red: 0.99, green: 0.42, blue: 0.66), type = Color(red: 0.45, green: 0.80, blue: 0.95)
+        let plain = Color(white: 0.9), call = Color(red: 0.66, green: 0.88, blue: 0.58), gutter = Color(white: 0.4)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 5) {
+                ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
+            }
+            .padding(.leading, 10)
+            .frame(height: 22)
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .trailing, spacing: 4) { ForEach(1..<5) { Text("\($0)") } }.foregroundStyle(gutter)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(keyword: "func ", keyword) + Text("walk").foregroundColor(call) + Text("(to place: ").foregroundColor(plain) + Text("Place").foregroundColor(type) + Text(") {").foregroundColor(plain)
+                    Text("  // forwards was never an option").foregroundColor(Color(white: 0.5))
+                    Text("  ").foregroundColor(plain) + Text("move").foregroundColor(call) + Text("(").foregroundColor(plain) + Text(".sideways").foregroundColor(type) + Text(", to: place)").foregroundColor(plain)
+                    Text("}").foregroundColor(plain)
+                }
+            }
+            .font(.system(size: 11, design: .monospaced))
+            .padding(.leading, 12)
+            .padding(.top, 8)
+            Spacer(minLength: 0)
+        }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(red: 0.13, green: 0.13, blue: 0.16)))
+        .objectShadow()
+    }
+}
+
+private extension Text {
+    init(keyword: String, _ color: Color) { self = Text(keyword).foregroundColor(color) }
+}
+
+/// A QR code drawn with Core Image.
+/// A QR code drawn as plain squares, worked out once: crisp at rest, and steady while the film fades and scales it
+/// (a bitmap redrawn every frame made the little blocks shimmer and shift).
+private struct QRPicture: View {
+    let size: CGFloat
+    private let modules: [[Bool]]
+
+    init(for text: String, size: CGFloat) {
+        self.size = size
+        modules = Self.cache[text] ?? Self.make(text)
+    }
+
+    var body: some View {
+        let n = modules.count
+        let cell = n > 0 ? floor(size / CGFloat(n)) : 1   // whole points per block, so every block is the same size
+        let side = cell * CGFloat(n)
+        Path { path in
+            for (y, row) in modules.enumerated() {
+                for (x, dark) in row.enumerated() where dark {
+                    path.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell))
+                }
+            }
+        }
+        .fill(.black)
+        .frame(width: side, height: side)
+        .background(.white)
+        .frame(width: size, height: size)
+        .background(.white)
+    }
+
+    @MainActor private static var cache: [String: [[Bool]]] = [:]
+
+    @MainActor private static func make(_ text: String) -> [[Bool]] {
+        guard let filter = CIFilter(name: "CIQRCodeGenerator") else { return [] }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage,
+              let cg = CIContext().createCGImage(output, from: output.extent) else { return [] }
+        let rep = NSBitmapImageRep(cgImage: cg)
+        let grid = (0..<rep.pixelsHigh).map { y in
+            (0..<rep.pixelsWide).map { x in (rep.colorAt(x: x, y: y)?.brightnessComponent ?? 1) < 0.5 }
+        }
+        cache[text] = grid
+        return grid
+    }
+}
+
+// MARK: Step 2: Screen Recording
+
+private struct PermissionStep: View {
+    @ObservedObject var model: WelcomeModel
+
+    var body: some View {
+        StepLayout(title: model.canSee ? "You’re all set" : "Crabby needs screen access",
+                   subtitle: model.canSee
+                   ? "Thanks! Crabby only looks inside the box you drag,\nand nothing ever leaves your Mac."
+                   : "Switch on Copycrab in System Settings,\nso it can see what you pinch.") {
+            PermissionScene(isOn: model.canSee)
+        } controls: {
+            Group {
+                if model.canSee {
+                    // The title and the switch already say it's on; the space goes to the other bit of setup.
+                    Toggle("Open Copycrab at login", isOn: $model.openAtLogin)
+                        .toggleStyle(.checkbox)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .onAppear { model.offeredLogin = true }
+                } else if model.waitingForSettings {
+                    VStack(spacing: 6) {
+                        HStack(spacing: 7) {
+                            ProgressView().controlSize(.mini)
+                            Text("Waiting for the switch…").foregroundStyle(.secondary)
+                        }
+                        HStack(spacing: 3) {
+                            Text("Switched it on? macOS may need Copycrab to restart.").foregroundStyle(.tertiary)
+                            Button("Quit & Reopen") { Welcome.relaunch() }
+                                .buttonStyle(.link)
+                        }
+                    }
+                    .font(.system(size: 11.5))
+                } else {
+                    Label("It only ever looks inside the box you drag.", systemImage: "rectangle.dashed")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .labelStyle(QuietLabel())
+                }
+            }
+            .transition(.opacity)
+        }
+    }
+}
+
+/// A small System Settings window with the Copycrab switch. Crabby sits below it: pointing it out and fidgeting
+/// while it's off, dancing once it's on.
+private struct PermissionScene: View {
+    let isOn: Bool
+    @State private var pulse = false
+    @State private var since = Date.now
+
+    /// The window and Crabby together sit in the middle of the stage (Crabby hangs off its right edge).
+    private let origin = CGPoint(x: 52, y: 36)
+    private let size = CGSize(width: 340, height: 158)
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            MiniWindow(size: size) {
+                HStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(0..<5) { row in
+                            HStack(spacing: 6) {
+                                RoundedRectangle(cornerRadius: 2.5).fill(row == 3 ? Color.white.opacity(0.9) : Color.primary.opacity(0.15))
+                                    .frame(width: 10, height: 10)
+                                Capsule().fill(row == 3 ? Color.white.opacity(0.8) : Color.primary.opacity(0.1))
+                                    .frame(width: [44, 36, 50, 40, 32][row], height: 5)
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(row == 3 ? Color.accentColor : .clear))
+                        }
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.top, 4)
+                    .frame(width: 96, alignment: .topLeading)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .background(Color.primary.opacity(0.03))
+
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("Screen Recording")
+                            .font(.system(size: 11.5, weight: .semibold))
+                        VStack(spacing: 0) {
+                            row(icon: AnyView(Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 18, height: 18)),
+                                name: AnyView(Text("Copycrab").font(.system(size: 11))), on: isOn, highlight: !isOn)
+                            Divider().padding(.leading, 34)
+                            row(icon: AnyView(RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.12)).frame(width: 18, height: 18)),
+                                name: AnyView(Capsule().fill(Color.primary.opacity(0.1)).frame(width: 46, height: 5)), on: false, highlight: false)
+                                .opacity(0.7)
+                        }
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.035)))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.primary.opacity(0.06), lineWidth: 0.5))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.top, 4)
+                }
+            }
+            .offset(x: origin.x, y: origin.y)
+
+            // Crabby as the pointer, its claw resting by the switch. Once it's on, a click of the claw and a smile.
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: CrabCursor.reduceMotion)) { context in
+                let t = CrabCursor.reduceMotion ? 1 : context.date.timeIntervalSince(since)
+                CursorCrab(pose: crab(t), tip: CGPoint(x: 378, y: 138 + (isOn ? 0 : sin(t * 1.6) * 1.0)), scale: 1.45)
+            }
+            .onChange(of: isOn) { _, _ in since = .now }
+        }
+        .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading)
+    }
+
+    /// Off: Crabby can't see, eyes shut, waiting by the switch. On: the eyes pop open, a happy look,
+    /// then it looks around at everything it can see now, and gives a little snip-snip.
+    private func crab(_ t: Double) -> CrabCursor.Pose {
+        var pose = CrabCursor.Pose(clawOpen: true, eyes: .look(dx: -1, dy: -1))
+        guard isOn else {
+            // Dozing, the same way Crabby naps in the app: sat down, heavy lids, z's drifting up.
+            let frame = Int(t / 0.55) % 4
+            pose.eyes = .sleepy
+            pose.mouth = .flat
+            pose.sitting = true
+            pose.extra = frame == 0 ? .none : .zzz(frame - 1)
+            return pose
+        }
+        if t < 0.4 { pose.eyes = .wide; pose.mouth = .open; return pose }
+        if t < 1.4 { pose.eyes = .happy; pose.hop = t < 0.7; return pose }
+        let cycle = (t - 1.4).truncatingRemainder(dividingBy: 5.6)
+        switch cycle {
+        case ..<0.9: pose.eyes = .look(dx: -1, dy: 0)
+        case ..<1.8: pose.eyes = .look(dx: 1, dy: -1)
+        case ..<2.7: pose.eyes = .look(dx: 0, dy: 0)
+        case ..<2.82: pose.eyes = .blink
+        case ..<3.6: pose.eyes = .look(dx: 0, dy: 0)
+        case ..<4.4:
+            // Snip snip.
+            pose.eyes = .happy
+            pose.clawOpen = !((cycle > 3.7 && cycle < 3.85) || (cycle > 4.0 && cycle < 4.15))
+        default: pose.eyes = .look(dx: -1, dy: -1)
+        }
+        return pose
+    }
+
+    private func row(icon: AnyView, name: AnyView, on: Bool, highlight: Bool) -> some View {
+        HStack(spacing: 8) {
+            icon
+            name
+            Spacer()
+            Capsule()
+                .fill(on ? AnyShapeStyle(Color(nsColor: .systemBlue)) : AnyShapeStyle(Color.primary.opacity(0.12)))
+                // Whole-point sizes (28 × 16, a 12 pt knob 2 pt in), so it sits on exact pixels on any screen.
+                .frame(width: 28, height: 16)
+                .overlay(alignment: on ? .trailing : .leading) {
+                    Circle().fill(.white)
+                        .frame(width: 12, height: 12)
+                        .shadow(color: .black.opacity(0.18), radius: 1, y: 1)
+                        .padding(2)
+                }
+                .background {
+                    if highlight {
+                        Capsule().strokeBorder(coral.opacity(pulse ? 0.15 : 0.6), lineWidth: 2)
+                            .padding(-4)
+                            .onAppear {
+                                guard !CrabCursor.reduceMotion else { return }
+                                withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { pulse = true }
+                            }
+                    }
+                }
+                .animation(.spring(duration: 0.35, bounce: 0.3), value: on)
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 30)
+    }
+}
+
+// MARK: Step 3: the shortcut, and a go
+
+private struct TryItStep: View {
+    @ObservedObject var model: WelcomeModel
+    @ObservedObject private var shortcut = ShortcutStore.shared
+    @State private var changing = false
+
+    private var done: Bool { model.pinched != nil }
+
+    private var subtitle: String {
+        if model.missed && !done { return "No text in that box. Drag right over one of the cards." }
+        if done { return "It’s on your clipboard. Try another card, or one of these tricks:" }
+        return "Press your shortcut, then drag over any card.\nCrabby treats each one differently."
+    }
+
+    var body: some View {
+        StepLayout(title: done ? "Nice one!" : "Your turn to pinch!", subtitle: subtitle, stageHeight: 196) {
+            TryScene()
+        } controls: {
+            if done {
+                HStack(spacing: 10) {
+                    Trick(pose: CrabCursor.Pose(clawOpen: true, eyes: .look(dx: 1, dy: -1), pennant: true),
+                          title: "One-liner", detail: "Hold ⇧ · joins the lines", tried: model.triedOneLine)
+                    Trick(pose: CrabCursor.Pose(clawOpen: true, eyes: .look(dx: 1, dy: -1), ninja: true),
+                          title: "Secret pinch", detail: "Hold ⌥ · skips history", tried: model.triedSecret)
+                }
+                .transition(.opacity)
+            } else {
+                VStack(spacing: 9) {
+                    if changing {
+                        ShortcutRecorder(compact: true) { withAnimation(.snappy) { changing = false } }
+                            .frame(height: 44)
+                    } else {
+                        HStack(spacing: 7) {
+                            ForEach(Array(keycaps.enumerated()), id: \.offset) { _, key in Keycap(key) }
+                        }
+                        .frame(height: 44)
+                        .accessibilityElement()
+                        .accessibilityLabel("Shortcut \(shortcut.current.display)")
+                    }
+                    HStack(spacing: 10) {
+                        // Off, the pinch can't work yet: that's the only thing worth a line. (The shortcut can
+                        // still be changed in Settings.)
+                        if model.canSee {
+                            Button(changing ? "Cancel" : "Change Shortcut") { withAnimation(.snappy) { changing.toggle() } }
+                                .buttonStyle(.link)
+                        } else {
+                            Label("Screen Recording is off", systemImage: "exclamationmark.triangle.fill")
+                                .labelStyle(QuietLabel())
+                                .foregroundStyle(.orange)
+                            Button("Turn On") { model.go(to: 1) }
+                                .buttonStyle(.link)
+                        }
+                    }
+                    .font(.system(size: 11.5))
+                }
+                .transition(.opacity)
+            }
+        }
+    }
+
+    /// "⇧⌘2" as separate keys: each modifier, then the key.
+    private var keycaps: [String] {
+        let s = shortcut.current
+        var keys: [String] = []
+        if s.flags.contains(.control) { keys.append("⌃") }
+        if s.flags.contains(.option) { keys.append("⌥") }
+        if s.flags.contains(.shift) { keys.append("⇧") }
+        if s.flags.contains(.command) { keys.append("⌘") }
+        return keys + [s.keyName]
+    }
+
+    private struct Trick: View {
+        let pose: CrabCursor.Pose
+        let title: String
+        let detail: String
+        let tried: Bool
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            HStack(spacing: 9) {
+                Image(nsImage: CrabCursor.image(pose))
+                    .frame(width: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 12, weight: .semibold))
+                    Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if tried {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 10)
+            .padding(.vertical, 6)
+            .frame(width: 200)
+            .background(shape.fill(.primary.opacity(0.04)))
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// A key on a keyboard: a flat white cap with a crisp edge.
+private struct Keycap: View {
+    let label: String
+    init(_ label: String) { self.label = label }
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let dark = colorScheme == .dark
+        Text(label)
+            .font(.system(size: 19, weight: .medium))
+            .foregroundStyle(.primary.opacity(0.85))
+            .frame(minWidth: 44, minHeight: 40)
+            .padding(.horizontal, label.count > 1 ? 10 : 0)
+            .background(shape.fill(dark ? Color(white: 0.27) : .white))
+            .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.25 : 0.12), lineWidth: 0.75))
+            .shadow(color: .black.opacity(dark ? 0.4 : 0.045), radius: 1.5, y: 0.5)
+    }
+}
+
+/// Four things to pinch, each a kind of catch: a date, a colour, a table and a link.
+private struct TryScene: View {
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Grid(horizontalSpacing: 12, verticalSpacing: 10) {
+                GridRow {
+                    Card {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Beach clean-up").font(.system(size: 13, weight: .semibold))
+                            Text("Saturday 14 June, 10 am").font(.system(size: 12)).foregroundStyle(.primary.opacity(0.75))
+                        }
+                    }
+                    Card {
+                        HStack(spacing: 10) {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(coral).frame(width: 24, height: 24)
+                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 1))
+                            Text("#FF5C45").font(.system(size: 15, weight: .medium, design: .monospaced))
+                        }
+                    }
+                }
+                GridRow {
+                    Card {
+                        Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 3) {
+                            GridRow { Text("Hermit"); Text("10 legs") }
+                            GridRow { Text("Fiddler"); Text("10 legs") }
+                            GridRow { Text("Coconut"); Text("10 legs") }
+                        }
+                        .font(.system(size: 11.5))
+                    }
+                    Card {
+                        Text("wikipedia.org/wiki/Crab")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Color(nsColor: .linkColor))
+                            .underline(color: Color(nsColor: .linkColor).opacity(0.35))
+                            .fixedSize()
+                    }
+                }
+            }
+            .offset(x: (stageSize.width - 2 * 192 - 12) / 2, y: 17)
+
+        }
+        .frame(width: stageSize.width, height: 196, alignment: .topLeading)
+    }
+
+    private struct Card<Content: View>: View {
+        @ViewBuilder var content: Content
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            content
+                .padding(.leading, 20)
+                .padding(.trailing, 16)
+                .frame(width: 192, height: 76, alignment: .leading)
+                .background(shape.fill(Color(nsColor: .textBackgroundColor)))
+                .overlay(shape.strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.07), radius: 10, y: 5)
+                .shadow(color: .black.opacity(0.04), radius: 1, y: 0.5)
+        }
+    }
+}
