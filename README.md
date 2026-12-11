@@ -1,9 +1,8 @@
 # Copycrab 🦀
 
-**Pinch any text from your screen, paste it anywhere.**  
-**Crabby knows what it caught.**
+**Pinch text off anything on your screen.**
 
-Press **⇧⌘2** and Crabby, the little crab in your menu bar, becomes your cursor. Drag over anything on screen, and its text lands on your clipboard, tables, links and dates included.
+Grab the text you can't select from videos, PDFs, slides, screenshots, Zoom calls and photos. Press **⇧⌘2**, drag over it, and it's on your clipboard, with tables, lists and code keeping their shape. It's as quick as a screenshot, and it never goes online.
 
 <p align="center"><img src="screenshots/demo.gif" width="472" alt="Crabby pinching a table, a date, an email address, a QR code, some code and a photo, each with the notice it gets"></p>
 
@@ -31,10 +30,9 @@ Text is read on your Mac with Apple's Vision framework. Copycrab never connects 
 
 Copycrab needs macOS 14 Sonoma or later.
 
-1. Download the Copycrab `.dmg` from the [latest release](https://github.com/papatiiiii/copycrab/releases/latest). It's signed and notarised by Apple.
-2. Open it and drag Copycrab into Applications, then open it from there.
-3. Look for the crab in the menu bar.
-4. The first time, macOS asks you to allow Screen Recording. Switch Copycrab on in System Settings › Privacy & Security › Screen Recording, then reopen it. Crabby only ever looks inside the box you drag.
+1. Download Copycrab from the [latest release](https://github.com/papatiiiii/copycrab/releases/latest), open the .dmg and drag Copycrab into Applications. It's signed and notarised by Apple.
+2. Look for the crab in the menu bar.
+3. The first time, macOS asks you to allow Screen Recording. Switch Copycrab on in System Settings › Privacy & Security › Screen Recording, then reopen it. Crabby only ever looks inside the box you drag.
 
 Prefer to build it yourself? Open `Copycrab.xcodeproj` in Xcode 26 or later and press ⌘R.
 
