@@ -1235,10 +1235,11 @@ private struct TryItStep: View {
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-            HStack(spacing: 5) {
-                // Both crabs the same distance from the card's edge, and the text snug against each picture
-                // (the one-liner's is wider, for its pennant).
+            HStack(spacing: 4) {
+                // The same slot in both cards, so they match: crabs the same distance from the edge, text starting
+                // at the same place. 45 points is just enough for the one-liner's pennant (its drawing ends at 44.5).
                 Image(nsImage: CrabCursor.image(pose))
+                    .frame(width: 45, alignment: .leading)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.system(size: 12, weight: .semibold))
                     Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
