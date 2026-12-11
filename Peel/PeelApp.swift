@@ -78,7 +78,7 @@ struct MenuContent: View {
         if basket.isCollecting {
             Section(basket.count == 0 ? "Basket: empty, pinch away" : "Basket: \(basket.summary)") {
                 if basket.count > 0 {
-                    Button("Take Out Last Pinch") {
+                    Button("Remove Last Pinch") {
                         basket.removeLast()
                         Toast.show(basket.count == 0 ? "Basket's empty" : "Took out the last pinch", crab: .caught,
                                    tip: basket.count == 0 ? nil : basket.summary, outfit: basket.outfit)
