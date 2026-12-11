@@ -24,7 +24,9 @@ final class CaptureCoordinator {
 
         previousApp = NSWorkspace.shared.frontmostApplication
         NSApp.activate()
-        CrabCursor.cursor(CrabCursor.Pose()).push()
+        // Before Crabby's first-ever entrance the pointer starts hidden, so the small crab doesn't show before the big one.
+        let firstMeeting = Greeting.firstMeetingPending && !CrabCursor.reduceMotion
+        (firstMeeting ? CrabCursor.hidden : CrabCursor.cursor(CrabCursor.Pose())).push()
         ScreenGrabber.prepare()
         CrabSounds.wake()
         for screen in NSScreen.screens {

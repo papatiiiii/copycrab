@@ -546,7 +546,7 @@ final class SelectionView: NSView {
     private var introHandedOver = false
     private var introTimer: CADisplayLink?
     private var introDirty: NSRect = .zero
-    private static let blank = NSCursor(image: NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in true }, hotSpot: .zero)
+    private static var blank: NSCursor { CrabCursor.hidden }
     private static var bigCrabs: [Pose: NSImage] = [:]
 
     private enum Intro {
