@@ -53,6 +53,8 @@ enum LineJoiner {
         let a = a.trimmingCharacters(in: .whitespaces), b = b.trimmingCharacters(in: .whitespaces)
         guard let last = a.last, let first = b.first else { return false }
         if last == ":" { return false }
+        // A web address cut at the edge ("…/250498ee-bd31-") carries on onto the next line.
+        if nearlyEdge, continuesAddress(a, b) { return true }
         let endsSentence = ".!?".contains(last)
         let continues = first.isLowercase
         if reachesEdge { return !endsSentence || continues }
@@ -73,11 +75,36 @@ enum LineJoiner {
         return result
     }
 
-    /// Two pieces of text with a space between, or none for a word split by a hyphen.
+    /// Two pieces of text with a space between, or none for a word split by a hyphen
+    /// or a web address split across lines.
     static func glue(_ a: String, _ b: String) -> String {
+        if continuesAddress(a, b) { return a + b }
         if a.hasSuffix("-"), a.dropLast().last?.isLetter == true, b.first?.isLowercase == true {
             return String(a.dropLast()) + b
         }
         return a + " " + b
+    }
+
+    /// Whether the first line ends partway through a web address and the next line carries it on:
+    /// "https://jobs.example.com/250498ee-bd31-" + "46d6-9a14-0337". Emails and pages wrap long
+    /// addresses at a "/" or "-", which must not turn into a space or the link breaks.
+    static func continuesAddress(_ a: String, _ b: String) -> Bool {
+        guard let tail = a.split(whereSeparator: \.isWhitespace).last,
+              let head = b.split(whereSeparator: \.isWhitespace).first else { return false }
+        var address = Substring(tail)
+        while let first = address.first, "(<[\"'“‘".contains(first) { address.removeFirst() }
+        let lower = address.lowercased()
+        guard lower.hasPrefix("http://") || lower.hasPrefix("https://") || lower.hasPrefix("www.") else { return false }
+        // The next line starting a new address is a list of links, not one link.
+        let next = head.lowercased()
+        if next.hasPrefix("http") || next.hasPrefix("www.") { return false }
+        // Cut right after a separator: the address clearly isn't finished. (Not after a bare "https://",
+        // and not after a full stop, which more likely ends the sentence.)
+        let rest = lower.drop { $0 != "/" }.drop { $0 == "/" }
+        if let last = address.last, "/-_=?&#%~+".contains(last), !rest.isEmpty || lower.hasPrefix("www.") { return true }
+        // The next line looks like the rest of an address: it starts with a separator or holds a path or query.
+        if head.first.map({ "/-_=?&#%~+.".contains($0) }) == true { return true }
+        if head.contains(where: { "/=&".contains($0) }) { return true }
+        return false
     }
 }
