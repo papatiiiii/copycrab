@@ -31,11 +31,12 @@ Text is read on your Mac with Apple's Vision framework. Copycrab never connects 
 
 Copycrab needs macOS 14 Sonoma or later.
 
-A signed download is on its way. Until then you can build it yourself:
+1. Download the Copycrab `.dmg` from the [latest release](https://github.com/papatiiiii/copycrab/releases/latest). It's signed and notarised by Apple.
+2. Open it and drag Copycrab into Applications, then open it from there.
+3. Look for the crab in the menu bar.
+4. The first time, macOS asks you to allow Screen Recording. Switch Copycrab on in System Settings › Privacy & Security › Screen Recording, then reopen it. Crabby only ever looks inside the box you drag.
 
-1. Open `Copycrab.xcodeproj` in Xcode 26 or later and press ⌘R.
-2. Look for the crab in the menu bar.
-3. The first time, macOS asks you to allow Screen Recording. Switch Copycrab on in System Settings › Privacy & Security › Screen Recording, then reopen it. Crabby only ever looks inside the box you drag.
+Prefer to build it yourself? Open `Copycrab.xcodeproj` in Xcode 26 or later and press ⌘R.
 
 ## Contact
 
