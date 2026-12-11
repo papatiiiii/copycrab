@@ -1,4 +1,5 @@
 import Vision
+import AppKit
 
 /// Reads text in an image with Apple's on-device Vision framework.
 /// Nothing leaves the Mac.
@@ -51,6 +52,33 @@ enum TextRecognizer {
             documentReading?.cancel()
         }
         return fromLines
+    }
+
+    /// Reads a tiny made-up picture once, quietly, soon after launch. The first read after a launch loads
+    /// Vision's models, and the very first read for a new install (or a new sandbox) also has macOS build
+    /// them for this Mac, which can take several seconds. Doing it here means the first real pinch is quick.
+    static func warmUp() {
+        let started = Date.now
+        Task.detached(priority: .utility) {
+            guard let image = sampleImage() else { return }
+            _ = try? recognizeLines(image)
+            if #available(macOS 26.0, *) { _ = try? await DocumentReader.structure(of: image) }
+            Timing.note("models warmed up", since: started)
+        }
+    }
+
+    private static func sampleImage() -> CGImage? {
+        let size = CGSize(width: 320, height: 64)
+        guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.setFillColor(CGColor(gray: 1, alpha: 1))
+        context.fill(CGRect(origin: .zero, size: size))
+        let text = NSAttributedString(string: "Crabs walk sideways", attributes: [.font: NSFont.systemFont(ofSize: 28)])
+        let line = CTLineCreateWithAttributedString(text)
+        context.textPosition = CGPoint(x: 12, y: 20)
+        CTLineDraw(line, context)
+        return context.makeImage()
     }
 
     /// For --bench: the document reader on its own (nil before macOS 26).

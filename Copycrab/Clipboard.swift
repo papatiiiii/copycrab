@@ -47,6 +47,17 @@ enum Clipboard {
         markIfConcealed(pasteboard)
     }
 
+    /// The first list or table copied after a launch waits about half a second while macOS starts its
+    /// HTML reader. Starting it once, a few seconds after launch, takes that wait off the first pinch.
+    @MainActor
+    static func warmUp() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            let started = Date.now
+            _ = rtfData(fromHTML: "<ol><li>Crabs</li><li>walk sideways</li></ol>")
+            Timing.note("rich text warmed up", since: started)
+        }
+    }
+
     @MainActor
     private static func rtfData(fromHTML html: String) -> Data? {
         guard let data = html.data(using: .utf8),

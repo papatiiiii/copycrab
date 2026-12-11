@@ -271,6 +271,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Load the crab's sounds now, so the first snip doesn't wait for them.
         CrabSounds.prepare()
+        // And read a tiny picture in the background, so the first pinch doesn't wait for Vision's models.
+        TextRecognizer.warmUp()
+        Clipboard.warmUp()
         // Resting on a recent catch in the menu shows the whole snip beside it.
         CatchPreview.shared.start()
         // Global shortcut (⇧⌘2 unless changed in Settings) works from any app.
