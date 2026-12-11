@@ -1235,9 +1235,11 @@ private struct TryItStep: View {
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-            HStack(spacing: 9) {
+            HStack(spacing: 6) {
+                // Lined up by the crab itself: the one-liner's pennant flies out into the space on its right,
+                // so both crabs sit the same distance from the card's edge and the text starts at the same place.
                 Image(nsImage: CrabCursor.image(pose))
-                    .frame(width: 40)
+                    .frame(width: CrabArt.sizePoints + 15, alignment: .leading)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.system(size: 12, weight: .semibold))
                     Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
@@ -1249,10 +1251,10 @@ private struct TryItStep: View {
                         .transition(.scale.combined(with: .opacity))
                 }
             }
-            .padding(.leading, 6)
+            .padding(.leading, 9)
             .padding(.trailing, 10)
             .padding(.vertical, 6)
-            .frame(width: 220)
+            .frame(width: 230)
             .background(shape.fill(.primary.opacity(0.04)))
             .accessibilityElement(children: .combine)
         }
