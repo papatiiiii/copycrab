@@ -1243,7 +1243,7 @@ private struct TryItStep: View {
             .padding(.leading, 6)
             .padding(.trailing, 10)
             .padding(.vertical, 6)
-            .frame(width: 200)
+            .frame(width: 220)
             .background(shape.fill(.primary.opacity(0.04)))
             .accessibilityElement(children: .combine)
         }
