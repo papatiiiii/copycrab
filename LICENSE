@@ -1,7 +1,7 @@
 Copycrab is open source under the MIT licence below, with one exception:
 Crabby and the Copycrab brand are not part of it.
 
-What is NOT covered by the MIT licence (© 2026 Thomas, all rights reserved):
+What is NOT covered by the MIT licence (© 2026 Thomas Bossee, all rights reserved):
 
 - Crabby, the crab character, and its designs in any form: images, animations,
   poses, and the code that draws them. That code lives in Copycrab/Crabby/ and tools/.
@@ -21,7 +21,7 @@ Everything else is covered by the MIT licence:
 
 MIT License
 
-Copyright (c) 2026 Thomas
+Copyright (c) 2026 Thomas Bossee
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -6,6 +6,23 @@ import Carbon.HIToolbox
 struct CopycrabApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    init() {
+        Self.bringOverOldSettings()
+    }
+
+    /// Copycrab's app ID used to be app.snipsnip.SnipSnip. The first time it runs under the new ID,
+    /// copy the settings across (the shortcut was saved as "snipShortcut"), so nothing resets.
+    private static func bringOverOldSettings() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: "settingsBroughtOver") else { return }
+        defaults.set(true, forKey: "settingsBroughtOver")
+        guard let old = defaults.persistentDomain(forName: "app.snipsnip.SnipSnip") else { return }
+        for (key, value) in old where !key.hasPrefix("NS") && !key.hasPrefix("Apple") && key != "loginItemRenamed" {
+            let newKey = key == "snipShortcut" ? "shortcut" : key
+            if defaults.object(forKey: newKey) == nil { defaults.set(value, forKey: newKey) }
+        }
+    }
+
     var body: some Scene {
         MenuBarExtra {
             MenuContent()

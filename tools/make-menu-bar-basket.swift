@@ -1,4 +1,4 @@
-// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
+// Crabby artwork: © 2026 Thomas Bossee, all rights reserved. Not covered by the MIT licence (see LICENSE).
 // Collect mode's menu bar icon: the same crab, its right claw lowered and holding a little basket by the handle.
 // Variant of tools/make-menu-bar-icon.swift (CX CY BW: where the basket hangs and how wide; defaults are the shipped look).
 //

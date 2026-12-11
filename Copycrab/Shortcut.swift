@@ -139,7 +139,7 @@ final class ShortcutStore: ObservableObject {
     static let shared = ShortcutStore()
     @Published private(set) var current: Shortcut
     private var hotKey: HotKey?
-    private let key = "snipShortcut"
+    private let key = "shortcut"
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: key),

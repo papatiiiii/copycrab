@@ -1,4 +1,4 @@
-// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
+// Crabby artwork: © 2026 Thomas Bossee, all rights reserved. Not covered by the MIT licence (see LICENSE).
 // Collect mode menu bar icon, 1x (non-Retina screens): pixel-drawn basket on the 1x crab, since a smooth drawing turns to mush at 16 px.
 //   swiftc -o /tmp/mb1x tools/menu-bar-basket/make-1x.swift && /tmp/mb1x Copycrab/Assets.xcassets/MenuBarIcon.imageset/MenuBarIcon.png OUTDIR  (then copy front.png to MenuBarBasket.png)
 import AppKit

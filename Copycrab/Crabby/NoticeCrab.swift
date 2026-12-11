@@ -1,4 +1,4 @@
-// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
+// Crabby artwork: © 2026 Thomas Bossee, all rights reserved. Not covered by the MIT licence (see LICENSE).
 import SwiftUI
 
 /// Which crab the notice shows instead of a symbol.
