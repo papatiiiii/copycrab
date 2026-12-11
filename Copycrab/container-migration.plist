@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The first sandboxed launch moves history and settings into the app's container, so nothing resets. -->
+	<key>Move</key>
+	<array>
+		<string>${ApplicationSupport}/Copycrab</string>
+		<string>${Library}/Preferences/com.madebythomas.Copycrab.plist</string>
+	</array>
+</dict>
+</plist>
