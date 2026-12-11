@@ -112,10 +112,10 @@ final class SelectionView: NSView {
         scheduleBlink()
         if let window, bounds.contains(window.mouseLocationOutsideOfEventStream) {
             hoverPoint = window.mouseLocationOutsideOfEventStream
-            // Before the first-ever entrance, the small crab mustn't show: the pointer stays hidden
-            // until the big crab springs up a beat later.
+            // Before the first-ever entrance, the small crab mustn't show: the normal pointer stays
+            // until the big crab springs up a beat later and takes its place.
             if Greeting.firstMeetingPending, !CrabCursor.reduceMotion {
-                cursor = Self.blank
+                cursor = NSCursor.arrow
                 window.invalidateCursorRects(for: self)
                 cursor.set()
             }
@@ -552,19 +552,19 @@ final class SelectionView: NSView {
     private enum Intro {
         static let pop = 0.42, waveEnd = 1.2, shrinkEnd = 1.75, rippleEnd = 2.25
         static let big: CGFloat = 3
+        /// When the normal pointer gives way: the big crab is already half there.
+        static let swap = 0.04
     }
 
     /// If the pointer was hidden for an entrance that isn't happening after all, the small crab comes back.
     private func showCrabAgain() {
-        if cursor === Self.blank, introStart == nil { updateCursor() }
+        if cursor === Self.blank || cursor === NSCursor.arrow, introStart == nil { updateCursor() }
     }
 
     private func meetCrabby() {
         introStart = ProcessInfo.processInfo.systemUptime
         introHandedOver = false
-        cursor = Self.blank
-        window?.invalidateCursorRects(for: self)
-        if mouseIsHere { cursor.set() }
+        // The normal pointer stays a moment longer: it's hidden on the first frame the big crab can be seen.
         // In step with the screen's refresh, so the motion is as smooth as the display allows.
         let link = displayLink(target: self, selector: #selector(introFrame))
         link.add(to: .main, forMode: .common)
@@ -586,6 +586,11 @@ final class SelectionView: NSView {
         let t = introTime
         setNeedsDisplay(introDirty)
         if t >= Intro.rippleEnd { endIntro(); return }
+        if t >= Intro.swap, !introHandedOver, cursor !== Self.blank {
+            cursor = Self.blank
+            window?.invalidateCursorRects(for: self)
+            if mouseIsHere { cursor.set() }
+        }
         if t >= Intro.shrinkEnd, !introHandedOver {
             // It lands: now it's the real cursor. A quick snip-snip to say "ready".
             introHandedOver = true
