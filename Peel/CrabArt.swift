@@ -76,7 +76,7 @@ enum CrabCursor {
     static func badge(_ pose: Pose, height: CGFloat) -> NSImage {
         // The crab's own bounds on the grid (claws to toes).
         // (Wider with the one-liner pennant, which flies out to the right, or the basket, which hangs there.)
-        let art = pose.showsBasket ? CGRect(x: 1, y: 2, width: pose.pennant ? 92 : 80, height: 61)
+        let art = pose.showsBasket ? CGRect(x: 1, y: 2, width: pose.pennant ? 95 : 80, height: 61)
             : pose.pennant ? CGRect(x: 1, y: -2, width: 84, height: 65) : CGRect(x: 1, y: 2, width: 65, height: 61)   // includes the sticker outline
         let size = NSSize(width: (height * art.width / art.height).rounded(), height: height)
         return NSImage(size: size, flipped: true) { rect in
@@ -367,10 +367,10 @@ enum CrabArt {
         let pole = CGMutablePath(), pennant = CGMutablePath()
         if flag {
             // Leaning out to the right, so the claw holding the handle never covers it.
-            pole.move(to: CGPoint(x: 5, y: 17)); pole.addLine(to: CGPoint(x: 15, y: -3.5))
-            pennant.move(to: CGPoint(x: 15, y: -3.5))
-            pennant.addQuadCurve(to: CGPoint(x: 29.5, y: 3), control: CGPoint(x: 23.5, y: -1.5))
-            pennant.addQuadCurve(to: CGPoint(x: 12.4, y: 6.5), control: CGPoint(x: 21.5, y: 6.5))
+            pole.move(to: CGPoint(x: 5, y: 17)); pole.addLine(to: CGPoint(x: 16, y: -7))
+            pennant.move(to: CGPoint(x: 16, y: -7))
+            pennant.addQuadCurve(to: CGPoint(x: 32, y: 0.5), control: CGPoint(x: 25, y: -5))
+            pennant.addQuadCurve(to: CGPoint(x: 11.4, y: 5), control: CGPoint(x: 23, y: 5))
             pennant.closeSubpath()
         }
         let halo: [CGPath] = snips + [body, rim] + (flag ? [pole, pennant] : [])
@@ -383,8 +383,8 @@ enum CrabArt {
             c.addPath(pole); c.setStrokeColor(black); c.setLineWidth(2.4); c.strokePath()
             c.addPath(pennant); c.setFillColor(pennantYellow); c.fillPath()
             c.addPath(pennant); c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
-            c.setLineWidth(2.6); c.setLineCap(.round); c.setLineJoin(.round)
-            c.move(to: CGPoint(x: 19.2, y: 1.6)); c.addLine(to: CGPoint(x: 21.4, y: 0.3)); c.addLine(to: CGPoint(x: 21.4, y: 5.4)); c.strokePath()
+            c.setLineWidth(2.8); c.setLineCap(.round); c.setLineJoin(.round)
+            c.move(to: CGPoint(x: 20.4, y: -1.6)); c.addLine(to: CGPoint(x: 23, y: -3.3)); c.addLine(to: CGPoint(x: 23, y: 3.6)); c.strokePath()
         }
         for snip in snips {
             c.addPath(snip); c.setFillColor(white); c.fillPath()
