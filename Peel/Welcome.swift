@@ -1235,11 +1235,10 @@ private struct TryItStep: View {
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-            HStack(spacing: 6) {
-                // Lined up by the crab itself: the one-liner's pennant flies out into the space on its right,
-                // so both crabs sit the same distance from the card's edge and the text starts at the same place.
+            HStack(spacing: 5) {
+                // Both crabs the same distance from the card's edge, and the text snug against each picture
+                // (the one-liner's is wider, for its pennant).
                 Image(nsImage: CrabCursor.image(pose))
-                    .frame(width: CrabArt.sizePoints + 15, alignment: .leading)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.system(size: 12, weight: .semibold))
                     Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
