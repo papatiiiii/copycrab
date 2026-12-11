@@ -384,7 +384,7 @@ enum CrabArt {
             c.addPath(pennant); c.setFillColor(pennantYellow); c.fillPath()
             c.addPath(pennant); c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
             c.setLineWidth(2.8); c.setLineCap(.round); c.setLineJoin(.round)
-            c.move(to: CGPoint(x: 20.4, y: -1.6)); c.addLine(to: CGPoint(x: 23, y: -3.3)); c.addLine(to: CGPoint(x: 23, y: 3.6)); c.strokePath()
+            c.move(to: CGPoint(x: 20.6, y: -0.6)); c.addLine(to: CGPoint(x: 23, y: -2)); c.addLine(to: CGPoint(x: 23, y: 3.6)); c.strokePath()
         }
         for snip in snips {
             c.addPath(snip); c.setFillColor(white); c.fillPath()
