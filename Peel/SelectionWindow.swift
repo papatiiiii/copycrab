@@ -27,6 +27,9 @@ final class SelectionWindow: NSWindow {
 
     override var canBecomeKey: Bool { true }
 
+    /// Sets the crab pointer now, if the pointer is over this screen (see SelectionView.showCursor).
+    func showCursor() { (contentView as? SelectionView)?.showCursor() }
+
     /// Stops the crab's timers and gives up the custom cursor.
     func tearDown() {
         (contentView as? SelectionView)?.tearDown()
@@ -40,6 +43,8 @@ final class SelectionView: NSView {
     private var oneLine = false
     /// ⌥ held: pinching in secret, nothing kept. The crab wears a ninja mask.
     private var secret = false
+    /// Collect mode is on: the crab carries its basket.
+    private let collecting = Basket.shared.isCollecting
 
     private func noteModifiers(_ flags: NSEvent.ModifierFlags) {
         let shift = flags.contains(.shift), option = flags.contains(.option)
@@ -110,6 +115,9 @@ final class SelectionView: NSView {
         super.viewDidMoveToWindow()
         guard window != nil else { return }
         scheduleBlink()
+        // Start dressed for the occasion (carrying the basket while collecting), not in the plain pose.
+        cursor = CrabCursor.cursor(pose)
+        window?.invalidateCursorRects(for: self)
         if let window, bounds.contains(window.mouseLocationOutsideOfEventStream) {
             hoverPoint = window.mouseLocationOutsideOfEventStream
             // Before the first-ever entrance, the small crab mustn't show: the normal pointer stays
@@ -120,6 +128,13 @@ final class SelectionView: NSView {
                 cursor.set()
             }
         }
+        // Started from the menu, the menu closing can put the normal pointer back after the crab was set,
+        // and nothing changes it again until the mouse moves. So set the crab again a moment later.
+        for delay in [0.08, 0.25] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.showCursor()
+            }
+        }
         // Wait a beat, so the window is on screen before the first frame.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
             guard let self, !self.finishing else { return }
@@ -128,6 +143,13 @@ final class SelectionView: NSView {
     }
 
     override func cursorUpdate(with event: NSEvent) { cursor.set() }
+
+    /// Shows the current crab pointer straight away, without waiting for the mouse to move.
+    func showCursor() {
+        guard !finishing, introStart == nil || introHandedOver, window?.isVisible == true, mouseIsHere else { return }
+        window?.invalidateCursorRects(for: self)
+        cursor.set()
+    }
 
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
@@ -331,6 +353,8 @@ final class SelectionView: NSView {
         var pose = basePose
         pose.pennant = oneLine
         pose.ninja = secret
+        pose.basket = collecting
+        pose.basketFill = min(Basket.shared.count, 2)
         if secret, let glance { pose.eyes = glance }
         return pose
     }

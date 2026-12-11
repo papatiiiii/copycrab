@@ -19,6 +19,10 @@ enum Toast {
     struct Outfit: Equatable {
         var ninja = false
         var pennant = false
+        /// Collect mode: the wicker basket hanging from the little claw.
+        var basket = false
+        /// How full the basket looks (see CrabCursor.Pose.basketFill).
+        var basketFill = 0
     }
 
     static func showPending(_ message: String, outfit: Outfit = Outfit()) {
@@ -417,6 +421,8 @@ struct ToastCrabView: View {
         var pose = pose
         pose.ninja = outfit.ninja
         pose.pennant = outfit.pennant
+        pose.basket = outfit.basket
+        pose.basketFill = outfit.basketFill
         return pose
     }
 
