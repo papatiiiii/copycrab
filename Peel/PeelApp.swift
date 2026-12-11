@@ -19,32 +19,51 @@ struct PeelApp: App {
     }
 }
 
-/// The menu bar crab. While collecting, a basket and the number of pinches in it sit beside it.
+/// The menu bar crab. While collecting, it carries a tiny basket, like the cursor crab. (The count is in the menu.)
 struct MenuBarLabel: View {
     @ObservedObject private var basket = Basket.shared
 
     var body: some View {
         if basket.isCollecting {
             Image(nsImage: Self.withBasket)
-                .accessibilityLabel("Copycrab, collecting \(basket.count) pinches")
-            if basket.count > 0 { Text("\(basket.count)") }
+                .accessibilityLabel(basket.count == 1 ? "Copycrab, collecting, 1 pinch" : "Copycrab, collecting, \(basket.count) pinches")
         } else {
             Image("MenuBarIcon")
                 .accessibilityLabel("Copycrab")
         }
     }
 
-    /// The menu bar crab with a small basket symbol after it, as one template image so it follows the menu bar's colour.
+    /// The menu bar crab with a tiny basket hanging at its right claw, as one template image so it follows the menu bar's colour.
     static let withBasket: NSImage = {
         let crab = NSImage(named: "MenuBarIcon") ?? NSImage()
-        let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-        let symbol = NSImage(systemSymbolName: "basket.fill", accessibilityDescription: nil)?.withSymbolConfiguration(config) ?? NSImage()
-        let gap: CGFloat = 2
-        let size = NSSize(width: crab.size.width + gap + symbol.size.width, height: max(crab.size.height, symbol.size.height))
-        let image = NSImage(size: size, flipped: false) { _ in
-            crab.draw(in: NSRect(x: 0, y: (size.height - crab.size.height) / 2, width: crab.size.width, height: crab.size.height))
-            symbol.draw(in: NSRect(x: crab.size.width + gap, y: (size.height - symbol.size.height) / 2 - 1,
-                                   width: symbol.size.width, height: symbol.size.height))
+        let basketWidth: CGFloat = 8, overlap: CGFloat = 2.5
+        let size = NSSize(width: crab.size.width + basketWidth - overlap, height: crab.size.height)
+        let image = NSImage(size: size, flipped: true) { _ in
+            crab.draw(in: NSRect(origin: .zero, size: crab.size), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            guard let c = NSGraphicsContext.current?.cgContext else { return true }
+            // The basket sits at the bottom right, its handle under the crab's right claw.
+            let x = crab.size.width - overlap, bottom = size.height - 0.5
+            let handle = CGMutablePath()
+            handle.move(to: CGPoint(x: x + 1.6, y: bottom - 4.6))
+            handle.addCurve(to: CGPoint(x: x + basketWidth - 1.6, y: bottom - 4.6),
+                            control1: CGPoint(x: x + 1.4, y: bottom - 9.4), control2: CGPoint(x: x + basketWidth - 1.4, y: bottom - 9.4))
+            let tub = CGMutablePath()
+            tub.move(to: CGPoint(x: x, y: bottom - 5))
+            tub.addLine(to: CGPoint(x: x + basketWidth, y: bottom - 5))
+            tub.addLine(to: CGPoint(x: x + basketWidth - 1.1, y: bottom - 0.6))
+            tub.addQuadCurve(to: CGPoint(x: x + 1.1, y: bottom - 0.6), control: CGPoint(x: x + basketWidth / 2, y: bottom + 0.4))
+            tub.closeSubpath()
+            // Clear a thin gap round the basket so it reads apart from the crab's leg.
+            c.setBlendMode(.clear)
+            c.addPath(tub); c.setLineWidth(2.2); c.strokePath()
+            c.setBlendMode(.normal)
+            c.setFillColor(.black); c.setStrokeColor(.black); c.setLineCap(.round)
+            c.addPath(tub); c.fillPath()
+            c.addPath(handle); c.setLineWidth(1.2); c.strokePath()
+            // One woven band cut across.
+            c.setBlendMode(.clear)
+            c.move(to: CGPoint(x: x + 0.8, y: bottom - 2.9)); c.addLine(to: CGPoint(x: x + basketWidth - 0.8, y: bottom - 2.9))
+            c.setLineWidth(0.8); c.strokePath()
             return true
         }
         image.isTemplate = true
