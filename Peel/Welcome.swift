@@ -35,8 +35,7 @@ enum Welcome {
         UserDefaults.standard.removeObject(forKey: resumeKey)
         if let window, let model {
             model.step = step
-            NSApp.activate()
-            window.makeKeyAndOrderFront(nil)
+            bringToFront(window)
             return
         }
         let model = WelcomeModel(step: step)
@@ -54,12 +53,22 @@ enum Welcome {
         window.delegate = delegate
         window.center()
         self.window = window
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        bringToFront(window)
         model.start()
     }
 
     static func close() { window?.performClose(nil) }
+
+    /// A menu bar app isn't the active app, and macOS's polite activation is easily ignored (above all
+    /// while the menu that was clicked is still closing). So: wait for the menu to go, then insist.
+    private static func bringToFront(_ window: NSWindow) {
+        window.orderFrontRegardless()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
+        }
+    }
 
     /// The last step's button: the window closes and Crabby scuttles off to its home in the menu bar.
     static func finish() {
