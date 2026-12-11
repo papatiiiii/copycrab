@@ -86,7 +86,7 @@ func drawCrab(_ c: CGContext) {
 
 
 /// The artwork's bounds on the grid.
-let bounds = raised ? CGRect(x: -0.8, y: 3.3, width: max(37.4, clawX + basketW / 2 + 2.2), height: 28.9) : CGRect(x: -0.6, y: 7, width: 37.2, height: 25.2)
+let bounds = raised ? CGRect(x: -0.8, y: 3.3, width: max(37.4, clawX + basketW / 2 + 2.0 + 0.8), height: 28.9) : CGRect(x: -0.6, y: 7, width: 37.2, height: 25.2)
 let widthPoints = (heightPoints * bounds.width / bounds.height).rounded(.up)
 
 func draw(_ c: CGContext, pxHeight: CGFloat, pxWidth: CGFloat) {
