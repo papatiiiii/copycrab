@@ -17,6 +17,11 @@ enum SmartCatch {
         guard !text.isEmpty, text.count <= 160 else { return nil }
         if let colour = colour(in: text) { return colour }
         let flat = text.replacingOccurrences(of: "\n", with: ", ")
+        // "Prešernov trg 1, 1000 Ljubljana": the Mac's own detector only knows addresses laid out the American way.
+        if let european = europeanAddress(in: flat), significant((flat as NSString).substring(with: european.range)) * 10 >= significant(flat) * 6,
+           mainMatch(in: flat)?.resultType != .address {
+            return Catch(message: Quips.verb() + " an address", tip: european.short, action: maps(flat))
+        }
         // A short note with a date in it ("Lunch with Ana on 22 December at 12:30") is an event, even though
         // the date is only half of it.
         guard let match = mainMatch(in: flat) ?? (flat.count <= 80 ? dateMatch(in: flat) : nil) else { return nil }
@@ -52,6 +57,9 @@ enum SmartCatch {
         if let address = matches.first(where: { $0.resultType == .address }) {
             return maps((flat as NSString).substring(with: address.range))
         }
+        if let european = europeanAddress(in: text) {
+            return maps((text as NSString).substring(with: european.range).replacingOccurrences(of: "\n", with: ", "))
+        }
         if let date = matches.first(where: { $0.resultType == .date }), let when = date.date {
             // A short note ("Dinner with Sam on Friday at 7pm"): the rest of it names the event.
             let rest = flat.count <= 80 ? eventTitle(flat, without: date.range) : ""
@@ -81,6 +89,17 @@ enum SmartCatch {
 
     private static func dateMatch(in text: String) -> NSTextCheckingResult? {
         detector?.matches(in: text, range: NSRange(text.startIndex..., in: text)).first { $0.resultType == .date }
+    }
+
+    /// Street and house number, then postcode and town, the way most of Europe writes it:
+    /// "Prešernov trg 1, 1000 Ljubljana", "Damrak 1, 1012 LG Amsterdam", "Titova cesta 2/4, SI-2000 Maribor".
+    private static let europeanPattern = try? NSRegularExpression(pattern:
+        #"(?<![\p{L}\d])(\p{L}[\p{L}\p{M}.'’\- ]{0,40}?\s\d{1,4}[a-zA-Z]?(?:/\d{1,4})?)[ \t]*(?:,|\n|[ \t])[ \t]*((?:[A-Z]{1,2}[- ])?\d{4,5}(?:[ ]?[A-Z]{2}(?=[ \t]))?)[ \t]+(\p{Lu}[\p{L}\p{M}'’\-]+(?:[ \-]\p{Lu}[\p{L}\p{M}'’\-]*){0,3})(?:[ \t]*,[ \t]*\p{Lu}\p{L}+)?(?=$|[\s,.;)])"#)
+
+    static func europeanAddress(in text: String) -> (range: NSRange, short: String)? {
+        guard let match = europeanPattern?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        let ns = text as NSString
+        return (match.range, ns.substring(with: match.range(at: 1)) + ", " + ns.substring(with: match.range(at: 3)))
     }
 
     private static func significant(_ s: String) -> Int { s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.count }
