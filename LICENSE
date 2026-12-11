@@ -1,0 +1,42 @@
+Copycrab is open source under the MIT licence below, with one exception:
+Crabby and the Copycrab brand are not part of it.
+
+What is NOT covered by the MIT licence (© 2026 Thomas, all rights reserved):
+
+- Crabby, the crab character, and its designs in any form: images, animations,
+  poses, and the code that draws them. That code lives in Copycrab/Crabby/ and tools/.
+- The Copycrab name, the app icon (Copycrab/AppIcon.icon) and the images in
+  Copycrab/Assets.xcassets and screenshots/.
+
+You're welcome to build and run Copycrab for yourself. If you publish a fork or a
+derived app, give it a different name and icon, and remove or redraw the crab.
+
+The sounds in Copycrab/Sounds are CC0 (public domain) from freesound.org:
+"Crab - Legs" by Vrymaa (freesound.org/s/770031) and "Scissors 2" by
+R&B Sound Bites (freesound.org/s/795697).
+
+Everything else is covered by the MIT licence:
+
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 Thomas
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

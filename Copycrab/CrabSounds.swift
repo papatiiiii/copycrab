@@ -78,7 +78,7 @@ enum CrabSounds {
         }
     }
 
-    private static let queue = DispatchQueue(label: "app.snipsnip.sounds", qos: .userInteractive)
+    private static let queue = DispatchQueue(label: "app.copycrab.sounds", qos: .userInteractive)
     private static let player = Player(names: ["grab", "snip", "nothing"])
 
     /// Loads the sounds at launch.

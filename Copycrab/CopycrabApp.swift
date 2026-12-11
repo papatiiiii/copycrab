@@ -1,10 +1,9 @@
 import SwiftUI
-import ServiceManagement
 import Carbon.HIToolbox
 
 /// Copycrab lives in the menu bar. There is no Dock icon and no main window.
 @main
-struct PeelApp: App {
+struct CopycrabApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
@@ -251,15 +250,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Toast.show(CommandLine.arguments.contains("--long") ? Quips.noPermission : which == .sad ? Quips.noText : "Pinched 12 words", crab: which,
                            tip: which == .dance ? Quips.crabSpotted : which == .caught ? "Tip: hold ⇧ while dragging for a one-liner" : nil,
                            action: which == .sad ? nil : Toast.Action(title: "One line") { "One line ✓" })
-            }
-        }
-        // Renamed from SnipSnip: point "Open at login" at this app instead of the old one (once).
-        if !UserDefaults.standard.bool(forKey: "loginItemRenamed") {
-            UserDefaults.standard.set(true, forKey: "loginItemRenamed")
-            let service = SMAppService.mainApp
-            if service.status == .enabled || service.status == .requiresApproval {
-                try? service.unregister()
-                try? service.register()
             }
         }
         // Load the crab's sounds now, so the first snip doesn't wait for them.

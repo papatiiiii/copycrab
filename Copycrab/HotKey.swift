@@ -18,7 +18,7 @@ final class HotKey {
         HotKey.nextID += 1
         HotKey.installHandlerIfNeeded()
 
-        let hotKeyID = EventHotKeyID(signature: OSType(0x5045_454C), id: id) // "PEEL"
+        let hotKeyID = EventHotKeyID(signature: OSType(0x4352_4142), id: id) // "CRAB"
         let status = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &reference)
         guard status == noErr, reference != nil else { return nil }
         HotKey.handlers[id] = action

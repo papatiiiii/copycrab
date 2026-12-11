@@ -1,3 +1,4 @@
+// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
 import AppKit
 
 /// Copycrab's capture cursor: a little crab whose big claw snips. You aim with the claw's mouth.

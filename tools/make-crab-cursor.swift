@@ -1,7 +1,8 @@
-// Preview sheet of Copycrab's crab cursor poses (the cursor itself is drawn live by Peel/CrabArt.swift).
+// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
+// Preview sheet of Copycrab's crab cursor poses (the cursor itself is drawn live by Copycrab/Crabby/CrabArt.swift).
 // Also checks that no pose touches the edge of the image (it would be clipped).
 //
-//   cp tools/make-crab-cursor.swift /tmp/main.swift && swiftc -o /tmp/crab /tmp/main.swift Peel/CrabArt.swift && /tmp/crab sheet.png
+//   cp tools/make-crab-cursor.swift /tmp/main.swift && swiftc -o /tmp/crab /tmp/main.swift Copycrab/Crabby/CrabArt.swift && /tmp/crab sheet.png
 import AppKit
 
 MainActor.assumeIsolated {

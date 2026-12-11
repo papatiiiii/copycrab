@@ -1,3 +1,4 @@
+// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
 // Draws Copycrab's menu bar icon: a cute crab (claws up, four legs, eyes on stalks above the shell, a smile cut out),
 // and writes the 1x/2x/3x template PNGs into the asset catalog.
 // (The puffy shell alternative lives in tools/make-menu-bar-shell.swift.)
@@ -7,7 +8,7 @@
 // Drawn on a 36-unit grid (y down), cropped tight and made 16 pt tall to sit with other menu bar icons.
 import AppKit
 
-let output = "Peel/Assets.xcassets/MenuBarIcon.imageset"
+let output = "Copycrab/Assets.xcassets/MenuBarIcon.imageset"
 let heightPoints: CGFloat = 16
 
 func claw(_ c: CGContext, _ ctr: CGPoint, _ r: CGFloat, facing: CGFloat, open: CGFloat) {

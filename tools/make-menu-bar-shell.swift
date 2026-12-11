@@ -1,3 +1,4 @@
+// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
 // Draws the alternative Copycrab menu bar icon (not in use): a puffy, happy scallop shell (dot eyes and a smile cut out),
 // and writes the 1x/2x/3x template PNGs into the asset catalog.
 //
@@ -7,7 +8,7 @@
 // the menu bar comfortably allows (22 pt), so the icon is as big as it can be.
 import AppKit
 
-let output = "Peel/Assets.xcassets/MenuBarShell.imageset"
+let output = "Copycrab/Assets.xcassets/MenuBarShell.imageset"
 let heightPoints: CGFloat = 22
 
 /// Three round, puffy bumps on top, narrowing down to the hinge.

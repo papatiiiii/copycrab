@@ -7,13 +7,13 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		0A0000000000000000000004 /* Peel.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Peel.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A0000000000000000000004 /* Copycrab.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Copycrab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		0A0000000000000000000005 /* Peel */ = {
+		0A0000000000000000000005 /* Copycrab */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Peel;
+			path = Copycrab;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -32,7 +32,7 @@
 		0A0000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
-				0A0000000000000000000005 /* Peel */,
+				0A0000000000000000000005 /* Copycrab */,
 				0A0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -40,7 +40,7 @@
 		0A0000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				0A0000000000000000000004 /* Peel.app */,
+				0A0000000000000000000004 /* Copycrab.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -48,9 +48,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		0A0000000000000000000006 /* Peel */ = {
+		0A0000000000000000000006 /* Copycrab */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 0A000000000000000000000B /* Build configuration list for PBXNativeTarget "Peel" */;
+			buildConfigurationList = 0A000000000000000000000B /* Build configuration list for PBXNativeTarget "Copycrab" */;
 			buildPhases = (
 				0A0000000000000000000007 /* Sources */,
 				0A0000000000000000000008 /* Frameworks */,
@@ -61,13 +61,13 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				0A0000000000000000000005 /* Peel */,
+				0A0000000000000000000005 /* Copycrab */,
 			);
-			name = Peel;
+			name = Copycrab;
 			packageProductDependencies = (
 			);
-			productName = Peel;
-			productReference = 0A0000000000000000000004 /* Peel.app */;
+			productName = Copycrab;
+			productReference = 0A0000000000000000000004 /* Copycrab.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -85,7 +85,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 0A000000000000000000000A /* Build configuration list for PBXProject "Peel" */;
+			buildConfigurationList = 0A000000000000000000000A /* Build configuration list for PBXProject "Copycrab" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -99,7 +99,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				0A0000000000000000000006 /* Peel */,
+				0A0000000000000000000006 /* Copycrab */,
 			);
 		};
 /* End PBXProject section */
@@ -224,7 +224,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		0A000000000000000000000A /* Build configuration list for PBXProject "Peel" */ = {
+		0A000000000000000000000A /* Build configuration list for PBXProject "Copycrab" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				0A000000000000000000000C /* Debug */,
@@ -233,7 +233,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		0A000000000000000000000B /* Build configuration list for PBXNativeTarget "Peel" */ = {
+		0A000000000000000000000B /* Build configuration list for PBXNativeTarget "Copycrab" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				0A000000000000000000000E /* Debug */,

@@ -1,3 +1,4 @@
+// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
 // Collect mode's menu bar icon: the same crab, its right claw lowered and holding a little basket by the handle.
 // Variant of tools/make-menu-bar-icon.swift (CX CY BW: where the basket hangs and how wide; defaults are the shipped look).
 //
@@ -12,7 +13,7 @@
 // Drawn on a 36-unit grid (y down), cropped tight and made 16 pt tall to sit with other menu bar icons.
 import AppKit
 
-let output = "Peel/Assets.xcassets/MenuBarBasket.imageset"
+let output = "Copycrab/Assets.xcassets/MenuBarBasket.imageset"
 let env = ProcessInfo.processInfo.environment
 let clawX = CGFloat(Double(env["CX"] ?? "32.6")!), clawY = CGFloat(Double(env["CY"] ?? "11.6")!), basketW = CGFloat(Double(env["BW"] ?? "10")!)
 let heightPoints: CGFloat = 16

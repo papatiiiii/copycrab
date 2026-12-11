@@ -1,3 +1,4 @@
+// Crabby artwork: © 2026 Thomas, all rights reserved. Not covered by the MIT licence (see LICENSE).
 import SwiftUI
 import AppKit
 

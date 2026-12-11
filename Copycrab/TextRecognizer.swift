@@ -183,9 +183,9 @@ private enum DocumentReader {
 import os
 
 /// Logs how long each step of a snip takes, so slow steps are easy to spot:
-///   log stream --predicate 'subsystem == "app.snipsnip"'
+///   log stream --predicate 'subsystem == "app.copycrab"'
 enum Timing {
-    private static let log = Logger(subsystem: "app.snipsnip", category: "timing")
+    private static let log = Logger(subsystem: "app.copycrab", category: "timing")
 
     static func note(_ step: String, since start: Date) {
         let ms = Int(Date.now.timeIntervalSince(start) * 1000)

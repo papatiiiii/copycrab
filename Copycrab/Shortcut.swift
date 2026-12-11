@@ -4,7 +4,7 @@ import SwiftUI
 import os
 
 extension Logger {
-    static let shortcut = Logger(subsystem: "app.snipsnip", category: "shortcut")
+    static let shortcut = Logger(subsystem: "app.copycrab", category: "shortcut")
 }
 
 /// The shortcut that starts a snip: ⇧⌘2 unless you picked another one in Settings.
@@ -64,7 +64,7 @@ struct Shortcut: Codable, Equatable {
         return (Self.character(for: keyCode) ?? "?").uppercased()
     }
 
-    /// For the menu item, so "Snip Text" shows the same shortcut.
+    /// For the menu item, so "Pinch Text" shows the same shortcut.
     var keyEquivalent: KeyEquivalent? {
         switch Int(keyCode) {
         case kVK_Space: return .space

@@ -1,7 +1,7 @@
 import Foundation
 
 /// The shape of what was captured: plain paragraphs, lists and tables, in reading order.
-/// This is what lets Peel paste a list as a list instead of one flat blob.
+/// This is what lets Copycrab paste a list as a list instead of one flat blob.
 struct StructuredText: Equatable, Codable {
     enum Block: Equatable, Codable {
         case paragraph(lines: [String])
