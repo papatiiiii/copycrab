@@ -1250,7 +1250,7 @@ private struct TryItStep: View {
                         .transition(.scale.combined(with: .opacity))
                 }
             }
-            .padding(.leading, 9)
+            .padding(.leading, 12)
             .padding(.trailing, 10)
             .padding(.vertical, 6)
             .frame(width: 230)
