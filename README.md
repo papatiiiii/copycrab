@@ -1,15 +1,46 @@
-# Copycrab
+# Copycrab 🦀
 
-A tiny menu bar app for macOS: press **⇧⌘2** (or your own shortcut, set in Settings), drag over any part of the screen, and the text inside it is copied to your clipboard.
+**Pinch any text from your screen, paste it anywhere.**  
+**Crabby knows what it caught.**
 
-- Text is read on your Mac with Apple's Vision framework. Nothing is sent to the internet.
-- Works on anything you can see: images, videos, PDFs, screenshots, locked web pages.
-- Recent captures: your last 15 captures are in the menu (5 up front, the rest under Older). Click one to copy it again. Stored only on this Mac, and you can turn it off.
-- Settings: keep lists as lists, keep or join line breaks, crab sounds, capture history, open at login.
+Press **⇧⌘2** and Crabby, the little crab in your menu bar, becomes your cursor. Drag over anything on screen, and its text lands on your clipboard, tables, links and dates included.
 
-## Run it
-1. Open `Peel.xcodeproj` in Xcode (16 or later) and press ⌘R.
+<!-- GIF of Crabby pinching a table goes here -->
+
+## What Crabby can pinch
+
+- **Any text you can see**, in photos, videos, PDFs, screenshots, video calls, even sites that block selecting.
+- **Tables** paste as real tables in Numbers, Excel, Google Sheets and Word.
+- **Lists** keep their bullets and numbering.
+- **Code** keeps its exact indentation, nothing "corrected".
+- **QR codes** turn into the link or text inside.
+- **Links, dates, addresses, emails, phone numbers and colours** come with a one-click action, like Open, Add to Calendar or Show in Maps.
+- **Columns of numbers**: pinch a list of prices or scores, and Crabby shows you the total.
+
+## Tricks
+
+- **Hold ⇧** while you drag to paste it all as one line, no line breaks.
+- **Hold ⌥** for a secret pinch: Crabby puts on a ninja mask and nothing is saved to your history.
+- **Collect Pinches** (in the menu): pinch three things, paste them once, in order. Crabby carries them in a basket till you're done.
+
+## Private by design
+
+Text is read on your Mac with Apple's Vision framework. Copycrab never connects to the internet, and nothing you pinch ever leaves your Mac. Recent captures are stored only on your Mac, and you can turn them off.
+
+## Install
+
+Copycrab needs macOS 14 Sonoma or later.
+
+A signed download is on its way. Until then you can build it yourself:
+
+1. Open `Copycrab.xcodeproj` in Xcode 26 or later and press ⌘R.
 2. Look for the crab in the menu bar.
-3. The first time, macOS asks you to allow Screen Recording for Copycrab. Turn it on in System Settings › Privacy & Security › Screen Recording, then quit and reopen Copycrab.
+3. The first time, macOS asks you to allow Screen Recording. Switch Copycrab on in System Settings › Privacy & Security › Screen Recording, then reopen it. Crabby only ever looks inside the box you drag.
 
-Requires macOS 14 Sonoma or later.
+## Contact
+
+Questions, ideas or a bug to report? Open an issue here, or write to hello@madebythomas.com.
+
+## Licence
+
+The code is open source under the MIT licence, except for Crabby: the crab character and its artwork (including the code that draws it), the Copycrab name and the app icon are © 2026 Thomas Bossee, all rights reserved. You're welcome to build Copycrab for yourself or reuse the code, but a fork needs its own name, its own icon, and no Crabby. The details are in [LICENSE](LICENSE).
