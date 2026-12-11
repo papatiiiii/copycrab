@@ -35,8 +35,7 @@ enum Welcome {
         UserDefaults.standard.removeObject(forKey: resumeKey)
         if let window, let model {
             model.step = step
-            NSApp.activate()
-            window.makeKeyAndOrderFront(nil)
+            bringToFront(window)
             return
         }
         let model = WelcomeModel(step: step)
@@ -54,12 +53,22 @@ enum Welcome {
         window.delegate = delegate
         window.center()
         self.window = window
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        bringToFront(window)
         model.start()
     }
 
     static func close() { window?.performClose(nil) }
+
+    /// A menu bar app isn't the active app, and macOS's polite activation is easily ignored (above all
+    /// while the menu that was clicked is still closing). So: wait for the menu to go, then insist.
+    private static func bringToFront(_ window: NSWindow) {
+        window.orderFrontRegardless()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
+        }
+    }
 
     /// The last step's button: the window closes and Crabby scuttles off to its home in the menu bar.
     static func finish() {
@@ -1168,7 +1177,7 @@ private struct TryItStep: View {
             if done {
                 HStack(spacing: 10) {
                     Trick(pose: CrabCursor.Pose(clawOpen: true, eyes: .look(dx: 1, dy: -1), pennant: true),
-                          title: "One-liner", detail: "Hold ⇧ · joins the lines", tried: model.triedOneLine)
+                          title: "One-liner", detail: "Hold ⇧ · makes one line", tried: model.triedOneLine)
                     Trick(pose: CrabCursor.Pose(clawOpen: true, eyes: .look(dx: 1, dy: -1), ninja: true),
                           title: "Secret pinch", detail: "Hold ⌥ · skips history", tried: model.triedSecret)
                 }
@@ -1226,9 +1235,11 @@ private struct TryItStep: View {
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-            HStack(spacing: 9) {
+            HStack(spacing: 4) {
+                // The same slot in both cards, so they match: crabs the same distance from the edge, text starting
+                // at the same place. 45 points is just enough for the one-liner's pennant (its drawing ends at 44.5).
                 Image(nsImage: CrabCursor.image(pose))
-                    .frame(width: 40)
+                    .frame(width: 45, alignment: .leading)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(title).font(.system(size: 12, weight: .semibold))
                     Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
@@ -1240,10 +1251,10 @@ private struct TryItStep: View {
                         .transition(.scale.combined(with: .opacity))
                 }
             }
-            .padding(.leading, 6)
+            .padding(.leading, 12)
             .padding(.trailing, 10)
             .padding(.vertical, 6)
-            .frame(width: 200)
+            .frame(width: 230)
             .background(shape.fill(.primary.opacity(0.04)))
             .accessibilityElement(children: .combine)
         }
