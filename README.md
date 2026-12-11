@@ -5,7 +5,7 @@
 
 Press **⇧⌘2** and Crabby, the little crab in your menu bar, becomes your cursor. Drag over anything on screen, and its text lands on your clipboard, tables, links and dates included.
 
-<!-- GIF of Crabby pinching a table goes here -->
+<p align="center"><img src="screenshots/demo.gif" width="472" alt="Crabby pinching a table, a date, an email address, a QR code, some code and a photo, each with the notice it gets"></p>
 
 ## What Crabby can pinch
 

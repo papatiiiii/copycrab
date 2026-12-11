@@ -278,7 +278,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The welcome steps: on first launch, or straight away with --welcome [STEP] (1 to 3) for checking the look.
         let args = CommandLine.arguments
         // For checking the look: --home-walk sends Crabby from the middle of the screen to the menu bar.
-        if args.contains("--home-walk"), let screen = NSScreen.main {
+        if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {
+            renderWelcomeFilm(to: args[flag + 1], fps: args.count > flag + 2 ? Double(args[flag + 2]) ?? 30 : 30,
+                              skipHello: args.contains("--no-hello"))
+            NSApp.terminate(nil)
+        } else if args.contains("--home-walk"), let screen = NSScreen.main {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1))   // the menu bar icon appears just after launch
                 HomeWalk.run(from: CGPoint(x: screen.frame.midX, y: screen.frame.midY + 120))

@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import CoreImage
+import ImageIO
 import ServiceManagement
 
 /// The welcome window: three short steps on first launch. What Copycrab does, letting it see the screen
@@ -336,10 +337,12 @@ private struct Stage<Content: View>: View {
             shape.fill(.primary.opacity(colorScheme == .dark ? 0.05 : 0.035))
             Canvas { context, size in
                 let dot = Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.11)
-                var y: CGFloat = 8
-                while y < size.height {
-                    var x: CGFloat = 8
-                    while x < size.width {
+                // Centred, so the margin around the dots is the same on every side.
+                let x0 = 8 + size.width.truncatingRemainder(dividingBy: 16) / 2
+                var y = 8 + size.height.truncatingRemainder(dividingBy: 16) / 2
+                while y < size.height - 4 {
+                    var x = x0
+                    while x < size.width - 4 {
                         context.fill(Path(ellipseIn: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5)), with: .color(dot))
                         x += 16
                     }
@@ -1339,4 +1342,40 @@ private struct TryScene: View {
                 .shadow(color: .black.opacity(0.04), radius: 1, y: 0.5)
         }
     }
+}
+
+// MARK: Rendering the film for the README
+
+/// For the README: --render-film DIR [FPS] writes the welcome film as PNG frames (stage and all,
+/// light look, 2× pixels), then quits. Nothing in the app calls this otherwise. With --no-hello it skips
+/// Crabby's hi and renders one lap of the six catches as the film loops them, so the frames loop seamlessly.
+@MainActor
+func renderWelcomeFilm(to dir: String, fps: Double = 30, skipHello: Bool = false) {
+    let url = URL(fileURLWithPath: dir, isDirectory: true)
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    let scene = IntroScene()
+    let length = skipHello ? scene.filmLength - scene.helloLength : scene.filmLength
+    // A hair past the lap boundary, so rounding doesn't land frame 0 on the end of the lap before.
+    let start = skipHello ? scene.filmLength + 0.01 : 0
+    let count = Int((length * fps).rounded())
+    for i in 0..<count {
+        let view = Stage { scene.filmFrame(at: start + Double(i) / fps) }
+            .background(Color.white)
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let dest = CGImageDestinationCreateWithURL(url.appendingPathComponent(String(format: "f%04d.png", i)) as CFURL,
+                                                         "public.png" as CFString, 1, nil) else { continue }
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+    }
+    print("rendered \(count) frames, \(length) s")
+}
+
+private extension IntroScene {
+    /// The hello plus every example once; after this the film loops back to the first example.
+    var filmLength: Double { hello + each * Double(examples.count) }
+    var helloLength: Double { hello }
+    func filmFrame(at t: Double) -> some View { frame(at: t) }
 }
