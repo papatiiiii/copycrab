@@ -57,8 +57,8 @@ enum CrabCursor {
         var pennant = false
         /// Collecting: a little wicker basket of snips hangs from the little claw. With ⇧ too, the "1" pennant is planted in it.
         var basket = false
-        /// Whether the basket shows: not while sitting (dozing), when the little claw rests on the ground.
-        var showsBasket: Bool { basket && !sitting }
+        /// Whether the basket shows (always while collecting: carried, or set down beside a dozing crab).
+        var showsBasket: Bool { basket }
     }
 
     static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -76,7 +76,7 @@ enum CrabCursor {
     static func badge(_ pose: Pose, height: CGFloat) -> NSImage {
         // The crab's own bounds on the grid (claws to toes).
         // (Wider with the one-liner pennant, which flies out to the right, or the basket, which hangs there.)
-        let art = pose.showsBasket ? CGRect(x: 1, y: 2, width: pose.pennant ? 95 : 80, height: 61)
+        let art = pose.showsBasket ? CGRect(x: 1, y: 2, width: pose.pennant ? 97 : 82, height: 61)
             : pose.pennant ? CGRect(x: 1, y: -2, width: 84, height: 65) : CGRect(x: 1, y: 2, width: 65, height: 61)   // includes the sticker outline
         let size = NSSize(width: (height * art.width / art.height).rounded(), height: height)
         return NSImage(size: size, flipped: true) { rect in
@@ -217,7 +217,7 @@ enum CrabArt {
         // Holding the pennant, the little claw never lets go: "paw up" becomes a flick of the wrist that waves the flag.
         let flagWave = pose.pennant && pose.pawUp && !pose.sitting && !pose.showsBasket
         var parts = parts(clawOpen: pose.clawOpen, step: pose.step,
-                          pawUp: pose.pawUp && !pose.pennant && !pose.showsBasket, sitting: pose.sitting, carrying: pose.showsBasket)
+                          pawUp: pose.pawUp && !pose.pennant && !pose.showsBasket, sitting: pose.sitting, carrying: pose.showsBasket && !pose.sitting)
         var flick = wristFlick
         if flagWave, let paw = parts[3].0.copy(using: &flick) { parts[3].0 = paw }
         if pose.ninja {
@@ -230,7 +230,7 @@ enum CrabArt {
             parts.insert((CGPath(roundedRect: CGRect(x: 25.5, y: 18.5 + drop, width: 26, height: 5.5), cornerWidth: 2.75, cornerHeight: 2.75, transform: nil), ninjaRed), at: 4)
         }
         // The pennant goes behind the crab, so the little claw's pincers overlap the stick: held, not stuck on.
-        if pose.pennant, !pose.showsBasket { drawPennant(in: c, front: false, waving: flagWave) }
+        if pose.pennant, !pose.showsBasket, !pose.sitting { drawPennant(in: c, front: false, waving: flagWave) }
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth((index == 0 ? legWidth : line) + haloExtra); c.strokePath()
@@ -238,7 +238,7 @@ enum CrabArt {
         }
         // The basket goes over the crab's white outline but under its fills, so it hangs behind the crab:
         // the little claw closes over the handle and the arm passes in front.
-        if pose.showsBasket { drawBasket(in: c, flag: pose.pennant) }
+        if pose.showsBasket { drawBasket(in: c, flag: pose.pennant, setDown: pose.sitting) }
         // Fills, then black outlines, part by part (later parts sit on top).
         for (index, (path, fill)) in parts.enumerated() {
             if let fill { c.addPath(path); c.setFillColor(fill); c.fillPath() }
@@ -255,7 +255,9 @@ enum CrabArt {
         if !pose.ninja { drawMouth(pose.mouth, drop: drop, in: c) }
 
         drawExtra(pose.extra, in: c)
-        if pose.pennant, !pose.showsBasket { drawPennant(in: c, front: true, waving: flagWave) }
+        if pose.pennant, !pose.showsBasket, !pose.sitting { drawPennant(in: c, front: true, waving: flagWave) }
+        // Dozing with ⇧ held: the little claw rests on the ground, so the pennant is stuck in the sand beside it.
+        if pose.pennant, !pose.showsBasket, pose.sitting { drawPlantedPennant(in: c) }
     }
 
     private static func drawMouth(_ mouth: CrabCursor.Mouth, drop: CGFloat, in c: CGContext) {
@@ -332,16 +334,18 @@ enum CrabArt {
     /// Where the basket hangs (its handle's top), and how far it swings. Tunable for the preview sheet.
     nonisolated(unsafe) static var basketHook = CGPoint(x: 65.5, y: 33)
     nonisolated(unsafe) static var basketTilt: CGFloat = 0
-    nonisolated(unsafe) static var basketScale: CGFloat = 0.78
+    nonisolated(unsafe) static var basketScale: CGFloat = 0.86
     /// The little claw while carrying: held out to the side, pincers down round the top of the handle.
     static var basketClaw: CGPoint { CGPoint(x: basketHook.x, y: basketHook.y - 3.5) }
 
     /// Collect mode: a little wicker basket hanging from the little claw by its handle, snips of paper inside.
     /// `flag`: the one-liner's "1" pennant planted in the basket, since the claw is busy holding it.
-    private static func drawBasket(in c: CGContext, flag: Bool) {
+    private static func drawBasket(in c: CGContext, flag: Bool, setDown: Bool = false) {
         c.saveGState(); defer { c.restoreGState() }
         // Drawn around the handle's top (0, 0), hanging straight down, then moved onto the claw and swung a little.
-        c.translateBy(x: basketHook.x, y: basketHook.y)
+        // Set down beside a dozing crab, it stands on the ground instead of hanging from the claw.
+        let hook = setDown ? CGPoint(x: basketHook.x + 0.5, y: 59 - 25.5 * basketScale) : basketHook
+        c.translateBy(x: hook.x, y: hook.y)
         c.rotate(by: basketTilt)
         c.scaleBy(x: basketScale, y: basketScale)
         let handle = CGMutablePath()
@@ -407,6 +411,25 @@ enum CrabArt {
         c.addPath(body); c.setStrokeColor(black); c.setLineWidth(line); c.strokePath()
         c.addPath(rim); c.setFillColor(wickerLight); c.fillPath()
         c.addPath(rim); c.setStrokeColor(black); c.setLineWidth(2.4); c.strokePath()
+    }
+
+    /// The "1" pennant stuck upright in the ground to the right of a dozing crab, below its z's.
+    private static func drawPlantedPennant(in c: CGContext) {
+        c.saveGState(); defer { c.restoreGState() }
+        let pole = CGMutablePath()
+        pole.move(to: CGPoint(x: 64, y: 57.5)); pole.addLine(to: CGPoint(x: 66.5, y: 29))
+        let flag = CGMutablePath()
+        flag.move(to: CGPoint(x: 66.5, y: 29))
+        flag.addQuadCurve(to: CGPoint(x: 84, y: 35.5), control: CGPoint(x: 76, y: 30.5))
+        flag.addQuadCurve(to: CGPoint(x: 65.6, y: 42), control: CGPoint(x: 75, y: 41.5))
+        flag.closeSubpath()
+        c.addPath(pole); c.setStrokeColor(white); c.setLineWidth(2.4 + 4); c.strokePath()
+        c.addPath(flag); c.setStrokeColor(white); c.setLineWidth(2.2 + 4); c.strokePath()
+        c.addPath(pole); c.setStrokeColor(black); c.setLineWidth(2.4); c.strokePath()
+        c.addPath(flag); c.setFillColor(pennantYellow); c.fillPath()
+        c.addPath(flag); c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
+        c.setStrokeColor(black); c.setLineWidth(2.8); c.setLineCap(.round); c.setLineJoin(.round)
+        c.move(to: CGPoint(x: 70.6, y: 33.4)); c.addLine(to: CGPoint(x: 73.2, y: 31.8)); c.addLine(to: CGPoint(x: 73.2, y: 39.2)); c.strokePath()
     }
 
     /// Something drawn as a sticker (white halo, then black outline over `fill`).
