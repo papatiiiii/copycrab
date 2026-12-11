@@ -27,7 +27,7 @@ final class CaptureCoordinator {
         // Before Crabby's first-ever entrance the normal pointer stays until the big crab takes its place,
         // so the small crab doesn't show first.
         let firstMeeting = Greeting.firstMeetingPending && !CrabCursor.reduceMotion
-        (firstMeeting ? NSCursor.arrow : CrabCursor.cursor(CrabCursor.Pose())).push()
+        (firstMeeting ? NSCursor.arrow : CrabCursor.cursor(CrabCursor.Pose(basket: Basket.shared.isCollecting, basketFill: Basket.shared.fill))).push()
         ScreenGrabber.prepare()
         CrabSounds.wake()
         for screen in NSScreen.screens {

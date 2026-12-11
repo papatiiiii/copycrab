@@ -112,6 +112,9 @@ final class SelectionView: NSView {
         super.viewDidMoveToWindow()
         guard window != nil else { return }
         scheduleBlink()
+        // Start dressed for the occasion (carrying the basket while collecting), not in the plain pose.
+        cursor = CrabCursor.cursor(pose)
+        window?.invalidateCursorRects(for: self)
         if let window, bounds.contains(window.mouseLocationOutsideOfEventStream) {
             hoverPoint = window.mouseLocationOutsideOfEventStream
             // Before the first-ever entrance, the small crab mustn't show: the normal pointer stays
@@ -120,6 +123,15 @@ final class SelectionView: NSView {
                 cursor = NSCursor.arrow
                 window.invalidateCursorRects(for: self)
                 cursor.set()
+            }
+        }
+        // Started from the menu, the menu closing can put the normal pointer back after the crab was set,
+        // and nothing changes it again until the mouse moves. So set the crab again a moment later.
+        for delay in [0.08, 0.25] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, !self.finishing, self.introStart == nil || self.introHandedOver,
+                      self.window?.isVisible == true, self.mouseIsHere else { return }
+                self.cursor.set()
             }
         }
         // Wait a beat, so the window is on screen before the first frame.

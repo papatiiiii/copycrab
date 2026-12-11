@@ -25,9 +25,11 @@ final class Basket: ObservableObject {
         return "\(pinches) · \(words)"
     }
 
-    func start() {
+    /// `notice`: say so in a notice. Not when a pinch starts straight away (the pinch itself shows the basket).
+    func start(notice: Bool = true) {
         pieces = []
         isCollecting = true
+        guard notice else { return }
         Toast.show("Collecting pinches", crab: .caught, tip: "Each pinch goes in the basket",
                    action: doneAction, outfit: Toast.Outfit(basket: true))
     }

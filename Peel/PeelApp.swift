@@ -60,12 +60,21 @@ struct MenuContent: View {
             Divider()
         }
         Button("Pinch Text") {
-            CaptureCoordinator.shared.start()
+            // After the menu has closed, so closing it doesn't put the normal pointer back over the crab.
+            DispatchQueue.main.async { CaptureCoordinator.shared.start() }
         }
         .keyboardShortcut(shortcut.current.keyEquivalent ?? "2", modifiers: shortcut.current.eventModifiers)
 
         // Collect mode: each pinch adds to the basket instead of replacing what was copied.
-        Toggle("Collect Pinches", isOn: Binding(get: { basket.isCollecting }, set: { _ in basket.toggle() }))
+        // Switching it on goes straight into the first pinch, just like Pinch Text.
+        Toggle("Collect Pinches", isOn: Binding(get: { basket.isCollecting }, set: { on in
+            if on {
+                basket.start(notice: false)
+                DispatchQueue.main.async { CaptureCoordinator.shared.start() }
+            } else {
+                basket.stop()
+            }
+        }))
         if basket.isCollecting {
             Section(basket.count == 0 ? "Basket: empty, pinch away" : "Basket: \(basket.summary)") {
                 if basket.count > 0 {
