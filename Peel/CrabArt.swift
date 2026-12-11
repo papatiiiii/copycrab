@@ -55,10 +55,10 @@ enum CrabCursor {
         var ninja = false
         /// ⇧ held: a yellow "1" pennant held up in the little claw. One line.
         var pennant = false
-        /// Collecting: a little wicker basket of snips hangs from the little claw. (The pennant wins if both.)
+        /// Collecting: a little wicker basket of snips hangs from the little claw. With ⇧ too, the "1" pennant is planted in it.
         var basket = false
-        /// Whether the basket actually shows: the pennant takes the little claw when both are on.
-        var showsBasket: Bool { basket && !pennant }
+        /// Whether the basket shows: not while sitting (dozing), when the little claw rests on the ground.
+        var showsBasket: Bool { basket && !sitting }
     }
 
     static let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -76,8 +76,8 @@ enum CrabCursor {
     static func badge(_ pose: Pose, height: CGFloat) -> NSImage {
         // The crab's own bounds on the grid (claws to toes).
         // (Wider with the one-liner pennant, which flies out to the right, or the basket, which hangs there.)
-        let art = pose.pennant ? CGRect(x: 1, y: -2, width: 84, height: 65)
-            : pose.showsBasket ? CGRect(x: 1, y: 2, width: 81, height: 61) : CGRect(x: 1, y: 2, width: 65, height: 61)   // includes the sticker outline
+        let art = pose.showsBasket ? CGRect(x: 1, y: 2, width: pose.pennant ? 82 : 73, height: 61)
+            : pose.pennant ? CGRect(x: 1, y: -2, width: 84, height: 65) : CGRect(x: 1, y: 2, width: 65, height: 61)   // includes the sticker outline
         let size = NSSize(width: (height * art.width / art.height).rounded(), height: height)
         return NSImage(size: size, flipped: true) { rect in
             guard let c = NSGraphicsContext.current?.cgContext else { return false }
@@ -158,7 +158,7 @@ enum CrabArt {
         return p
     }
 
-    private static func parts(clawOpen open: Bool, step: Int, pawUp: Bool, sitting: Bool) -> [(CGPath, fill: CGColor?)] {
+    private static func parts(clawOpen open: Bool, step: Int, pawUp: Bool, sitting: Bool, carrying: Bool = false) -> [(CGPath, fill: CGColor?)] {
         var parts: [(CGPath, fill: CGColor?)] = []
         // Four little legs, two a side, each a bent "elbow" curving out and down. Mirrored left/right.
         // While walking, one side steps (upper leg reaches out, lower leg tucks in) and then the other.
@@ -182,6 +182,9 @@ enum CrabArt {
         arms.move(to: CGPoint(x: 28, y: 40)); arms.addLine(to: CGPoint(x: 20, y: 27))
         if sitting {
             arms.move(to: CGPoint(x: 50, y: 44)); arms.addLine(to: CGPoint(x: 53, y: 47))
+        } else if carrying {
+            // Carrying the basket: the little arm reaches out to the side, claw up, gripping the handle.
+            arms.move(to: CGPoint(x: 50, y: 42)); arms.addQuadCurve(to: CGPoint(x: 59, y: 40.5), control: CGPoint(x: 55, y: 43.5))
         } else if pawUp {
             arms.move(to: CGPoint(x: 50, y: 39)); arms.addQuadCurve(to: CGPoint(x: 55, y: 26), control: CGPoint(x: 57, y: 35))
         } else {
@@ -190,8 +193,8 @@ enum CrabArt {
         parts.append((arms, nil))
         let drop: CGFloat = sitting ? sitDrop : 0
         parts.append((CGPath(ellipseIn: CGRect(x: 23, y: 33 + drop, width: 32, height: 20), transform: nil), coral))
-        let paw = sitting ? CGPoint(x: 55, y: 49) : pawUp ? CGPoint(x: 55.5, y: 21.5) : CGPoint(x: 53.5, y: 31)
-        let pawFacing: CGFloat = sitting ? -.pi / 5 : pawUp ? -.pi / 2 : -.pi / 2.6
+        let paw = sitting ? CGPoint(x: 55, y: 49) : carrying ? basketClaw : pawUp ? CGPoint(x: 55.5, y: 21.5) : CGPoint(x: 53.5, y: 31)
+        let pawFacing: CGFloat = sitting ? -.pi / 5 : carrying ? -.pi / 2 : pawUp ? -.pi / 2 : -.pi / 2.6
         parts.append((claw(center: paw, radius: 6, facing: pawFacing, open: open && !sitting ? 0.9 : 0.25), coral))
         // Big claw, mouth facing up-left: that's where you aim.
         parts.append((claw(center: CGPoint(x: 17, y: 19), radius: 11.5, facing: -.pi * 0.75, open: open ? 0.75 : 0.12), coral))
@@ -212,9 +215,9 @@ enum CrabArt {
         let eyes = pose.eyes
         c.setLineCap(.round); c.setLineJoin(.round)
         // Holding the pennant, the little claw never lets go: "paw up" becomes a flick of the wrist that waves the flag.
-        let flagWave = pose.pennant && pose.pawUp && !pose.sitting
+        let flagWave = pose.pennant && pose.pawUp && !pose.sitting && !pose.showsBasket
         var parts = parts(clawOpen: pose.clawOpen, step: pose.step,
-                          pawUp: pose.pawUp && !pose.pennant && !pose.showsBasket, sitting: pose.sitting)
+                          pawUp: pose.pawUp && !pose.pennant && !pose.showsBasket, sitting: pose.sitting, carrying: pose.showsBasket)
         var flick = wristFlick
         if flagWave, let paw = parts[3].0.copy(using: &flick) { parts[3].0 = paw }
         if pose.ninja {
@@ -227,9 +230,9 @@ enum CrabArt {
             parts.insert((CGPath(roundedRect: CGRect(x: 25.5, y: 18.5 + drop, width: 26, height: 5.5), cornerWidth: 2.75, cornerHeight: 2.75, transform: nil), ninjaRed), at: 4)
         }
         // The pennant goes behind the crab, so the little claw's pincers overlap the stick: held, not stuck on.
-        if pose.pennant { drawPennant(in: c, front: false, waving: flagWave) }
-        // The basket hangs behind the little claw too, so the claw grips its handle.
-        if pose.showsBasket, !pose.sitting { drawBasket(in: c) }
+        if pose.pennant, !pose.showsBasket { drawPennant(in: c, front: false, waving: flagWave) }
+        // The basket's handle goes behind the little claw, so the claw grips it; the basket itself hangs in front.
+        if pose.showsBasket { drawBasket(in: c, front: false, flag: pose.pennant) }
         // White sticker outline around everything.
         for (index, (path, fill)) in parts.enumerated() {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth((index == 0 ? legWidth : line) + haloExtra); c.strokePath()
@@ -251,7 +254,8 @@ enum CrabArt {
         if !pose.ninja { drawMouth(pose.mouth, drop: drop, in: c) }
 
         drawExtra(pose.extra, in: c)
-        if pose.pennant { drawPennant(in: c, front: true, waving: flagWave) }
+        if pose.pennant, !pose.showsBasket { drawPennant(in: c, front: true, waving: flagWave) }
+        if pose.showsBasket { drawBasket(in: c, front: true, flag: pose.pennant) }
     }
 
     private static func drawMouth(_ mouth: CrabCursor.Mouth, drop: CGFloat, in c: CGContext) {
@@ -322,48 +326,91 @@ enum CrabArt {
         c.move(to: CGPoint(x: 61.3, y: 6.2)); c.addLine(to: CGPoint(x: 64, y: 4.3)); c.addLine(to: CGPoint(x: 64, y: 14)); c.strokePath()
     }
 
-    static let wicker = CGColor(srgbRed: 0.87, green: 0.64, blue: 0.36, alpha: 1)
-    static let wickerDark = CGColor(srgbRed: 0.6, green: 0.38, blue: 0.16, alpha: 1)
+    static let wicker = CGColor(srgbRed: 0.91, green: 0.68, blue: 0.38, alpha: 1)
+    static let wickerLight = CGColor(srgbRed: 0.97, green: 0.8, blue: 0.53, alpha: 1)
+    static let wickerDark = CGColor(srgbRed: 0.66, green: 0.42, blue: 0.18, alpha: 1)
+    /// Where the basket hangs (its handle's top), and how far it swings. Tunable for the preview sheet.
+    nonisolated(unsafe) static var basketHook = CGPoint(x: 61, y: 33.5)
+    nonisolated(unsafe) static var basketTilt: CGFloat = 0
+    nonisolated(unsafe) static var basketScale: CGFloat = 0.9
+    /// The little claw while carrying: held out to the side above the basket.
+    static var basketClaw: CGPoint { CGPoint(x: basketHook.x, y: basketHook.y + 4) }
 
-    /// Collect mode: a little wicker basket hanging from the little claw, two snips of paper poking out.
-    private static func drawBasket(in c: CGContext) {
+    /// Collect mode: a little wicker basket hanging from the little claw by its handle, snips of paper inside.
+    /// `flag`: the one-liner's "1" pennant planted in the basket, since the claw is busy holding it.
+    private static func drawBasket(in c: CGContext, front: Bool, flag: Bool) {
         c.saveGState(); defer { c.restoreGState() }
-        // The handle: an arch from the basket's rim up through the little claw's grip.
+        // Drawn around the handle's top (0, 0), hanging straight down, then moved onto the claw and swung a little.
+        c.translateBy(x: basketHook.x, y: basketHook.y)
+        c.rotate(by: basketTilt)
+        c.scaleBy(x: basketScale, y: basketScale)
         let handle = CGMutablePath()
-        handle.move(to: CGPoint(x: 58.5, y: 38))
-        handle.addCurve(to: CGPoint(x: 75.5, y: 38), control1: CGPoint(x: 56.5, y: 24), control2: CGPoint(x: 75.5, y: 24))
-        // Two paper snips standing in the basket, slightly askew.
-        let snipA = CGPath(roundedRect: CGRect(x: -4, y: -5, width: 8, height: 10), cornerWidth: 1.2, cornerHeight: 1.2,
-                           transform: [CGAffineTransform(translationX: 63.5, y: 35).rotated(by: -0.2)])
-        let snipB = CGPath(roundedRect: CGRect(x: -4, y: -5, width: 8, height: 10), cornerWidth: 1.2, cornerHeight: 1.2,
-                           transform: [CGAffineTransform(translationX: 70.5, y: 34.5).rotated(by: 0.18)])
-        // The basket itself: wider at the rim, a little rounded at the bottom.
-        let body = CGMutablePath()
-        body.move(to: CGPoint(x: 56.5, y: 38))
-        body.addLine(to: CGPoint(x: 77.5, y: 38))
-        body.addLine(to: CGPoint(x: 74.5, y: 50))
-        body.addQuadCurve(to: CGPoint(x: 59.5, y: 50), control: CGPoint(x: 67, y: 52))
-        body.closeSubpath()
-        // White halo around the whole thing, then the pieces back to front.
-        for path in [handle as CGPath, snipA, snipB, body] {
-            c.addPath(path); c.setStrokeColor(white); c.setLineWidth(line + 4); c.strokePath()
+        handle.move(to: CGPoint(x: -9, y: 12.5))
+        handle.addCurve(to: CGPoint(x: 9, y: 12.5), control1: CGPoint(x: -10.5, y: -1.5), control2: CGPoint(x: 10.5, y: -1.5))
+        if !front {
+            // Behind the crab: only the handle, so the claw's pincers close over it.
+            c.addPath(handle); c.setStrokeColor(white); c.setLineWidth(2.4 + 4); c.strokePath()
+            c.addPath(handle); c.setStrokeColor(black); c.setLineWidth(2.4); c.strokePath()
+            return
         }
-        c.addPath(body); c.setFillColor(white); c.fillPath()
-        c.addPath(handle); c.setStrokeColor(black); c.setLineWidth(2.6); c.strokePath()
-        for snip in [snipA, snipB] {
+        // A snip of paper with two scribbled lines, standing in the basket.
+        func snip(at x: CGFloat, _ y: CGFloat, _ angle: CGFloat) -> CGPath {
+            CGPath(roundedRect: CGRect(x: -3.6, y: -5, width: 7.2, height: 10), cornerWidth: 1, cornerHeight: 1,
+                   transform: [CGAffineTransform(translationX: x, y: y).rotated(by: angle)])
+        }
+        let snips = [snip(at: -2.8, 11.5, -0.22), snip(at: 3.2, 11, 0.2)]
+        // The basket: a round-bottomed tub, wider at the top, with a thicker rim.
+        let body = CGMutablePath()
+        body.move(to: CGPoint(x: -9.5, y: 14))
+        body.addLine(to: CGPoint(x: 9.5, y: 14))
+        body.addCurve(to: CGPoint(x: 0, y: 25.5), control1: CGPoint(x: 9.3, y: 21.5), control2: CGPoint(x: 6, y: 25.5))
+        body.addCurve(to: CGPoint(x: -9.5, y: 14), control1: CGPoint(x: -6, y: 25.5), control2: CGPoint(x: -9.3, y: 21.5))
+        body.closeSubpath()
+        let rim = CGPath(roundedRect: CGRect(x: -11, y: 11.5, width: 22, height: 4.6), cornerWidth: 2.3, cornerHeight: 2.3, transform: nil)
+        // The "1" pennant planted in the basket for a one-liner.
+        let pole = CGMutablePath(), pennant = CGMutablePath()
+        if flag {
+            pole.move(to: CGPoint(x: 6, y: 12)); pole.addLine(to: CGPoint(x: 9, y: -6))
+            pennant.move(to: CGPoint(x: 9, y: -6))
+            pennant.addQuadCurve(to: CGPoint(x: 22, y: -1.5), control: CGPoint(x: 16, y: -4.5))
+            pennant.addQuadCurve(to: CGPoint(x: 7.8, y: 2.5), control: CGPoint(x: 15, y: 1.5))
+            pennant.closeSubpath()
+        }
+        // White sticker halo around all of it first, so no white line cuts between the pieces.
+        var halo: [CGPath] = snips + [body, rim]
+        if flag { halo += [pole, pennant] }
+        for path in halo {
+            c.addPath(path); c.setStrokeColor(white); c.setLineWidth(line + 4); c.strokePath()
+            c.addPath(path); c.setFillColor(white); c.fillPath()
+        }
+        if flag {
+            c.addPath(pole); c.setStrokeColor(black); c.setLineWidth(2.2); c.strokePath()
+            c.addPath(pennant); c.setFillColor(pennantYellow); c.fillPath()
+            c.addPath(pennant); c.setStrokeColor(black); c.setLineWidth(2); c.strokePath()
+            c.setLineWidth(2.2)
+            c.move(to: CGPoint(x: 11.6, y: -3.4)); c.addLine(to: CGPoint(x: 13.6, y: -4.6)); c.addLine(to: CGPoint(x: 13.6, y: 1.2)); c.strokePath()
+        }
+        for snip in snips {
             c.addPath(snip); c.setFillColor(white); c.fillPath()
-            c.addPath(snip); c.setStrokeColor(black); c.setLineWidth(2); c.strokePath()
+            c.addPath(snip); c.setStrokeColor(black); c.setLineWidth(1.8); c.strokePath()
         }
         c.addPath(body); c.setFillColor(wicker); c.fillPath()
-        // The weave: two darker bands across.
+        // The weave: staggered little stitches, like woven reeds.
         c.saveGState()
         c.addPath(body); c.clip()
-        c.setStrokeColor(wickerDark); c.setLineWidth(1.6)
-        c.move(to: CGPoint(x: 55, y: 42.5)); c.addLine(to: CGPoint(x: 80, y: 42.5))
-        c.move(to: CGPoint(x: 55, y: 46.5)); c.addLine(to: CGPoint(x: 80, y: 46.5))
+        c.setStrokeColor(wickerDark); c.setLineWidth(1.5); c.setLineCap(.round)
+        for (row, y) in [CGFloat(18.5), 22.5].enumerated() {
+            var x: CGFloat = row == 0 ? -8 : -10.5
+            while x < 10 {
+                c.move(to: CGPoint(x: x, y: y - 1.3)); c.addLine(to: CGPoint(x: x + 2.2, y: y + 1.3))
+                x += 5
+            }
+        }
         c.strokePath()
         c.restoreGState()
         c.addPath(body); c.setStrokeColor(black); c.setLineWidth(line); c.strokePath()
+        c.addPath(rim); c.setFillColor(wickerLight); c.fillPath()
+        c.addPath(rim); c.setStrokeColor(black); c.setLineWidth(2.4); c.strokePath()
     }
 
     /// Something drawn as a sticker (white halo, then black outline over `fill`).
