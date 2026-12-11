@@ -112,6 +112,13 @@ final class SelectionView: NSView {
         scheduleBlink()
         if let window, bounds.contains(window.mouseLocationOutsideOfEventStream) {
             hoverPoint = window.mouseLocationOutsideOfEventStream
+            // Before the first-ever entrance, the small crab mustn't show: the pointer stays hidden
+            // until the big crab springs up a beat later.
+            if Greeting.firstMeetingPending, !CrabCursor.reduceMotion {
+                cursor = Self.blank
+                window.invalidateCursorRects(for: self)
+                cursor.set()
+            }
         }
         // Wait a beat, so the window is on screen before the first frame.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
@@ -384,13 +391,14 @@ final class SelectionView: NSView {
 
     /// Hello! Often it just appears; otherwise one of a few short greetings, picked at random.
     private func sayHello() {
-        guard !CrabCursor.reduceMotion, mouseIsHere else { scheduleIdle(); return }
+        guard !CrabCursor.reduceMotion, mouseIsHere else { showCrabAgain(); scheduleIdle(); return }
         // The very first time ever: the big entrance.
         if Greeting.takeFirstMeeting() {
             _ = Greeting.takeDailyWave()
             meetCrabby()
             return
         }
+        showCrabAgain()
         // The first time today: a wave and a little "hi!" beside the crab.
         if Greeting.takeDailyWave() {
             let up = Pose(eyes: .happy, pawUp: true, extra: .hi), down = Pose(eyes: .happy, extra: .hi)
@@ -544,6 +552,11 @@ final class SelectionView: NSView {
     private enum Intro {
         static let pop = 0.42, waveEnd = 1.2, shrinkEnd = 1.75, rippleEnd = 2.25
         static let big: CGFloat = 3
+    }
+
+    /// If the pointer was hidden for an entrance that isn't happening after all, the small crab comes back.
+    private func showCrabAgain() {
+        if cursor === Self.blank, introStart == nil { updateCursor() }
     }
 
     private func meetCrabby() {

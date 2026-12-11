@@ -63,6 +63,9 @@ enum Greeting {
         return true
     }
 
+    /// Whether the first-ever entrance is still to come, without using it up.
+    static var firstMeetingPending: Bool { !UserDefaults.standard.bool(forKey: "metCrabby") }
+
     static func forgetFirstMeeting() { UserDefaults.standard.removeObject(forKey: "metCrabby") }
 
     private static func take(_ key: String) -> Bool {
