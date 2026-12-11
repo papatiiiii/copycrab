@@ -78,10 +78,6 @@ struct MenuContent: View {
         if basket.isCollecting {
             Section(basket.count == 0 ? "Basket: empty, pinch away" : "Basket: \(basket.summary)") {
                 if basket.count > 0 {
-                    Button("Copy All Again") {
-                        basket.copyAll()
-                        Toast.show("Copied the basket", crab: .caught, tip: basket.summary, outfit: basket.outfit)
-                    }
                     Button("Take Out Last Pinch") {
                         basket.removeLast()
                         Toast.show(basket.count == 0 ? "Basket's empty" : "Took out the last pinch", crab: .caught,
