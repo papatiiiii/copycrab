@@ -80,7 +80,7 @@ final class CaptureCoordinator {
         Clipboard.concealed = secret
         let basket = Basket.shared
         let collecting = basket.isCollecting
-        let outfit = Toast.Outfit(ninja: secret, pennant: oneLine, basket: collecting)
+        let outfit = Toast.Outfit(ninja: secret, pennant: oneLine, basket: collecting, basketFill: basket.fill)
         Toast.showPending(collecting ? "Adding to the basket…" : secret ? "Pinching in secret…" : oneLine ? "Pinching a one-liner…" : "Pinching…", outfit: outfit)
         // The snip sounds as you let go, with the claw closing: the notice filling in is the "got it".
         CrabSounds.snip()

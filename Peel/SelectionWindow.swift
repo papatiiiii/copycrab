@@ -325,6 +325,7 @@ final class SelectionView: NSView {
         pose.pennant = oneLine
         pose.ninja = secret
         pose.basket = collecting
+        pose.basketFill = min(Basket.shared.count, 2)
         if secret, let glance { pose.eyes = glance }
         return pose
     }

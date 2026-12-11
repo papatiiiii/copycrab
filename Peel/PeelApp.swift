@@ -61,12 +61,12 @@ struct MenuContent: View {
                 if basket.count > 0 {
                     Button("Copy All Again") {
                         basket.copyAll()
-                        Toast.show("Copied the basket", crab: .caught, tip: basket.summary, outfit: Toast.Outfit(basket: true))
+                        Toast.show("Copied the basket", crab: .caught, tip: basket.summary, outfit: basket.outfit)
                     }
                     Button("Take Out Last Pinch") {
                         basket.removeLast()
                         Toast.show(basket.count == 0 ? "Basket's empty" : "Took out the last pinch", crab: .caught,
-                                   tip: basket.count == 0 ? nil : basket.summary, outfit: Toast.Outfit(basket: true))
+                                   tip: basket.count == 0 ? nil : basket.summary, outfit: basket.outfit)
                     }
                 }
                 Button("Done Collecting") { basket.stop() }
@@ -195,7 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 try? await Task.sleep(for: .seconds(1.5))
                 Basket.shared.add("Invoice #4471, due 12 January")
                 Basket.shared.add("Acme Ltd\n22 Harbour Street\nBristol")
-                Basket.shared.showAdded(outfit: Toast.Outfit(basket: true))
+                Basket.shared.showAdded(outfit: Basket.shared.outfit)
             }
         }
         // For checking the look: Copycrab --show-toast shows the "Copied" pill once at launch.

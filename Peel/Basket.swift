@@ -11,6 +11,10 @@ final class Basket: ObservableObject {
     @Published private(set) var pieces: [String] = []
 
     var count: Int { pieces.count }
+    /// How full Crabby's basket looks: empty, one snip, or two.
+    var fill: Int { min(count, 2) }
+    /// The notice crab's outfit while collecting.
+    var outfit: Toast.Outfit { Toast.Outfit(basket: true, basketFill: fill) }
     var text: String { pieces.joined(separator: "\n\n") }
     var wordCount: Int { text.split(whereSeparator: \.isWhitespace).count }
 
@@ -67,6 +71,8 @@ final class Basket: ObservableObject {
 
     /// The notice after a pinch went in the basket.
     func showAdded(outfit: Toast.Outfit) {
+        var outfit = outfit
+        outfit.basketFill = fill
         Toast.show(count == 1 ? "First in the basket" : "Added to the basket", crab: .caught,
                    tip: outfit.ninja ? summary + " · " + Quips.secretTip : summary, action: doneAction, outfit: outfit)
     }

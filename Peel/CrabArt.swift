@@ -57,6 +57,8 @@ enum CrabCursor {
         var pennant = false
         /// Collecting: a little wicker basket of snips hangs from the little claw. With ⇧ too, the "1" pennant is planted in it.
         var basket = false
+        /// How full the basket looks: 0 empty (just switched on), 1 one snip, 2 two or more.
+        var basketFill = 0
         /// Whether the basket shows (always while collecting: carried, or set down beside a dozing crab).
         var showsBasket: Bool { basket }
     }
@@ -238,7 +240,7 @@ enum CrabArt {
         }
         // The basket goes over the crab's white outline but under its fills, so it hangs behind the crab:
         // the little claw closes over the handle and the arm passes in front.
-        if pose.showsBasket { drawBasket(in: c, flag: pose.pennant, setDown: pose.sitting) }
+        if pose.showsBasket { drawBasket(in: c, flag: pose.pennant, setDown: pose.sitting, fill: pose.basketFill) }
         // Fills, then black outlines, part by part (later parts sit on top).
         for (index, (path, fill)) in parts.enumerated() {
             if let fill { c.addPath(path); c.setFillColor(fill); c.fillPath() }
@@ -340,7 +342,7 @@ enum CrabArt {
 
     /// Collect mode: a little wicker basket hanging from the little claw by its handle, snips of paper inside.
     /// `flag`: the one-liner's "1" pennant planted in the basket, since the claw is busy holding it.
-    private static func drawBasket(in c: CGContext, flag: Bool, setDown: Bool = false) {
+    private static func drawBasket(in c: CGContext, flag: Bool, setDown: Bool = false, fill: Int = 1) {
         c.saveGState(); defer { c.restoreGState() }
         // Drawn around the handle's top (0, 0), hanging straight down, then moved onto the claw and swung a little.
         // Set down beside a dozing crab, it stands on the ground instead of hanging from the claw.
@@ -356,7 +358,7 @@ enum CrabArt {
             CGPath(roundedRect: CGRect(x: -3.6, y: -5, width: 7.2, height: 10), cornerWidth: 1, cornerHeight: 1,
                    transform: [CGAffineTransform(translationX: x, y: y).rotated(by: angle)])
         }
-        let snips = [snip(at: 0.5, 12, 0.12)]
+        let snips = fill <= 0 ? [] : fill == 1 ? [snip(at: 0.5, 12, 0.12)] : [snip(at: -2.6, 12.4, -0.22), snip(at: 3, 12.2, 0.22)]
         // The basket: a round-bottomed tub, wider at the top, with a thicker rim.
         let body = CGMutablePath()
         body.move(to: CGPoint(x: -9.5, y: 14))
@@ -377,7 +379,7 @@ enum CrabArt {
             pennant.addQuadCurve(to: CGPoint(x: 11.4, y: 5), control: CGPoint(x: 23, y: 5))
             pennant.closeSubpath()
         }
-        let halo: [CGPath] = snips + [body, rim] + (flag ? [pole, pennant] : [])
+        let halo: [CGPath] = snips + [body, rim, CGPath(ellipseIn: CGRect(x: -8.6, y: 8.2, width: 17.2, height: 5.6), transform: nil)] + (flag ? [pole, pennant] : [])
         for path in halo {
             c.addPath(path); c.setStrokeColor(white); c.setLineWidth(line + 4); c.strokePath()
             c.addPath(path); c.setFillColor(white); c.fillPath()
@@ -390,6 +392,10 @@ enum CrabArt {
             c.setLineWidth(2.8); c.setLineCap(.round); c.setLineJoin(.round)
             c.move(to: CGPoint(x: 20.6, y: -0.6)); c.addLine(to: CGPoint(x: 23, y: -2)); c.addLine(to: CGPoint(x: 23, y: 3.6)); c.strokePath()
         }
+        // The basket's open top, seen a little from above: dark inside, so an empty basket reads as empty.
+        let mouth = CGPath(ellipseIn: CGRect(x: -8.6, y: 8.2, width: 17.2, height: 5.6), transform: nil)
+        c.addPath(mouth); c.setFillColor(wickerDark); c.fillPath()
+        c.addPath(mouth); c.setStrokeColor(black); c.setLineWidth(2); c.strokePath()
         for snip in snips {
             c.addPath(snip); c.setFillColor(white); c.fillPath()
             c.addPath(snip); c.setStrokeColor(black); c.setLineWidth(1.8); c.strokePath()
