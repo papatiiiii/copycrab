@@ -281,7 +281,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The welcome steps: on first launch, or straight away with --welcome [STEP] (1 to 3) for checking the look.
         let args = CommandLine.arguments
         // For checking the look: --home-walk sends Crabby from the middle of the screen to the menu bar.
-        if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {
+        if let flag = args.firstIndex(of: "--render-confetti"), args.count > flag + 1 {
+            renderConfettiFilm(to: args[flag + 1])
+            NSApp.terminate(nil)
+        } else if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {
             renderWelcomeFilm(to: args[flag + 1], fps: args.count > flag + 2 ? Double(args[flag + 2]) ?? 30 : 30,
                               skipHello: args.contains("--no-hello"))
             NSApp.terminate(nil)
@@ -293,6 +296,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if let flag = args.firstIndex(of: "--welcome") {
             let step = args.count > flag + 1 ? Int(args[flag + 1]) ?? 1 : 1
             Welcome.show(step: max(0, min(2, step - 1)))
+            if args.contains("--welcome-confetti") { Welcome.throwConfetti() }
             // --welcome 3 --welcome-pinched shows the try-it step after a pinch, with the ⌥ trick tried.
             if args.contains("--welcome-pinched") {
                 Welcome.noticePinch("Crabs walk sideways")

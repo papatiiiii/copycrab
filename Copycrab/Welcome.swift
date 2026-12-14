@@ -72,6 +72,8 @@ enum Welcome {
         self.window = window
         bringToFront(window)
         if afterRestart { bringToFrontAfterRestart(window) }
+        // Back after the restart for the permission, and it's on: that's worth a pinch of confetti.
+        if afterRestart, step == 1, model.canSee { model.confettiAt = .now }
         model.start()
     }
 
@@ -85,6 +87,11 @@ enum Welcome {
     }
 
     static func close() { window?.performClose(nil) }
+
+    /// For checking the look: --welcome 2 --welcome-confetti throws the "You're all set" confetti once the window's up.
+    static func throwConfetti() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { model?.confettiAt = .now }
+    }
 
     /// A menu bar app isn't the active app, and macOS's polite activation is easily ignored (above all
     /// while the menu that was clicked is still closing). So: wait for the menu to go, then insist.
@@ -218,6 +225,10 @@ final class WelcomeModel: ObservableObject {
     /// The two tricks on the try-it step, ticked once tried.
     @Published var triedOneLine = false
     @Published var triedSecret = false
+    /// When Crabby threw its pinch of confetti for "You're all set": the moment Screen Recording came on with the
+    /// window open, or the welcome coming back after the restart for it. Not for Back, or opening it from the menu.
+    @Published var confettiAt: Date?
+    private var ready = false
 
     private var timer: Timer?
     private var activeObserver: Any?
@@ -227,6 +238,7 @@ final class WelcomeModel: ObservableObject {
     init(step: Int) {
         self.step = step
         check()
+        ready = true
     }
 
     func start() {
@@ -253,6 +265,7 @@ final class WelcomeModel: ObservableObject {
             canSee = now
             if now { waitingForSettings = false }
         }
+        if now && ready { confettiAt = .now }
     }
 
     func openSystemSettings() {
@@ -1068,7 +1081,7 @@ private struct PermissionStep: View {
                    subtitle: model.canSee
                    ? "Thanks! Crabby only looks inside the box you drag,\nand nothing ever leaves your Mac."
                    : "Switch on Copycrab in System Settings,\nso it can see what you pinch.") {
-            PermissionScene(isOn: model.canSee)
+            PermissionScene(isOn: model.canSee, confettiAt: model.confettiAt)
         } controls: {
             Group {
                 if model.canSee {
@@ -1107,6 +1120,9 @@ private struct PermissionStep: View {
 /// while it's off, dancing once it's on.
 private struct PermissionScene: View {
     let isOn: Bool
+    var confettiAt: Date? = nil
+    /// For the film: draw this moment, seconds after the switch came on, instead of following the clock.
+    var filmTime: Double? = nil
     @State private var pulse = false
     @State private var since = Date.now
 
@@ -1158,18 +1174,33 @@ private struct PermissionScene: View {
             .offset(x: origin.x, y: origin.y)
 
             // Crabby as the pointer, its claw resting by the switch. Once it's on, a click of the claw and a smile.
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: CrabCursor.reduceMotion)) { context in
-                let t = CrabCursor.reduceMotion ? 1 : context.date.timeIntervalSince(since)
-                CursorCrab(pose: crab(t), tip: CGPoint(x: 378, y: 138 + (isOn ? 0 : sin(t * 1.6) * 1.0)), scale: 1.45)
+            if let filmTime {
+                crabby(t: filmTime, throwing: filmTime)
+            } else {
+                TimelineView(.animation(minimumInterval: 1 / 60, paused: CrabCursor.reduceMotion)) { context in
+                    let t = CrabCursor.reduceMotion ? 1 : context.date.timeIntervalSince(since)
+                    // Reduce Motion: no confetti, just the happy face.
+                    let throwing = CrabCursor.reduceMotion ? nil : confettiAt.map { context.date.timeIntervalSince($0) }
+                    crabby(t: t, throwing: throwing)
+                }
+                .onChange(of: isOn) { _, _ in since = .now }
             }
-            .onChange(of: isOn) { _, _ in since = .now }
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading)
     }
 
+    /// `throwing`: seconds since the switch came on, while the confetti is still in the air.
+    @ViewBuilder private func crabby(t: Double, throwing: Double?) -> some View {
+        let throwing = throwing.flatMap { isOn && $0 < Confetti.done ? $0 : nil }
+        ZStack(alignment: .topLeading) {
+            if let throwing { Confetti(t: throwing - Confetti.release, from: CGPoint(x: 381, y: 138)) }
+            CursorCrab(pose: crab(t, throwing: throwing), tip: CGPoint(x: 378, y: 138 + (isOn ? 0 : sin(t * 1.6) * 1.0)), scale: 1.45)
+        }
+    }
+
     /// Off: Crabby can't see, eyes shut, waiting by the switch. On: the eyes pop open, a happy look,
     /// then it looks around at everything it can see now, and gives a little snip-snip.
-    private func crab(_ t: Double) -> CrabCursor.Pose {
+    private func crab(_ t: Double, throwing: Double? = nil) -> CrabCursor.Pose {
         var pose = CrabCursor.Pose(clawOpen: true, eyes: .look(dx: -1, dy: -1))
         guard isOn else {
             // Dozing, the same way Crabby naps in the app: sat down, heavy lids, z's drifting up.
@@ -1181,6 +1212,14 @@ private struct PermissionScene: View {
             return pose
         }
         if t < 0.4 { pose.eyes = .wide; pose.mouth = .open; return pose }
+        if let throwing, throwing < 1.4 {
+            // The throw: a lean back, a flick the other way as the pinch lets go, then upright to watch it fall.
+            // Leaning turns around the claw tip, so Crabby itself never moves.
+            pose.eyes = .happy
+            pose.lean = throwing < Confetti.release - 0.1 ? 0 : throwing < Confetti.release ? 1 : throwing < Confetti.release + 0.16 ? -1 : 0
+            pose.mouth = throwing >= Confetti.release && throwing < Confetti.release + 0.4 ? .open : .smile
+            return pose
+        }
         if t < 1.4 { pose.eyes = .happy; pose.hop = t < 0.7; return pose }
         let cycle = (t - 1.4).truncatingRemainder(dividingBy: 5.6)
         switch cycle {
@@ -1422,7 +1461,90 @@ private struct TryScene: View {
 /// light look, 2× pixels), then quits. Nothing in the app calls this otherwise. With --no-hello it skips
 /// Crabby's hi and renders one lap of the six catches as the film loops them, so the frames loop seamlessly.
 @MainActor
-func renderWelcomeFilm(to dir: String, fps: Double = 30, skipHello: Bool = false) {
+/// Crabby's pinch of confetti for "You're all set": a few snips of text and dots in the crab's colours, tossed
+/// up from the claw, falling back with a little spin and fading out, all within the stage. Drawn from a fixed
+/// set, so it's the same toss every time (and the same in the film).
+private struct Confetti: View {
+    /// Seconds since the toss (negative: not yet).
+    let t: Double
+    let from: CGPoint
+
+    /// Seconds after the switch comes on that the claw lets go, and by when it's all over.
+    static let release = 0.55
+    static let flight = 1.25
+    static let done = release + flight
+
+    private struct Piece {
+        let vx, vy, spin, angle, delay: Double
+        let snip: Bool
+        let color: Color
+    }
+
+    private static let colors = [coral, Color(red: 0.96, green: 0.77, blue: 0.43), Color(red: 0.25, green: 0.64, blue: 0.80)]
+
+    private static let pieces: [Piece] = {
+        var seed: UInt64 = 0x5EA5_1DE5
+        func random() -> Double {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Double(seed >> 11) / Double(1 << 53)
+        }
+        return (0..<18).map { i in
+            Piece(vx: -165 + random() * 200, vy: -330 + random() * 120, spin: (random() - 0.5) * 14,
+                  angle: random() * .pi, delay: random() * 0.07, snip: i % 3 != 2, color: colors[i % colors.count])
+        }
+    }()
+
+    var body: some View {
+        Canvas { context, _ in
+            guard t > 0 else { return }
+            for piece in Self.pieces {
+                let s = t - piece.delay
+                guard s > 0, s < Self.flight else { continue }
+                // Air slows the sideways drift; gravity brings it all back down.
+                let x = from.x + piece.vx * (1 - exp(-1.6 * s)) / 1.6
+                let y = from.y + piece.vy * s + 0.5 * 640 * s * s
+                let fade = min(1, (Self.flight - s) / 0.35)
+                let grow = min(1, 0.45 + s / 0.08 * 0.55)
+                var layer = context
+                layer.opacity = fade
+                layer.translateBy(x: x, y: y)
+                layer.rotate(by: .radians(piece.angle + piece.spin * s))
+                layer.scaleBy(x: grow, y: grow)
+                let shape = piece.snip
+                    ? Path(roundedRect: CGRect(x: -4, y: -1.4, width: 8, height: 2.8), cornerRadius: 1.4)
+                    : Path(ellipseIn: CGRect(x: -2, y: -2, width: 4, height: 4))
+                layer.fill(shape, with: .color(piece.color))
+            }
+        }
+        .frame(width: stageSize.width, height: stageSize.height)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// For checking the confetti: Copycrab --render-confetti DIR writes the "You're all set" picture, the switch
+/// coming on and Crabby's toss, as 2x PNG frames at 60 fps.
+@MainActor func renderConfettiFilm(to dir: String) {
+    let url = URL(fileURLWithPath: dir, isDirectory: true)
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    let fps = 60.0, lead = 0.6, length = lead + Confetti.done + 0.7
+    for i in 0..<Int(length * fps) {
+        let t = Double(i) / fps - lead
+        let view = Stage { PermissionScene(isOn: t >= 0, filmTime: max(t, 0) + (t < 0 ? 1.2 + t : 0)) }
+            .padding(20)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let dest = CGImageDestinationCreateWithURL(url.appendingPathComponent(String(format: "f%04d.png", i)) as CFURL,
+                                                         "public.png" as CFString, 1, nil) else { continue }
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+    }
+}
+
+@MainActor func renderWelcomeFilm(to dir: String, fps: Double = 30, skipHello: Bool = false) {
     let url = URL(fileURLWithPath: dir, isDirectory: true)
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     let scene = IntroScene()
