@@ -238,7 +238,7 @@ final class WelcomeModel: ObservableObject {
     private var ready = false
     /// The shortcut has been pressed with the welcome open: the try-it step's demo has done its job.
     @Published var pressedShortcut = false
-    /// When the shortcut last went off, so its keycaps can light up all together.
+    /// When the shortcut last went off, so its keycaps can all press down together.
     @Published var shortcutAt: Date?
 
     private var timer: Timer?
@@ -1319,14 +1319,14 @@ private struct TryItStep: View {
                         ShortcutRecorder(compact: true) { withAnimation(.snappy) { changing = false } }
                             .frame(height: 44)
                     } else {
-                        // The keys press down as they're held (wherever the person is typing), and all light up
-                        // when the shortcut goes off.
+                        // The keys press down as they're held (wherever the person is typing), and all three
+                        // together when the shortcut goes off.
                         TimelineView(.animation(minimumInterval: 1 / 30)) { context in
                             let held = NSEvent.modifierFlags
                             let fired = model.shortcutAt.map { context.date.timeIntervalSince($0) < 0.45 } ?? false
                             HStack(spacing: 7) {
                                 ForEach(Array(keycaps.enumerated()), id: \.offset) { _, key in
-                                    Keycap(key.label, pressed: fired || key.modifier.map { held.contains($0) } == true, lit: fired)
+                                    Keycap(key.label, pressed: fired || key.modifier.map { held.contains($0) } == true)
                                 }
                             }
                         }
@@ -1403,14 +1403,11 @@ private struct TryItStep: View {
 /// A key on a keyboard: a flat white cap with a crisp edge.
 private struct Keycap: View {
     let label: String
-    /// Held down: sunk a point, with a coral edge.
+    /// Held down, like a real key under a finger: sunk a point, its shadow gone, the face a touch darker.
     var pressed = false
-    /// The shortcut went off: filled coral.
-    var lit = false
-    init(_ label: String, pressed: Bool = false, lit: Bool = false) {
+    init(_ label: String, pressed: Bool = false) {
         self.label = label
         self.pressed = pressed
-        self.lit = lit
     }
     @Environment(\.colorScheme) private var colorScheme
 
@@ -1419,16 +1416,14 @@ private struct Keycap: View {
         let dark = colorScheme == .dark
         Text(label)
             .font(.system(size: 19, weight: .medium))
-            .foregroundStyle(lit ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary.opacity(0.85)))
+            .foregroundStyle(.primary.opacity(0.85))
             .frame(minWidth: 44, minHeight: 40)
             .padding(.horizontal, label.count > 1 ? 10 : 0)
-            .background(shape.fill(lit ? coral : dark ? Color(white: pressed ? 0.23 : 0.27) : Color(white: pressed ? 0.97 : 1)))
-            .overlay(shape.strokeBorder(pressed ? coral.opacity(lit ? 0 : 0.9) : Color.primary.opacity(dark ? 0.25 : 0.12),
-                                        lineWidth: pressed ? 1.5 : 0.75))
+            .background(shape.fill(dark ? Color(white: pressed ? 0.22 : 0.27) : Color(white: pressed ? 0.93 : 1)))
+            .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.25 : 0.12), lineWidth: 0.75))
             .shadow(color: .black.opacity(pressed ? 0 : dark ? 0.4 : 0.045), radius: 1.5, y: 0.5)
             .offset(y: pressed ? 1 : 0)
             .animation(.easeOut(duration: 0.08), value: pressed)
-            .animation(.easeOut(duration: 0.15), value: lit)
     }
 }
 
