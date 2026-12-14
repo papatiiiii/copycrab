@@ -294,11 +294,30 @@ final class ScreenAccess: ObservableObject {
         }
     }
 
-    /// System Settings, at the Screen Recording page.
+    /// System Settings, at the Screen Recording page. The first time, asking puts up macOS's own notice
+    /// (which also puts Copycrab in the list), with its own button to that same page. Opening the page as well
+    /// covered the notice before it could be read and left it hanging about. So the page only opens by itself
+    /// when no new notice turns up (macOS shows it once per app; one left over from before doesn't count).
     static func openSettings() {
-        if !pretendOff { CGRequestScreenCaptureAccess() }
+        guard !pretendOff else { return openSettingsPage() }
+        let before = systemNotices
+        CGRequestScreenCaptureAccess()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            if systemNotices.isSubset(of: before) { openSettingsPage() }
+        }
+    }
+
+    private static func openSettingsPage() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    /// The windows of macOS's "would like to record this computer's screen" notices on screen. Window owners
+    /// can be read without the permission (window titles can't).
+    private static var systemNotices: Set<Int> {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return Set(windows.filter { ($0[kCGWindowOwnerName as String] as? String) == "universalAccessAuthWarn" }
+            .compactMap { $0[kCGWindowNumber as String] as? Int })
     }
 }

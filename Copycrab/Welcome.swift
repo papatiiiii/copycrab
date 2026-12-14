@@ -256,12 +256,9 @@ final class WelcomeModel: ObservableObject {
     }
 
     func openSystemSettings() {
-        // The first time, this also puts Copycrab in the Screen Recording list.
-        if !pretendNoPermission { CGRequestScreenCaptureAccess() }
         Welcome.rememberPermissionStep()
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
-            NSWorkspace.shared.open(url)
-        }
+        // The first time, macOS's own notice shows instead, with its own button to the page.
+        ScreenAccess.openSettings()
         withAnimation(.snappy) { waitingForSettings = true }
     }
 
