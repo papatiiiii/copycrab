@@ -1510,12 +1510,15 @@ private struct TryScene: View {
                             Text("Saturday 14 June, 10 am").font(.system(size: 12)).foregroundStyle(.primary.opacity(0.75))
                         }
                     }
-                    Card {
-                        HStack(spacing: 10) {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous).fill(coral).frame(width: 24, height: 24)
-                                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 1))
-                            Text("#FF5C45").font(.system(size: 15, weight: .medium, design: .monospaced))
-                        }
+                    // Text inside a picture, the thing a normal copy can't do: Toulouse-Lautrec's "Moulin Rouge:
+                    // La Goulue" (1891), cropped to its lettering. Public domain, from the Metropolitan Museum of
+                    // Art's open-access scan (CC0): commons.wikimedia.org/wiki/File:Moulin_Rouge-_La_Goulue_MET_DT11780.jpg
+                    Card(bleed: true) {
+                        Image("MoulinRouge")
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: 192, height: 76)
+                            .accessibilityLabel("Poster: Moulin Rouge, tous les soirs")
                     }
                 }
                 GridRow {
@@ -1589,14 +1592,17 @@ private struct TryScene: View {
     }
 
     private struct Card<Content: View>: View {
+        /// A picture fills the card edge to edge.
+        var bleed = false
         @ViewBuilder var content: Content
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
             content
-                .padding(.leading, 20)
-                .padding(.trailing, 16)
+                .padding(.leading, bleed ? 0 : 20)
+                .padding(.trailing, bleed ? 0 : 16)
                 .frame(width: 192, height: 76, alignment: .leading)
                 .background(shape.fill(Color(nsColor: .textBackgroundColor)))
+                .clipShape(shape)
                 .overlay(shape.strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.07), radius: 10, y: 5)
                 .shadow(color: .black.opacity(0.04), radius: 1, y: 0.5)
