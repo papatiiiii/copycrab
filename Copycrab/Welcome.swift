@@ -11,11 +11,20 @@ enum Welcome {
     private static var window: NSWindow?
     private static var model: WelcomeModel?
     private static var delegate: WelcomeWindowDelegate?
+    /// Set once Copycrab starts quitting: the window closes then too, and that's no goodbye.
+    private static var quitting = false
+    private static var quitObserver: Any?
+    /// Watching for the moment Copycrab can come to the front after a restart (see bringToFrontAfterRestart).
+    private static var frontObservers: [(NotificationCenter, Any)] = []
 
     private static let seenKey = "welcomeSeen"
     /// Set while the person is off in System Settings: if Copycrab is restarted for the permission to take,
     /// the welcome opens again where they left off.
     private static let resumeKey = "welcomeResumeStep"
+    /// Set from the first launch until the welcome is finished (Done, or closed once Copycrab can see the screen).
+    /// Belt and braces for the resume note: however Copycrab gets restarted, once Screen Recording is on the
+    /// welcome comes back at "You're all set". Never set for people who finished the welcome before it existed.
+    private static let unfinishedKey = "welcomeUnfinished"
 
     /// The window's number while it's open, so the screen capture can include it (Copycrab's own windows are
     /// otherwise left out) and the try-it card can be pinched.
@@ -25,15 +34,22 @@ enum Welcome {
     static func showIfNeeded() {
         let defaults = UserDefaults.standard
         if let step = defaults.object(forKey: resumeKey) as? Int {
-            show(step: step)
+            show(step: step, afterRestart: true)
         } else if !defaults.bool(forKey: seenKey) {
+            defaults.set(true, forKey: unfinishedKey)
             show(step: 0)
+        } else if defaults.bool(forKey: unfinishedKey), CGPreflightScreenCaptureAccess() {
+            // Started, never finished, and Copycrab can see the screen now: on to "You're all set".
+            show(step: 1, afterRestart: true)
         }
     }
 
-    static func show(step: Int = 0) {
+    /// `afterRestart`: Copycrab was just relaunched (by macOS's "Quit & Reopen" after the Screen Recording
+    /// switch, as a rule), so it starts in the background with System Settings still in front.
+    static func show(step: Int = 0, afterRestart: Bool = false) {
         UserDefaults.standard.set(true, forKey: seenKey)
         UserDefaults.standard.removeObject(forKey: resumeKey)
+        watchForQuit()
         if let window, let model {
             model.step = step
             bringToFront(window)
@@ -55,7 +71,17 @@ enum Welcome {
         window.center()
         self.window = window
         bringToFront(window)
+        if afterRestart { bringToFrontAfterRestart(window) }
         model.start()
+    }
+
+    /// Quitting closes every window, and didClose would take that for the person closing the welcome
+    /// (and forget where they were). So note when Copycrab starts quitting: that comes first.
+    private static func watchForQuit() {
+        guard quitObserver == nil else { return }
+        quitObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated { quitting = true }
+        }
     }
 
     static func close() { window?.performClose(nil) }
@@ -65,8 +91,43 @@ enum Welcome {
     private static func bringToFront(_ window: NSWindow) {
         window.orderFrontRegardless()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            NSApp.activate()
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
+            window.orderFrontRegardless()
+        }
+    }
+
+    /// After a restart macOS turns down Copycrab's activation (it was launched in the background, and System
+    /// Settings is still the app in front), so the window would open behind System Settings and go unseen.
+    /// So it floats above everything until Copycrab is the active app, and asks to come forward again whenever
+    /// System Settings lets go of the front (the person switching away from it, or closing it).
+    private static func bringToFrontAfterRestart(_ window: NSWindow) {
+        window.level = .floating
+        let done = {
+            window.level = .normal
+            for (center, observer) in frontObservers { center.removeObserver(observer) }
+            frontObservers = []
+        }
+        let app = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                done()
+                window.makeKeyAndOrderFront(nil)
+            }
+        }
+        let workspace = NSWorkspace.shared.notificationCenter
+        let settings = workspace.addObserver(forName: NSWorkspace.didDeactivateApplicationNotification, object: nil, queue: .main) { note in
+            let gone = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard gone?.bundleIdentifier == "com.apple.systempreferences" else { return }
+            MainActor.assumeIsolated {
+                NSApp.activate()
+                window.orderFrontRegardless()
+            }
+        }
+        frontObservers = [(NotificationCenter.default, app), (workspace, settings)]
+        // And ask once the launch has settled: macOS sometimes says yes.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            NSApp.activate()
             window.orderFrontRegardless()
         }
     }
@@ -78,6 +139,7 @@ enum Welcome {
         if let model, model.offeredLogin, model.openAtLogin, SMAppService.mainApp.status != .enabled {
             try? SMAppService.mainApp.register()
         }
+        UserDefaults.standard.removeObject(forKey: unfinishedKey)
         // The middle of the picture, in screen points.
         let start = CGPoint(x: window.frame.midX, y: window.frame.maxY - 36 - 115)
         window.performClose(nil)
@@ -85,11 +147,19 @@ enum Welcome {
     }
 
     fileprivate static func didClose() {
+        let couldSee = model?.canSee == true
         model?.stop()
         model = nil
         window = nil
         delegate = nil
+        for (center, observer) in frontObservers { center.removeObserver(observer) }
+        frontObservers = []
+        // Closed by quitting (macOS's "Quit & Reopen" after the Screen Recording switch, or relaunch()):
+        // keep the notes, so the next launch picks up where the person was.
+        guard !quitting else { return }
         UserDefaults.standard.removeObject(forKey: resumeKey)
+        // Closed by the person once Copycrab can see the screen: they're through, don't bring it back.
+        if couldSee { UserDefaults.standard.removeObject(forKey: unfinishedKey) }
     }
 
     /// Called after every pinch: the try-it step celebrates (or nudges) if it's showing.
@@ -111,6 +181,7 @@ enum Welcome {
     /// Off to System Settings: remember to come back to the permission step after a restart.
     fileprivate static func rememberPermissionStep() {
         UserDefaults.standard.set(1, forKey: resumeKey)
+        UserDefaults.standard.set(true, forKey: unfinishedKey)
     }
 
     /// macOS only lets a running app see the screen after a restart once the permission is turned on.
