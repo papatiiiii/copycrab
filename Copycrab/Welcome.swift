@@ -617,7 +617,9 @@ private struct IntroScene: View {
             Example(object: { _ in AnyView(VideoCall()) }, origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 136, y: 112),
                     message: "Pinched a link", tip: "example.com", action: "Open", reaction: .whoa),
             Example(object: { AnyView(BeachVideo(time: $0)) }, origin: Self.at(BeachVideo.size),
-                    from: BeachVideo.captionBox.origin, to: CGPoint(x: BeachVideo.captionBox.maxX, y: BeachVideo.captionBox.maxY),
+                    // Bottom-left to top-right, so Crabby ends up above the progress bar, not on it.
+                    from: CGPoint(x: BeachVideo.captionBox.minX, y: BeachVideo.captionBox.maxY),
+                    to: CGPoint(x: BeachVideo.captionBox.maxX, y: BeachVideo.captionBox.minY),
                     message: "Nabbed 4 words", reaction: .read),
             Example(object: { _ in AnyView(Poster()) }, origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
                     message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
@@ -758,14 +760,18 @@ private extension View {
 }
 
 /// A short video playing, with captions on: waves at dusk (Thomas's own clip), and a subtitle with a pun on it.
+/// It sits in a player window with traffic lights and the file's name, dressed like the video call's window.
 /// The picture is driven by the film's clock, not by a player, so the live window, a held frame and the rendered
 /// film all show the same frame: the clip is cut into stills once (see Frames) and the right one is shown.
 private struct BeachVideo: View {
-    static let size = CGSize(width: 260, height: 146)
+    /// The picture is 16:9; the window adds a title bar on top.
+    static let video = CGSize(width: 224, height: 126)
+    static let titleBar: CGFloat = 22
+    static let size = CGSize(width: video.width, height: titleBar + video.height)
     static let caption = "Long time, no sea."
     private static let captionFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
-    /// Where the caption's text sits on the video, so Crabby's box can hug it (3 pt all round).
-    private static let captionCenter = CGPoint(x: size.width / 2, y: size.height - 36)
+    /// Where the caption's text sits in the window, so Crabby's box can hug it (3 pt all round).
+    private static let captionCenter = CGPoint(x: size.width / 2, y: size.height - 38)
     private static let captionText: CGSize = {
         let s = (caption as NSString).size(withAttributes: [.font: captionFont])
         return CGSize(width: ceil(s.width), height: ceil(s.height))
@@ -778,18 +784,31 @@ private struct BeachVideo: View {
     private var frames = Frames.shared
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Color(red: 0.42, green: 0.47, blue: 0.52)
-            if let frame = frames.frame(at: time) {
-                Image(decorative: frame, scale: 2)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: Self.size.width, height: Self.size.height)
+        VStack(spacing: 0) {
+            ZStack {
+                HStack(spacing: 5) {
+                    ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
+                    Spacer()
+                }
+                Text(verbatim: "low-tide.mov").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
             }
-            LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 28)
-            controls
+            .padding(.horizontal, 10)
+            .frame(height: Self.titleBar)
+            ZStack(alignment: .bottom) {
+                Color(red: 0.42, green: 0.47, blue: 0.52)
+                if let frame = frames.frame(at: time) {
+                    Image(decorative: frame, scale: 2)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: Self.video.width, height: Self.video.height)
+                }
+                LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 28)
+                controls
+            }
+            .frame(width: Self.video.width, height: Self.video.height)
+            .clipped()
         }
         .overlay {
             Text(Self.caption)
@@ -801,7 +820,11 @@ private struct BeachVideo: View {
                 .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.black.opacity(0.55)))
                 .position(Self.captionCenter)
         }
-        .objectCard(Self.size)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(Color(white: 0.13))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5))
+        .objectShadow()
     }
 
     /// A pause button and the progress bar, moving with the clip.
@@ -844,7 +867,7 @@ private struct BeachVideo: View {
             if !images.isEmpty { return }
             if let loading { return await loading.value }
             let count = Int((Self.shown * Self.fps).rounded(.up))
-            let size = CGSize(width: BeachVideo.size.width * 2, height: BeachVideo.size.height * 2)
+            let size = CGSize(width: BeachVideo.video.width * 2, height: BeachVideo.video.height * 2)
             let task = Task { images = await Self.cut(count, at: Self.fps, size: size) }
             loading = task
             await task.value
