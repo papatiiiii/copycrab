@@ -1292,8 +1292,11 @@ private struct TryItStep: View {
     @ObservedObject var model: WelcomeModel
     @ObservedObject private var shortcut = ShortcutStore.shared
     @State private var changing = false
+    @State private var since = Date.now
 
     private var done: Bool { model.pinched != nil }
+    /// The "here's how" rounds: until the shortcut's been pressed (and only when a pinch can work).
+    private var showingHow: Bool { !model.pressedShortcut && !done && model.canSee }
 
     private var subtitle: String {
         if model.missed && !done { return "No text in that box. Drag right over one of the cards." }
@@ -1303,7 +1306,7 @@ private struct TryItStep: View {
 
     var body: some View {
         StepLayout(title: done ? "Nice one!" : "Your turn to pinch!", subtitle: subtitle, stageHeight: 196) {
-            TryScene(demo: !model.pressedShortcut && !done && model.canSee)
+            TryScene(demo: showingHow, since: since)
         } controls: {
             if done {
                 HStack(spacing: 10) {
@@ -1324,9 +1327,13 @@ private struct TryItStep: View {
                         TimelineView(.animation(minimumInterval: 1 / 30)) { context in
                             let held = NSEvent.modifierFlags
                             let fired = model.shortcutAt.map { context.date.timeIntervalSince($0) < 0.45 } ?? false
+                            // Part of the "here's how": the keys play the shortcut before Crabby drags.
+                            let round = showingHow && !CrabCursor.reduceMotion ? TryDemo.round(context.date.timeIntervalSince(since)) : nil
+                            let keys = keycaps
                             HStack(spacing: 7) {
-                                ForEach(Array(keycaps.enumerated()), id: \.offset) { _, key in
-                                    Keycap(key.label, pressed: fired || key.modifier.map { held.contains($0) } == true)
+                                ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
+                                    Keycap(key.label, pressed: fired || key.modifier.map { held.contains($0) } == true
+                                           || round.map { TryDemo.pressed(index, of: keys.count, at: $0) } == true)
                                 }
                             }
                         }
@@ -1428,12 +1435,35 @@ private struct Keycap: View {
 }
 
 /// Four things to pinch, each a kind of catch: a date, a colour, a table and a link.
+/// The try-it step's "here's how", in rounds: the shortcut's keys press down one after another as if played,
+/// then a ghost Crabby drags a box over the first card. The first round starts a moment after the step shows.
+private enum TryDemo {
+    static let delay = 2.0
+    /// The keys take this long, then the drag starts.
+    static let keys = 1.2
+    static let cycle = 5.6
+
+    /// Seconds into the current round, or nil before the first.
+    static func round(_ elapsed: Double) -> Double? {
+        elapsed < delay ? nil : (elapsed - delay).truncatingRemainder(dividingBy: cycle)
+    }
+
+    /// Whether key `index` of `count` is down: the modifiers go down one by one and stay down while the last key
+    /// taps, then all come up together.
+    static func pressed(_ index: Int, of count: Int, at round: Double) -> Bool {
+        let step = 0.22
+        let down = Double(index) * step
+        return index == count - 1 ? round >= down && round < down + 0.2 : round >= down && round < 0.9
+    }
+}
+
 private struct TryScene: View {
     /// Show how: a ghost Crabby drags a box over the first card, now and then, until the shortcut is pressed.
     var demo = false
-    /// For the film: draw this moment of the demo instead of following the clock.
+    /// When the step appeared (the demo's rounds count from here).
+    var since = Date.now
+    /// For the film: draw this moment of a round instead of following the clock.
     var filmTime: Double? = nil
-    @State private var since = Date.now
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -1475,11 +1505,15 @@ private struct TryScene: View {
 
             if demo {
                 if let filmTime {
-                    DragDemo(t: filmTime)
+                    DragDemo(t: filmTime - TryDemo.keys)
                 } else {
                     TimelineView(.animation(minimumInterval: 1 / 60, paused: CrabCursor.reduceMotion)) { context in
                         // Reduce Motion: the box stays drawn, Crabby at its corner.
-                        DragDemo(t: CrabCursor.reduceMotion ? 1.9 : context.date.timeIntervalSince(since))
+                        if CrabCursor.reduceMotion {
+                            DragDemo(t: 1.9)
+                        } else if let round = TryDemo.round(context.date.timeIntervalSince(since)) {
+                            DragDemo(t: round - TryDemo.keys)
+                        }
                     }
                     .transition(.opacity)
                 }
@@ -1493,14 +1527,13 @@ private struct TryScene: View {
     private struct DragDemo: View {
         let t: Double
 
-        static let cycle = 4.2
         private let start = CGPoint(x: 45, y: 24)
         private let end = CGPoint(x: 223, y: 84)
 
         var body: some View {
-            let c = t.truncatingRemainder(dividingBy: Self.cycle)
+            let c = t
             // 0–0.35 Crabby fades in, 0.35–0.6 claw closes, 0.6–1.6 drag, 1.6–2.3 hold, 2.3–2.7 fade, then rest.
-            let opacity = c < 0.35 ? c / 0.35 : c < 2.3 ? 1 : max(0, 1 - (c - 2.3) / 0.4)
+            let opacity = c < 0.35 ? max(0, c / 0.35) : c < 2.3 ? 1 : max(0, 1 - (c - 2.3) / 0.4)
             let p = min(1, max(0, (c - 0.6) / 1.0))
             let eased = p * p * (3 - 2 * p)
             let corner = CGPoint(x: start.x + (end.x - start.x) * eased, y: start.y + (end.y - start.y) * eased)
@@ -1670,8 +1703,17 @@ private struct Confetti: View {
     let url = URL(fileURLWithPath: dir, isDirectory: true)
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     let fps = 60.0
-    for i in 0..<Int(2 * 4.2 * fps) {
-        let view = Stage(height: 196) { TryScene(demo: true, filmTime: Double(i) / fps) }
+    for i in 0..<Int(2 * TryDemo.cycle * fps) {
+        let round = (Double(i) / fps).truncatingRemainder(dividingBy: TryDemo.cycle)
+        let keys = ["⇧", "⌘", "2"]
+        let view = VStack(spacing: 18) {
+            Stage(height: 196) { TryScene(demo: true, filmTime: round) }
+            HStack(spacing: 7) {
+                ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
+                    Keycap(key, pressed: TryDemo.pressed(index, of: keys.count, at: round))
+                }
+            }
+        }
             .padding(20)
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.colorScheme, .light)
