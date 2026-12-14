@@ -1462,22 +1462,34 @@ private struct TryScene: View {
 /// Crabby's hi and renders one lap of the six catches as the film loops them, so the frames loop seamlessly.
 @MainActor
 /// Crabby's pinch of confetti for "You're all set": a few snips of text and dots in the crab's colours, tossed
-/// up from the claw, falling back with a little spin and fading out, all within the stage. Drawn from a fixed
-/// set, so it's the same toss every time (and the same in the film).
+/// up from the claw. They fall back with a little spin, land on the bottom of the stage with a small bounce,
+/// lie there flat for a moment, then fade. Drawn from a fixed set, so it's the same toss every time (and the
+/// same in the film).
 private struct Confetti: View {
     /// Seconds since the toss (negative: not yet).
     let t: Double
     let from: CGPoint
 
-    /// Seconds after the switch comes on that the claw lets go, and by when it's all over.
+    /// Seconds after the switch comes on that the claw lets go, and by when it's all over (the last bit
+    /// lands after about 1.3 s, then they all lie still a moment and fade together).
     static let release = 0.55
-    static let flight = 1.25
-    static let done = release + flight
+    private static let rest = 2.6
+    private static let fade = 0.5
+    static let done = release + rest + fade
+
+    private static let gravity = 640.0
+    /// Sideways drift slows in the air, and stops quickly once a bit has landed.
+    private static let drag = 1.6
+    private static let friction = 7.0
+    /// The stage's bottom edge, less a hair so nothing touches the rounded border.
+    private static let floor = stageSize.height - 4
 
     private struct Piece {
         let vx, vy, spin, angle, delay: Double
         let snip: Bool
         let color: Color
+        /// How it lies once landed: near flat, a few degrees either way.
+        let restingAngle: Double
     }
 
     private static let colors = [coral, Color(red: 0.96, green: 0.77, blue: 0.43), Color(red: 0.25, green: 0.64, blue: 0.80)]
@@ -1490,25 +1502,24 @@ private struct Confetti: View {
         }
         return (0..<18).map { i in
             Piece(vx: -165 + random() * 200, vy: -330 + random() * 120, spin: (random() - 0.5) * 14,
-                  angle: random() * .pi, delay: random() * 0.07, snip: i % 3 != 2, color: colors[i % colors.count])
+                  angle: random() * .pi, delay: random() * 0.07, snip: i % 3 != 2, color: colors[i % colors.count],
+                  restingAngle: (random() - 0.5) * 0.5)
         }
     }()
 
     var body: some View {
         Canvas { context, _ in
             guard t > 0 else { return }
+            let fading = max(0, min(1, (Self.rest + Self.fade - t) / Self.fade))
             for piece in Self.pieces {
                 let s = t - piece.delay
-                guard s > 0, s < Self.flight else { continue }
-                // Air slows the sideways drift; gravity brings it all back down.
-                let x = from.x + piece.vx * (1 - exp(-1.6 * s)) / 1.6
-                let y = from.y + piece.vy * s + 0.5 * 640 * s * s
-                let fade = min(1, (Self.flight - s) / 0.35)
-                let grow = min(1, 0.45 + s / 0.08 * 0.55)
+                guard s > 0 else { continue }
+                let (point, angle) = Self.place(piece, from: from, at: s)
                 var layer = context
-                layer.opacity = fade
-                layer.translateBy(x: x, y: y)
-                layer.rotate(by: .radians(piece.angle + piece.spin * s))
+                layer.opacity = fading
+                layer.translateBy(x: point.x, y: point.y)
+                layer.rotate(by: .radians(angle))
+                let grow = min(1, 0.45 + s / 0.08 * 0.55)
                 layer.scaleBy(x: grow, y: grow)
                 let shape = piece.snip
                     ? Path(roundedRect: CGRect(x: -4, y: -1.4, width: 8, height: 2.8), cornerRadius: 1.4)
@@ -1520,6 +1531,33 @@ private struct Confetti: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+
+    /// Where a bit is `s` seconds after it left the claw: up and over, down onto the floor, one small bounce,
+    /// a short slide, then still.
+    private static func place(_ piece: Piece, from: CGPoint, at s: Double) -> (CGPoint, Double) {
+        let lie = piece.snip ? 1.4 : 2.0
+        let floor = Self.floor - lie
+        // When it first reaches the floor: from + vy·s + g·s²/2 = floor.
+        let drop = floor - from.y
+        let landing = (-piece.vy + (piece.vy * piece.vy + 2 * gravity * drop).squareRoot()) / gravity
+        func driftX(_ s: Double) -> Double { from.x + piece.vx * (1 - exp(-drag * s)) / drag }
+        let spun = piece.angle + piece.spin * min(s, landing)
+        guard s > landing else {
+            return (CGPoint(x: driftX(s), y: from.y + piece.vy * s + 0.5 * gravity * s * s), spun)
+        }
+        // Landed: a bounce a fifth as fast as the fall, the drift dying away, and the spin easing to lying flat.
+        let after = s - landing
+        let up = 0.2 * (piece.vy + gravity * landing)
+        let bounce = 2 * up / gravity
+        let y = after < bounce ? floor - (up * after - 0.5 * gravity * after * after) : floor
+        let slide = piece.vx * exp(-drag * landing)
+        let x = driftX(landing) + slide * (1 - exp(-friction * after)) / friction
+        // The nearest way to lie flat (a snip lies either way round; a dot doesn't mind).
+        let flat = (spun / .pi).rounded() * .pi + piece.restingAngle
+        let settle = min(1, after / 0.3)
+        let eased = 1 - (1 - settle) * (1 - settle)
+        return (CGPoint(x: x, y: y), spun + (flat - spun) * eased)
+    }
 }
 
 /// For checking the confetti: Copycrab --render-confetti DIR writes the "You're all set" picture, the switch
@@ -1527,7 +1565,7 @@ private struct Confetti: View {
 @MainActor func renderConfettiFilm(to dir: String) {
     let url = URL(fileURLWithPath: dir, isDirectory: true)
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-    let fps = 60.0, lead = 0.6, length = lead + Confetti.done + 0.7
+    let fps = 60.0, lead = 0.6, length = lead + Confetti.done + 0.4
     for i in 0..<Int(length * fps) {
         let t = Double(i) / fps - lead
         let view = Stage { PermissionScene(isOn: t >= 0, filmTime: max(t, 0) + (t < 0 ? 1.2 + t : 0)) }
