@@ -1481,8 +1481,8 @@ private struct Confetti: View {
     /// Sideways drift slows in the air, and stops quickly once a bit has landed.
     private static let drag = 1.6
     private static let friction = 7.0
-    /// The stage's bottom edge, less a hair so nothing touches the rounded border.
-    private static let floor = stageSize.height - 4
+    /// The stage's bottom edge, just inside its hairline border.
+    private static let floor = stageSize.height - 0.5
 
     private struct Piece {
         let vx, vy, spin, angle, delay: Double
@@ -1535,7 +1535,9 @@ private struct Confetti: View {
     /// Where a bit is `s` seconds after it left the claw: up and over, down onto the floor, one small bounce,
     /// a short slide, then still.
     private static func place(_ piece: Piece, from: CGPoint, at s: Double) -> (CGPoint, Double) {
-        let lie = piece.snip ? 1.4 : 2.0
+        // Half its height as it lies, so it rests on the floor itself (a tilted snip on its lowest corner).
+        let tilt = abs(piece.restingAngle)
+        let lie = piece.snip ? 1.4 * cos(tilt) + 4 * sin(tilt) : 2.0
         let floor = Self.floor - lie
         // When it first reaches the floor: from + vy·s + g·s²/2 = floor.
         let drop = floor - from.y
