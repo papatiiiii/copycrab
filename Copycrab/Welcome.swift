@@ -920,15 +920,16 @@ private struct VideoCall: View {
             .frame(height: 22)
             HStack(alignment: .top, spacing: 6) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Don’t be shellfish.").font(.system(size: 14, weight: .bold)).foregroundStyle(.black.opacity(0.88))
+                    Text("Don’t be shellfish.").font(.system(size: 14, weight: .bold)).foregroundStyle(.white.opacity(0.95))
                     Spacer(minLength: 0)
-                    Text("Slides and notes:").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
-                    Text(verbatim: "example.com/share").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                    Text("Slides and notes:").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.6))
+                    Text(verbatim: "example.com/share").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.9))
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .frame(width: 192, height: 96, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(white: 0.98)))
+                // A deeper shade of the app icon's Lagoon sea, so white text reads on it.
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(red: 0.0, green: 0.48, blue: 0.60)))
                 VStack(spacing: 6) {
                     tile("CP", coral)
                     tile("HM", Color(red: 0.30, green: 0.52, blue: 0.86))
