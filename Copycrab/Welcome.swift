@@ -1443,7 +1443,9 @@ private struct Keycap: View {
                 shape.fill(dark ? Color(white: 0.15) : Color(white: 0.8))
                     .overlay(shape.strokeBorder(Color.black.opacity(dark ? 0.35 : 0.08), lineWidth: 0.75))
                     .offset(y: depth)
-                    .shadow(color: .black.opacity(dark ? 0.45 : 0.1), radius: 2, y: depth + 1)
+                    // Pressed, the key sits closer to the desk: its shadow pulls in, tighter and fainter.
+                    .shadow(color: .black.opacity((dark ? 0.45 : 0.1) * (pressed ? 0.6 : 1)),
+                            radius: pressed ? 1 : 2, y: pressed ? depth * 0.5 : depth + 1)
             }
             .padding(.bottom, depth)
             .animation(.easeOut(duration: 0.07), value: pressed)
