@@ -288,9 +288,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             renderConfettiFilm(to: args[flag + 1])
             NSApp.terminate(nil)
         } else if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {
-            renderWelcomeFilm(to: args[flag + 1], fps: args.count > flag + 2 ? Double(args[flag + 2]) ?? 30 : 30,
-                              skipHello: args.contains("--no-hello"))
-            NSApp.terminate(nil)
+            Task { @MainActor in
+                await welcomeFilmReady()   // the beach video's frames, cut from the clip first
+                renderWelcomeFilm(to: args[flag + 1], fps: args.count > flag + 2 ? Double(args[flag + 2]) ?? 30 : 30,
+                                  skipHello: args.contains("--no-hello"))
+                NSApp.terminate(nil)
+            }
         } else if args.contains("--home-walk"), let screen = NSScreen.main {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(1))   // the menu bar icon appears just after launch

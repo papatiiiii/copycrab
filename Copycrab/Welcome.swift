@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import AVFoundation
 import CoreImage
 import ImageIO
 import ServiceManagement
@@ -574,7 +575,8 @@ private struct QuietLabel: LabelStyle {
 
 /// One pinch in the welcome film: the thing on screen, where Crabby drags (in stage points), and what the notice says.
 private struct Example {
-    let object: AnyView
+    /// The thing, at this many seconds into its turn (only the beach video changes with time).
+    let object: (_ local: Double) -> AnyView
     let origin: CGPoint
     let from: CGPoint
     let to: CGPoint
@@ -587,8 +589,9 @@ private struct Example {
 
 private enum Reaction { case proud, dance, whoa, nod, read }
 
-/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, the words in a
-/// photo, a date on a poster, some code, a QR code and, last, a table, each with the notice it really gets. On a loop.
+/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, the subtitle off
+/// a playing beach video, a date on a poster, some code, a QR code and, last, a table, each with the notice it
+/// really gets. On a loop.
 private struct IntroScene: View {
     @State private var appeared = Date.now
     private let hello = 1.8
@@ -611,17 +614,18 @@ private struct IntroScene: View {
 
     private var examples: [Example] {
         [
-            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 136, y: 112),
+            Example(object: { _ in AnyView(VideoCall()) }, origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 136, y: 112),
                     message: "Pinched a link", tip: "example.com", action: "Open", reaction: .whoa),
-            Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 103, y: 38), to: CGPoint(x: 27, y: 97),
-                    message: "Nabbed 6 words", reaction: .read),
-            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
+            Example(object: { AnyView(BeachVideo(time: $0)) }, origin: Self.at(BeachVideo.size),
+                    from: BeachVideo.captionBox.origin, to: CGPoint(x: BeachVideo.captionBox.maxX, y: BeachVideo.captionBox.maxY),
+                    message: "Nabbed 4 words", reaction: .read),
+            Example(object: { _ in AnyView(Poster()) }, origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
                     message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
-            Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
+            Example(object: { _ in AnyView(CodeEditor()) }, origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
                     message: "Pinched a snippet", tip: "4 lines of Swift", reaction: .nod),
-            Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
+            Example(object: { _ in AnyView(TidePoster()) }, origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
                     message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
-            Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
+            Example(object: { _ in AnyView(Sheet()) }, origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
                     message: "Pinched a table", tip: "3 × 4", action: "As text", reaction: .proud),
         ]
     }
@@ -632,6 +636,8 @@ private struct IntroScene: View {
             frame(at: elapsed)
         }
         .onAppear { appeared = .now }
+        .task { await BeachVideo.Frames.shared.load() }
+        .onDisappear { BeachVideo.Frames.shared.drop() }
     }
 
     private func frame(at elapsed: Double) -> some View {
@@ -646,7 +652,7 @@ private struct IntroScene: View {
             return AnyView(ZStack(alignment: .topLeading) {
                 let settle = ease((elapsed - (hello - 0.25)) / 0.25)
                 if arriving > 0 {
-                    first.object
+                    first.object(0)
                         .offset(x: first.origin.x, y: first.origin.y + (1 - arriving) * 6)
                         .opacity(arriving)
                         .scaleEffect(0.97 + 0.03 * arriving)
@@ -685,7 +691,7 @@ private struct IntroScene: View {
         if released { react(&pose, example.reaction, since: local - 1.6) }
 
         return AnyView(ZStack(alignment: .topLeading) {
-            example.object
+            example.object(local)
                 .offset(x: example.origin.x, y: example.origin.y)
                 .opacity(shown)
                 .scaleEffect(0.97 + 0.03 * shown)
@@ -751,33 +757,120 @@ private extension View {
     }
 }
 
-/// A photo open in a window: a homemade sandcastle for rent (sea view, no seagulls), and a real crab thinking it over.
-private struct Polaroid: View {
-    static let size = CGSize(width: 270, height: 136)
+/// A short video playing, with captions on: waves at dusk (Thomas's own clip), and a subtitle with a pun on it.
+/// The picture is driven by the film's clock, not by a player, so the live window, a held frame and the rendered
+/// film all show the same frame: the clip is cut into stills once (see Frames) and the right one is shown.
+private struct BeachVideo: View {
+    static let size = CGSize(width: 260, height: 146)
+    static let caption = "Long time, no sea."
+    private static let captionFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
+    /// Where the caption's text sits on the video, so Crabby's box can hug it (3 pt all round).
+    private static let captionCenter = CGPoint(x: size.width / 2, y: size.height - 36)
+    private static let captionText: CGSize = {
+        let s = (caption as NSString).size(withAttributes: [.font: captionFont])
+        return CGSize(width: ceil(s.width), height: ceil(s.height))
+    }()
+    static let captionBox = CGRect(x: captionCenter.x - captionText.width / 2, y: captionCenter.y - captionText.height / 2,
+                                   width: captionText.width, height: captionText.height).insetBy(dx: -3, dy: -3)
+
+    /// Seconds into the clip.
+    let time: Double
+    private var frames = Frames.shared
 
     var body: some View {
-        VStack(spacing: 0) {
-            ZStack {
-                HStack(spacing: 5) {
-                    ForEach(0..<3) { _ in Circle().fill(.primary.opacity(0.13)).frame(width: 7, height: 7) }
-                    Spacer()
-                }
-                Text("beach.jpg").font(.system(size: 10, weight: .medium)).foregroundStyle(.tertiary)
+        ZStack(alignment: .bottom) {
+            Color(red: 0.42, green: 0.47, blue: 0.52)
+            if let frame = frames.frame(at: time) {
+                Image(decorative: frame, scale: 2)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: Self.size.width, height: Self.size.height)
             }
-            .padding(.horizontal, 10)
-            .frame(height: 22)
-            Image("WelcomeBeach")
-                .resizable()
-                .interpolation(.high)
-                .aspectRatio(contentMode: .fill)
-            .frame(width: Self.size.width, height: Self.size.height - 22)
-            .clipped()
+            LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 28)
+            controls
         }
-        .frame(width: Self.size.width, height: Self.size.height)
-        .background(Color(nsColor: .textBackgroundColor))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.primary.opacity(0.1), lineWidth: 0.5))
-        .objectShadow()
+        .overlay {
+            Text(Self.caption)
+                .font(Font(Self.captionFont))
+                .foregroundStyle(.white)
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.black.opacity(0.55)))
+                .position(Self.captionCenter)
+        }
+        .objectCard(Self.size)
+    }
+
+    /// A pause button and the progress bar, moving with the clip.
+    private var controls: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "pause.fill")
+                .font(.system(size: 8, weight: .bold))
+                .foregroundStyle(.white.opacity(0.9))
+            GeometryReader { bar in
+                let done = min(max(time / Frames.clipLength, 0), 1)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.3))
+                    Capsule().fill(.white).frame(width: max(3, bar.size.width * done))
+                }
+            }
+            .frame(height: 3)
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 8)
+    }
+
+    /// The clip as stills, 30 a second at 2× the view, made once when the welcome film starts and let go when
+    /// it closes (about 100 frames, some 60 MB). Only the part an example shows is cut.
+    @MainActor @Observable
+    final class Frames {
+        static let shared = Frames()
+        static let clipLength = 3.9
+        private static let fps = 30.0
+        private static let shown = 3.4
+
+        private(set) var images: [CGImage] = []
+        private var loading: Task<Void, Never>?
+
+        func frame(at t: Double) -> CGImage? {
+            guard !images.isEmpty else { return nil }
+            return images[min(max(Int(t * Self.fps), 0), images.count - 1)]
+        }
+
+        func load() async {
+            if !images.isEmpty { return }
+            if let loading { return await loading.value }
+            let count = Int((Self.shown * Self.fps).rounded(.up))
+            let size = CGSize(width: BeachVideo.size.width * 2, height: BeachVideo.size.height * 2)
+            let task = Task { images = await Self.cut(count, at: Self.fps, size: size) }
+            loading = task
+            await task.value
+            loading = nil
+        }
+
+        func drop() {
+            loading?.cancel()
+            loading = nil
+            images = []
+        }
+
+        private nonisolated static func cut(_ count: Int, at fps: Double, size: CGSize) async -> [CGImage] {
+            guard let url = Bundle.main.url(forResource: "welcome-beach", withExtension: "mp4") else { return [] }
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            generator.requestedTimeToleranceBefore = .zero
+            generator.requestedTimeToleranceAfter = .zero
+            generator.maximumSize = size
+            var images: [CGImage] = []
+            for i in 0..<count {
+                if Task.isCancelled { return [] }
+                guard let (image, _) = try? await generator.image(at: CMTime(value: CMTimeValue(i), timescale: CMTimeScale(fps))) else { break }
+                images.append(image)
+            }
+            return images
+        }
     }
 }
 
@@ -1743,6 +1836,9 @@ private struct Confetti: View {
         CGImageDestinationFinalize(dest)
     }
 }
+
+/// Cuts the beach video into stills before the film is rendered offline (the live film does this on appear).
+@MainActor func welcomeFilmReady() async { await BeachVideo.Frames.shared.load() }
 
 @MainActor func renderWelcomeFilm(to dir: String, fps: Double = 30, skipHello: Bool = false) {
     let url = URL(fileURLWithPath: dir, isDirectory: true)
