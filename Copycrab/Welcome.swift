@@ -1455,8 +1455,8 @@ private struct Keycap: View {
 /// then a ghost Crabby drags a box over the first card. The first round starts a moment after the step shows.
 private enum TryDemo {
     static let delay = 2.0
-    /// The keys take this long, then the drag starts.
-    static let keys = 1.2
+    /// The keys take this long; Crabby pops in the moment they come up, as the real shortcut brings it.
+    static let keys = 0.9
     static let cycle = 5.6
 
     /// Seconds into the current round, or nil before the first.
@@ -1548,8 +1548,8 @@ private struct TryScene: View {
 
         var body: some View {
             let c = t
-            // 0–0.35 Crabby fades in, 0.35–0.6 claw closes, 0.6–1.6 drag, 1.6–2.3 hold, 2.3–2.7 fade, then rest.
-            let opacity = c < 0.35 ? max(0, c / 0.35) : c < 2.3 ? 1 : max(0, 1 - (c - 2.3) / 0.4)
+            // 0–0.12 Crabby pops in, 0.35–0.6 claw closes, 0.6–1.6 drag, 1.6–2.3 hold, 2.3–2.7 fade, then rest.
+            let opacity = c < 0.12 ? max(0, c / 0.12) : c < 2.3 ? 1 : max(0, 1 - (c - 2.3) / 0.4)
             let p = min(1, max(0, (c - 0.6) / 1.0))
             let eased = p * p * (3 - 2 * p)
             let corner = CGPoint(x: start.x + (end.x - start.x) * eased, y: start.y + (end.y - start.y) * eased)
