@@ -281,7 +281,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The welcome steps: on first launch, or straight away with --welcome [STEP] (1 to 3) for checking the look.
         let args = CommandLine.arguments
         // For checking the look: --home-walk sends Crabby from the middle of the screen to the menu bar.
-        if let flag = args.firstIndex(of: "--render-confetti"), args.count > flag + 1 {
+        if let flag = args.firstIndex(of: "--render-trydemo"), args.count > flag + 1 {
+            renderTryDemoFilm(to: args[flag + 1])
+            NSApp.terminate(nil)
+        } else if let flag = args.firstIndex(of: "--render-confetti"), args.count > flag + 1 {
             renderConfettiFilm(to: args[flag + 1])
             NSApp.terminate(nil)
         } else if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {

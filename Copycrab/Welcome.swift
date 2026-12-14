@@ -169,6 +169,13 @@ enum Welcome {
         if couldSee { UserDefaults.standard.removeObject(forKey: unfinishedKey) }
     }
 
+    /// Called when the shortcut starts a pinch: the try-it step stops showing how, and lights up its keys.
+    static func noticeShortcut() {
+        guard let model else { return }
+        model.pressedShortcut = true
+        model.shortcutAt = .now
+    }
+
     /// Called after every pinch: the try-it step celebrates (or nudges) if it's showing.
     static func noticePinch(_ text: String?, oneLine: Bool = false, secret: Bool = false) {
         guard let model, model.step == 2 else { return }
@@ -229,6 +236,10 @@ final class WelcomeModel: ObservableObject {
     /// window open, or the welcome coming back after the restart for it. Not for Back, or opening it from the menu.
     @Published var confettiAt: Date?
     private var ready = false
+    /// The shortcut has been pressed with the welcome open: the try-it step's demo has done its job.
+    @Published var pressedShortcut = false
+    /// When the shortcut last went off, so its keycaps can light up all together.
+    @Published var shortcutAt: Date?
 
     private var timer: Timer?
     private var activeObserver: Any?
@@ -354,8 +365,14 @@ struct WelcomeView: View {
                     .welcomePrimary()
             }
         default:
-            Button("Done") { Welcome.finish() }
-                .welcomePrimary()
+            // Until the first pinch, the way out is a quiet Skip: the step's real button is the shortcut.
+            if model.pinched == nil {
+                Button("Skip") { Welcome.finish() }
+                    .controlSize(.large)
+            } else {
+                Button("Done") { Welcome.finish() }
+                    .welcomePrimary()
+            }
         }
     }
 }
@@ -1286,7 +1303,7 @@ private struct TryItStep: View {
 
     var body: some View {
         StepLayout(title: done ? "Nice one!" : "Your turn to pinch!", subtitle: subtitle, stageHeight: 196) {
-            TryScene()
+            TryScene(demo: !model.pressedShortcut && !done && model.canSee)
         } controls: {
             if done {
                 HStack(spacing: 10) {
@@ -1302,8 +1319,16 @@ private struct TryItStep: View {
                         ShortcutRecorder(compact: true) { withAnimation(.snappy) { changing = false } }
                             .frame(height: 44)
                     } else {
-                        HStack(spacing: 7) {
-                            ForEach(Array(keycaps.enumerated()), id: \.offset) { _, key in Keycap(key) }
+                        // The keys press down as they're held (wherever the person is typing), and all light up
+                        // when the shortcut goes off.
+                        TimelineView(.animation(minimumInterval: 1 / 30)) { context in
+                            let held = NSEvent.modifierFlags
+                            let fired = model.shortcutAt.map { context.date.timeIntervalSince($0) < 0.45 } ?? false
+                            HStack(spacing: 7) {
+                                ForEach(Array(keycaps.enumerated()), id: \.offset) { _, key in
+                                    Keycap(key.label, pressed: fired || key.modifier.map { held.contains($0) } == true, lit: fired)
+                                }
+                            }
                         }
                         .frame(height: 44)
                         .accessibilityElement()
@@ -1330,15 +1355,15 @@ private struct TryItStep: View {
         }
     }
 
-    /// "⇧⌘2" as separate keys: each modifier, then the key.
-    private var keycaps: [String] {
+    /// "⇧⌘2" as separate keys: each modifier (with the flag that holds it down), then the key.
+    private var keycaps: [(label: String, modifier: NSEvent.ModifierFlags?)] {
         let s = shortcut.current
-        var keys: [String] = []
-        if s.flags.contains(.control) { keys.append("⌃") }
-        if s.flags.contains(.option) { keys.append("⌥") }
-        if s.flags.contains(.shift) { keys.append("⇧") }
-        if s.flags.contains(.command) { keys.append("⌘") }
-        return keys + [s.keyName]
+        var keys: [(String, NSEvent.ModifierFlags?)] = []
+        if s.flags.contains(.control) { keys.append(("⌃", .control)) }
+        if s.flags.contains(.option) { keys.append(("⌥", .option)) }
+        if s.flags.contains(.shift) { keys.append(("⇧", .shift)) }
+        if s.flags.contains(.command) { keys.append(("⌘", .command)) }
+        return keys.map { (label: $0.0, modifier: $0.1) } + [(label: s.keyName, modifier: nil)]
     }
 
     private struct Trick: View {
@@ -1378,7 +1403,15 @@ private struct TryItStep: View {
 /// A key on a keyboard: a flat white cap with a crisp edge.
 private struct Keycap: View {
     let label: String
-    init(_ label: String) { self.label = label }
+    /// Held down: sunk a point, with a coral edge.
+    var pressed = false
+    /// The shortcut went off: filled coral.
+    var lit = false
+    init(_ label: String, pressed: Bool = false, lit: Bool = false) {
+        self.label = label
+        self.pressed = pressed
+        self.lit = lit
+    }
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -1386,17 +1419,27 @@ private struct Keycap: View {
         let dark = colorScheme == .dark
         Text(label)
             .font(.system(size: 19, weight: .medium))
-            .foregroundStyle(.primary.opacity(0.85))
+            .foregroundStyle(lit ? AnyShapeStyle(Color.white) : AnyShapeStyle(.primary.opacity(0.85)))
             .frame(minWidth: 44, minHeight: 40)
             .padding(.horizontal, label.count > 1 ? 10 : 0)
-            .background(shape.fill(dark ? Color(white: 0.27) : .white))
-            .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.25 : 0.12), lineWidth: 0.75))
-            .shadow(color: .black.opacity(dark ? 0.4 : 0.045), radius: 1.5, y: 0.5)
+            .background(shape.fill(lit ? coral : dark ? Color(white: pressed ? 0.23 : 0.27) : Color(white: pressed ? 0.97 : 1)))
+            .overlay(shape.strokeBorder(pressed ? coral.opacity(lit ? 0 : 0.9) : Color.primary.opacity(dark ? 0.25 : 0.12),
+                                        lineWidth: pressed ? 1.5 : 0.75))
+            .shadow(color: .black.opacity(pressed ? 0 : dark ? 0.4 : 0.045), radius: 1.5, y: 0.5)
+            .offset(y: pressed ? 1 : 0)
+            .animation(.easeOut(duration: 0.08), value: pressed)
+            .animation(.easeOut(duration: 0.15), value: lit)
     }
 }
 
 /// Four things to pinch, each a kind of catch: a date, a colour, a table and a link.
 private struct TryScene: View {
+    /// Show how: a ghost Crabby drags a box over the first card, now and then, until the shortcut is pressed.
+    var demo = false
+    /// For the film: draw this moment of the demo instead of following the clock.
+    var filmTime: Double? = nil
+    @State private var since = Date.now
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             Grid(horizontalSpacing: 12, verticalSpacing: 10) {
@@ -1435,8 +1478,51 @@ private struct TryScene: View {
             }
             .offset(x: (stageSize.width - 2 * 192 - 12) / 2, y: 17)
 
+            if demo {
+                if let filmTime {
+                    DragDemo(t: filmTime)
+                } else {
+                    TimelineView(.animation(minimumInterval: 1 / 60, paused: CrabCursor.reduceMotion)) { context in
+                        // Reduce Motion: the box stays drawn, Crabby at its corner.
+                        DragDemo(t: CrabCursor.reduceMotion ? 1.9 : context.date.timeIntervalSince(since))
+                    }
+                    .transition(.opacity)
+                }
+            }
         }
         .frame(width: stageSize.width, height: 196, alignment: .topLeading)
+    }
+
+    /// The move, shown: Crabby comes in at the top left of the first card's text, drags a box down over it
+    /// (the same soft grey box a real pinch draws), holds it a moment, then fades, and after a pause does it again.
+    private struct DragDemo: View {
+        let t: Double
+
+        static let cycle = 4.2
+        private let start = CGPoint(x: 45, y: 24)
+        private let end = CGPoint(x: 223, y: 84)
+
+        var body: some View {
+            let c = t.truncatingRemainder(dividingBy: Self.cycle)
+            // 0–0.35 Crabby fades in, 0.35–0.6 claw closes, 0.6–1.6 drag, 1.6–2.3 hold, 2.3–2.7 fade, then rest.
+            let opacity = c < 0.35 ? c / 0.35 : c < 2.3 ? 1 : max(0, 1 - (c - 2.3) / 0.4)
+            let p = min(1, max(0, (c - 0.6) / 1.0))
+            let eased = p * p * (3 - 2 * p)
+            let corner = CGPoint(x: start.x + (end.x - start.x) * eased, y: start.y + (end.y - start.y) * eased)
+            let box = CGRect(x: start.x, y: start.y, width: corner.x - start.x, height: corner.y - start.y)
+            ZStack(alignment: .topLeading) {
+                if box.width > 0.5 {
+                    Rectangle().fill(Color(white: 0.55, opacity: 0.32))
+                        .overlay(Rectangle().strokeBorder(Color.white.opacity(0.75), lineWidth: 1))
+                        .frame(width: box.width, height: box.height)
+                        .offset(x: box.minX, y: box.minY)
+                }
+                CursorCrab(pose: CrabCursor.Pose(clawOpen: c < 0.35 || c > 1.9, eyes: .look(dx: 1, dy: 1)), tip: corner, scale: 1)
+            }
+            .opacity(opacity)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     private struct Card<Content: View>: View {
@@ -1571,6 +1657,26 @@ private struct Confetti: View {
     for i in 0..<Int(length * fps) {
         let t = Double(i) / fps - lead
         let view = Stage { PermissionScene(isOn: t >= 0, filmTime: max(t, 0) + (t < 0 ? 1.2 + t : 0)) }
+            .padding(20)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let dest = CGImageDestinationCreateWithURL(url.appendingPathComponent(String(format: "f%04d.png", i)) as CFURL,
+                                                         "public.png" as CFString, 1, nil) else { continue }
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+    }
+}
+
+/// For checking the try-it demo: Copycrab --render-trydemo DIR writes two rounds of it as 2x PNG frames at 60 fps.
+@MainActor func renderTryDemoFilm(to dir: String) {
+    let url = URL(fileURLWithPath: dir, isDirectory: true)
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    let fps = 60.0
+    for i in 0..<Int(2 * 4.2 * fps) {
+        let view = Stage(height: 196) { TryScene(demo: true, filmTime: Double(i) / fps) }
             .padding(20)
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.colorScheme, .light)

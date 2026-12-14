@@ -14,6 +14,7 @@ final class CaptureCoordinator {
 
     func start() {
         guard overlays.isEmpty else { return }
+        Welcome.noticeShortcut()
 
         // macOS asks once for Screen Recording permission. After that, only the notice's button gets you there.
         guard ScreenAccess.granted else {
