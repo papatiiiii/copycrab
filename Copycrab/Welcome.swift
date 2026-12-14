@@ -587,8 +587,8 @@ private struct Example {
 
 private enum Reaction { case proud, dance, whoa, nod, read }
 
-/// The welcome film: Crabby says hi, then pinches a photo, a table, a ticket, a business card, a QR code
-/// and some code in turn, each with the notice it really gets. On a loop.
+/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, the words in a
+/// photo, a date on a poster, some code, a QR code and, last, a table, each with the notice it really gets. On a loop.
 private struct IntroScene: View {
     @State private var appeared = Date.now
     private let hello = 1.8
@@ -611,18 +611,18 @@ private struct IntroScene: View {
 
     private var examples: [Example] {
         [
-            Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
-                    message: "Pinched a table", tip: "3 × 4", action: "As text", reaction: .proud),
-            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
-                    message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
-            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 15, y: 94), to: CGPoint(x: 137, y: 112),
-                    message: "Pinched an email address", tip: "cora@example.com", action: "Email", reaction: .whoa),
-            Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
-                    message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
-            Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
-                    message: "Pinched a snippet", tip: "4 lines of Swift", reaction: .nod),
+            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 158, y: 112),
+                    message: "Pinched a link", tip: "example.com", action: "Open", reaction: .whoa),
             Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 103, y: 38), to: CGPoint(x: 27, y: 97),
                     message: "Nabbed 6 words", reaction: .read),
+            Example(object: AnyView(Poster()), origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
+                    message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
+            Example(object: AnyView(CodeEditor()), origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
+                    message: "Pinched a snippet", tip: "4 lines of Swift", reaction: .nod),
+            Example(object: AnyView(TidePoster()), origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
+                    message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
+            Example(object: AnyView(Sheet()), origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
+                    message: "Pinched a table", tip: "3 × 4", action: "As text", reaction: .proud),
         ]
     }
 
@@ -903,7 +903,7 @@ private struct Ticket: View {
     }
 }
 
-/// A video call with a shared slide: the email is in a picture of a screen, so normal copy can't reach it.
+/// A video call where someone shares their screen: the link is in a picture of a slide, so normal copy can't reach it.
 private struct VideoCall: View {
     static let size = CGSize(width: 270, height: 126)
 
@@ -914,7 +914,7 @@ private struct VideoCall: View {
                     ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
                     Spacer()
                 }
-                Text("All hands (and claws)").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+                Text("Cora is presenting").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
             }
             .padding(.horizontal, 10)
             .frame(height: 22)
@@ -922,8 +922,8 @@ private struct VideoCall: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Don’t be shellfish.").font(.system(size: 14, weight: .bold)).foregroundStyle(.black.opacity(0.88))
                     Spacer(minLength: 0)
-                    Text("Questions, ideas, gossip:").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
-                    Text(verbatim: "cora@example.com").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                    Text("Slides and notes:").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
+                    Text(verbatim: "example.com/all-hands").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
