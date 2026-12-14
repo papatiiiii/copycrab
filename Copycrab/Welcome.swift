@@ -1293,6 +1293,8 @@ private struct TryItStep: View {
     @ObservedObject private var shortcut = ShortcutStore.shared
     @State private var changing = false
     @State private var since = Date.now
+    /// Looks for the shortcut's keys held by the person: the demo waits while they are (they're on it).
+    private let heldCheck = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     private var done: Bool { model.pinched != nil }
     /// The "here's how" rounds: until the shortcut's been pressed (and only when a pinch can work).
@@ -1305,6 +1307,14 @@ private struct TryItStep: View {
     }
 
     var body: some View {
+        content
+            .onReceive(heldCheck) { _ in
+                let modifiers: NSEvent.ModifierFlags = [.shift, .command, .option, .control]
+                if showingHow && !NSEvent.modifierFlags.intersection(modifiers).isEmpty { since = .now }
+            }
+    }
+
+    private var content: some View {
         StepLayout(title: done ? "Nice one!" : "Your turn to pinch!", subtitle: subtitle, stageHeight: 196) {
             TryScene(demo: showingHow, since: since)
         } controls: {
@@ -1454,16 +1464,23 @@ private struct Keycap: View {
 
 /// Four things to pinch, each a kind of catch: a date, a colour, a table and a link.
 /// The try-it step's "here's how", in rounds: the shortcut's keys press down one after another as if played,
-/// then a ghost Crabby drags a box over the first card. The first round starts a moment after the step shows.
+/// then a ghost Crabby drags a box over the first card. The first round starts a moment after the step shows;
+/// three rounds come close together, then they space out, a reminder rather than a nag. Holding the shortcut's
+/// keys yourself holds it off: the rounds start again from the beginning a moment after you let go.
 private enum TryDemo {
     static let delay = 2.0
     /// The keys take this long; Crabby pops in the moment they come up, as the real shortcut brings it.
     static let keys = 0.9
     static let cycle = 5.6
+    private static let quickRounds = 3.0
+    private static let slowCycle = 11.0
 
     /// Seconds into the current round, or nil before the first.
     static func round(_ elapsed: Double) -> Double? {
-        elapsed < delay ? nil : (elapsed - delay).truncatingRemainder(dividingBy: cycle)
+        guard elapsed >= delay else { return nil }
+        let t = elapsed - delay
+        let quick = quickRounds * cycle
+        return t < quick ? t.truncatingRemainder(dividingBy: cycle) : (t - quick).truncatingRemainder(dividingBy: slowCycle)
     }
 
     /// Whether key `index` of `count` is down: the modifiers go down one by one and stay down while the last key
