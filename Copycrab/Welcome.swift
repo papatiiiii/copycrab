@@ -1410,7 +1410,7 @@ private struct TryItStep: View {
 /// A key on a keyboard: a flat white cap with a crisp edge.
 private struct Keycap: View {
     let label: String
-    /// Held down, like a real key under a finger: sunk a point, its shadow gone, the face a touch darker.
+    /// Held down, like a real key under a finger: the top sinks onto its base and darkens a touch.
     var pressed = false
     init(_ label: String, pressed: Bool = false) {
         self.label = label
@@ -1418,19 +1418,35 @@ private struct Keycap: View {
     }
     @Environment(\.colorScheme) private var colorScheme
 
+    /// How far the top stands above its base, and how far it goes down when pressed.
+    private let depth: CGFloat = 4
+    private let travel: CGFloat = 3
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         let dark = colorScheme == .dark
-        Text(label)
+        // The top: a face lit from above, a hairline edge, the label.
+        let top = Text(label)
             .font(.system(size: 19, weight: .medium))
             .foregroundStyle(.primary.opacity(0.85))
-            .frame(minWidth: 44, minHeight: 40)
+            .frame(minWidth: 44, minHeight: 38)
             .padding(.horizontal, label.count > 1 ? 10 : 0)
-            .background(shape.fill(dark ? Color(white: pressed ? 0.22 : 0.27) : Color(white: pressed ? 0.93 : 1)))
-            .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.25 : 0.12), lineWidth: 0.75))
-            .shadow(color: .black.opacity(pressed ? 0 : dark ? 0.4 : 0.045), radius: 1.5, y: 0.5)
-            .offset(y: pressed ? 1 : 0)
-            .animation(.easeOut(duration: 0.08), value: pressed)
+            .background(shape.fill(LinearGradient(colors: dark
+                    ? [Color(white: pressed ? 0.27 : 0.31), Color(white: pressed ? 0.24 : 0.27)]
+                    : [Color(white: pressed ? 0.95 : 1), Color(white: pressed ? 0.92 : 0.965)],
+                startPoint: .top, endPoint: .bottom)))
+            .overlay(shape.strokeBorder(Color.primary.opacity(dark ? 0.22 : 0.1), lineWidth: 0.75))
+        top
+            .offset(y: pressed ? travel : 0)
+            // The base: the key's side, showing below the top until it's pressed down onto it.
+            .background(alignment: .top) {
+                shape.fill(dark ? Color(white: 0.15) : Color(white: 0.8))
+                    .overlay(shape.strokeBorder(Color.black.opacity(dark ? 0.35 : 0.08), lineWidth: 0.75))
+                    .offset(y: depth)
+                    .shadow(color: .black.opacity(dark ? 0.45 : 0.1), radius: 2, y: depth + 1)
+            }
+            .padding(.bottom, depth)
+            .animation(.easeOut(duration: 0.07), value: pressed)
     }
 }
 
