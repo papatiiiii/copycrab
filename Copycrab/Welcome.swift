@@ -611,7 +611,7 @@ private struct IntroScene: View {
 
     private var examples: [Example] {
         [
-            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 158, y: 112),
+            Example(object: AnyView(VideoCall()), origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 136, y: 112),
                     message: "Pinched a link", tip: "example.com", action: "Open", reaction: .whoa),
             Example(object: AnyView(Polaroid()), origin: Self.at(Polaroid.size), from: CGPoint(x: 103, y: 38), to: CGPoint(x: 27, y: 97),
                     message: "Nabbed 6 words", reaction: .read),
@@ -923,7 +923,7 @@ private struct VideoCall: View {
                     Text("Don’t be shellfish.").font(.system(size: 14, weight: .bold)).foregroundStyle(.black.opacity(0.88))
                     Spacer(minLength: 0)
                     Text("Slides and notes:").font(.system(size: 9.5)).foregroundStyle(.black.opacity(0.45))
-                    Text(verbatim: "example.com/all-hands").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                    Text(verbatim: "example.com/share").font(.system(size: 12, weight: .medium)).foregroundStyle(.black.opacity(0.85))
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
