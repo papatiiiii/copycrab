@@ -617,9 +617,10 @@ private struct IntroScene: View {
             Example(object: { _ in AnyView(VideoCall()) }, origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 136, y: 112),
                     message: "Pinched a link", tip: "example.com", action: "Open", reaction: .whoa),
             Example(object: { AnyView(BeachVideo(time: $0)) }, origin: Self.at(BeachVideo.size),
-                    // Top-left to bottom-right, so Crabby ends up on the sea, clear of the tag and the progress bar.
-                    from: CGPoint(x: BeachVideo.tagBox.minX, y: BeachVideo.tagBox.minY),
-                    to: CGPoint(x: BeachVideo.tagBox.maxX, y: BeachVideo.tagBox.maxY),
+                    // Bottom-left to top-right: Crabby ends at the title's top-right corner and hangs off the window's
+                    // edge, clear of the title and the progress bar.
+                    from: CGPoint(x: BeachVideo.tagBox.minX, y: BeachVideo.tagBox.maxY),
+                    to: CGPoint(x: BeachVideo.tagBox.maxX, y: BeachVideo.tagBox.minY),
                     message: "Caught a place", tip: BeachVideo.place, action: "Open in Maps", reaction: .read),
             Example(object: { _ in AnyView(Poster()) }, origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
                     message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
@@ -776,16 +777,28 @@ private struct BeachVideo: View {
     private static let clipNudge: CGFloat = 6
 
     static let place = "Duinbergen, Belgium"
-    private static let tagFont = NSFont.systemFont(ofSize: 11, weight: .semibold)
-    private static let pinWidth: CGFloat = 8, pinGap: CGFloat = 3, tagPad = CGSize(width: 7, height: 3)
-    private static let placeText: CGSize = {
-        let s = (place as NSString).size(withAttributes: [.font: tagFont])
-        return CGSize(width: ceil(s.width), height: ceil(s.height))
+    /// The location, stacked the way a travel vlog titles a spot: a pin, the town big, the country small under it.
+    static let pin = "📍", town = "Duinbergen", country = "Belgium"
+    static let pinFont = NSFont.systemFont(ofSize: 13)
+    static let townFont = NSFont.systemFont(ofSize: 14, weight: .bold)
+    static let countryFont = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+    static let countryTracking: CGFloat = 0.8
+    private static func measure(_ s: String, _ font: NSFont, kern: CGFloat = 0) -> CGSize {
+        let size = (s as NSString).size(withAttributes: [.font: font, .kern: kern])
+        return CGSize(width: ceil(size.width), height: ceil(size.height))
+    }
+    private static let pinSize = measure(pin, pinFont), townSize = measure(town, townFont)
+    private static let countrySize = measure(country, countryFont, kern: countryTracking)
+    /// The pin sits a little tucked into the town's line, the country close under it.
+    private static let pinTuck: CGFloat = 2, countryTuck: CGFloat = 3
+    /// The whole title, in window points: bottom-right of the picture, right edge in line with the progress bar's
+    /// end, its foot well clear of the bar.
+    static let tagContent: CGRect = {
+        let width = max(pinSize.width, townSize.width, countrySize.width)
+        let height = pinSize.height - pinTuck + townSize.height - countryTuck + countrySize.height
+        return CGRect(x: size.width - 12 - width, y: size.height - 25 - height, width: width, height: height)
     }()
-    /// The pin and the place name, in window points: top-left of the picture.
-    private static let tagContent = CGRect(x: 8 + tagPad.width, y: titleBar + 8 + tagPad.height,
-                                           width: pinWidth + pinGap + placeText.width, height: placeText.height)
-    /// Crabby's box hugs the tag's pin and text, 3 pt all round.
+    /// Crabby's box hugs the whole title, pin included, 3 pt all round.
     static let tagBox = tagContent.insetBy(dx: -3, dy: -3)
 
     /// Seconds into the clip.
@@ -828,20 +841,23 @@ private struct BeachVideo: View {
         .objectShadow()
     }
 
-    /// The location sticker: a pin and the place, white on a dark see-through pill.
+    /// The travel title: the real pin emoji, the town, the country, no pill, just a soft shadow to lift it off the foam.
     private var tag: some View {
-        HStack(spacing: Self.pinGap) {
-            Image(systemName: "mappin")
-                .font(.system(size: 9, weight: .bold))
-                .frame(width: Self.pinWidth)
-            Text(verbatim: Self.place).font(Font(Self.tagFont)).fixedSize()
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: Self.pin).font(Font(Self.pinFont))
+                .frame(height: Self.pinSize.height - Self.pinTuck, alignment: .top)
+            Text(verbatim: Self.town).font(Font(Self.townFont))
+                .frame(height: Self.townSize.height - Self.countryTuck, alignment: .top)
+            Text(verbatim: Self.country).font(Font(Self.countryFont)).tracking(Self.countryTracking)
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(height: Self.countrySize.height, alignment: .top)
         }
+        .fixedSize()
         .foregroundStyle(.white)
-        .frame(width: Self.tagContent.width, height: Self.tagContent.height)
-        .padding(.horizontal, Self.tagPad.width)
-        .padding(.vertical, Self.tagPad.height)
-        .background(Capsule().fill(.black.opacity(0.45)))
-        .offset(x: Self.tagContent.minX - Self.tagPad.width, y: Self.tagContent.minY - Self.tagPad.height)
+        .shadow(color: .black.opacity(0.55), radius: 1.5, y: 0.5)
+        .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
+        .frame(width: Self.tagContent.width, height: Self.tagContent.height, alignment: .topLeading)
+        .offset(x: Self.tagContent.minX, y: Self.tagContent.minY)
     }
 
     /// A pause button and the progress bar, moving with the clip.
@@ -1909,4 +1925,51 @@ private extension IntroScene {
     var filmLength: Double { hello + each * Double(examples.count) }
     var helloLength: Double { hello }
     func filmFrame(at t: Double) -> some View { frame(at: t) }
+}
+
+/// For checking the place catch against the film: the beach picture with its travel title drawn on it, the way
+/// the screen shows it, as a picture at `scale` (1 or 2). `tight` crops to Crabby's box around the title,
+/// otherwise the whole picture. Used by `--pin-ocr-test`.
+func beachTitleImage(scale: CGFloat, tight: Bool) async -> CGImage? {
+    await BeachVideo.titleImage(scale: scale, tight: tight)
+}
+
+extension BeachVideo {
+    static func titleImage(scale: CGFloat, tight: Bool) async -> CGImage? {
+        guard let url = Bundle.main.url(forResource: "welcome-beach", withExtension: "mp4") else { return nil }
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.maximumSize = CGSize(width: video.width * 2, height: video.width * 2 * 9 / 16)
+        guard let (still, _) = try? await generator.image(at: CMTime(value: 75, timescale: 30)) else { return nil }
+        // Window points; the picture starts below the title bar.
+        let area = tight ? tagBox : CGRect(x: 0, y: titleBar, width: video.width, height: video.height)
+        let pixels = CGSize(width: (area.width * scale).rounded(), height: (area.height * scale).rounded())
+        guard let ctx = CGContext(data: nil, width: Int(pixels.width), height: Int(pixels.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        // Flipped, in window points, so it can be laid out exactly like the view.
+        ctx.translateBy(x: 0, y: pixels.height)
+        ctx.scaleBy(x: scale, y: -scale)
+        ctx.translateBy(x: -area.minX, y: -area.minY)
+        let ns = NSGraphicsContext(cgContext: ctx, flipped: true)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ns
+        let clipTop = titleBar + (video.height - clipHeight) / 2 + clipNudge
+        NSImage(cgImage: still, size: .zero).draw(in: CGRect(x: 0, y: clipTop, width: video.width, height: clipHeight),
+                                                  from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
+        let shadow = NSShadow()
+        shadow.shadowColor = .black.withAlphaComponent(0.55)
+        shadow.shadowBlurRadius = 3
+        shadow.shadowOffset = CGSize(width: 0, height: -0.5)
+        var y = tagContent.minY
+        for (text, font, kern, alpha, height) in [(pin, pinFont, 0.0, 1.0, pinSize.height - pinTuck),
+                                                  (town, townFont, 0.0, 1.0, townSize.height - countryTuck),
+                                                  (country, countryFont, countryTracking, 0.85, countrySize.height)] {
+            (text as NSString).draw(at: CGPoint(x: tagContent.minX, y: y),
+                                    withAttributes: [.font: font, .kern: kern, .shadow: shadow,
+                                                     .foregroundColor: NSColor.white.withAlphaComponent(alpha)])
+            y += height
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        return ctx.makeImage()
+    }
 }
