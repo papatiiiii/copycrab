@@ -4,7 +4,7 @@
 
 Grab the text you can't select from videos, PDFs, slides, screenshots, Zoom calls and photos. Press **⇧⌘2**, drag over it, and it's on your clipboard, with tables, lists and code keeping their shape. It's as quick as a screenshot, and it never goes online.
 
-<p align="center"><img src="screenshots/demo.gif" width="472" alt="Crabby pinching a table, a date, an email address, a QR code, some code and a photo, each with the notice it gets"></p>
+<p align="center"><img src="screenshots/demo.gif" width="472" alt="Crabby pinching a link off a shared screen, a date off a poster, a song from a live stream, a QR code, some code and a table, each with the notice it gets"></p>
 
 ## What Crabby can pinch
 
@@ -13,7 +13,7 @@ Grab the text you can't select from videos, PDFs, slides, screenshots, Zoom call
 - **Lists** keep their bullets and numbering.
 - **Code** keeps its exact indentation, nothing "corrected".
 - **QR codes** turn into the link or text inside.
-- **Links, dates, addresses, emails, phone numbers and colours** come with a one-click action, like Open, Add to Calendar or Show in Maps.
+- **Links, dates, addresses, places, emails, phone numbers and colours** come with a one-click action, like Open, Add to Calendar or Open in Maps.
 - **Columns of numbers**: pinch a list of prices or scores, and Crabby shows you the total.
 
 ## Tricks
