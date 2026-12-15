@@ -667,14 +667,13 @@ private struct IntroScene: View {
             }
             .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
         }
-        let t = elapsed - hello
-        let index = Int(t / each) % examples.count
-        let local = t.truncatingRemainder(dividingBy: each)
+        let (lap, local) = Self.phase(elapsed - hello, each: each)
+        let index = lap % examples.count
         let example = examples[index]
         let before = examples[(index + examples.count - 1) % examples.count]
-        let previousEnd = t < each ? greeting : point(before.to, in: before)
+        let first = lap == 0
+        let previousEnd = first ? greeting : point(before.to, in: before)
 
-        let first = t < each
         let arrived = first ? Self.arrival(local) : ease(local / 0.3)
         let shown = arrived * (1 - ease((local - 3.05) / 0.35))
         // From the hello, Crabby glides straight to the first corner, shrinking to cursor size on the way.
@@ -716,9 +715,42 @@ private struct IntroScene: View {
                 .offset(y: 168 + (1 - notice) * 8)
                 .opacity(notice)
 
-            CursorCrab(pose: pose, tip: tip, scale: first && local < 0.7 ? 1.7 - 0.35 * approach : 1.35)
+            CursorCrab(pose: pose, tip: tip, scale: Self.crabScale(first: first, local: local, approach: approach))
         }
         .frame(width: stageSize.width, height: stageSize.height, alignment: .topLeading))
+    }
+
+    /// Which example of which lap `t` seconds after the hello falls in, and how far into it. The lap and the time
+    /// into it come from one division, so they always agree: taking them separately (`Int(t / each)` and
+    /// `t.truncatingRemainder(dividingBy: each)`) could, a hair before a boundary, round the lap up to the next
+    /// example while the remainder still said "the very end", and for that one frame Crabby stood on the next
+    /// example's last corner (12.0 s, stream to QR code, and 22.2 s, table back to the call).
+    static func phase(_ t: Double, each: Double) -> (lap: Int, local: Double) {
+        var lap = Int((max(t, 0) / each).rounded(.down))
+        var local = max(t, 0) - Double(lap) * each
+        if local < 0 { lap -= 1; local += each } else if local >= each { lap += 1; local -= each }
+        return (max(lap, 0), min(max(local, 0), each))
+    }
+
+    private static func crabScale(first: Bool, local: Double, approach: Double) -> CGFloat {
+        first && local < 0.7 ? 1.7 - 0.35 * approach : 1.35
+    }
+
+    /// Where Crabby's claw tip is, and how big he's drawn, at `elapsed` into the film: the same sums `frame` uses,
+    /// for `--film-handoff-test`. (A dance or a lean only changes his picture, and is over by 2.8 s, before any hand-off.)
+    func crabTip(at elapsed: Double) -> (tip: CGPoint, scale: CGFloat) {
+        let greeting = CGPoint(x: 214, y: 86)
+        if elapsed < hello { return (greeting, 1.7) }
+        let examples = examples
+        let (lap, local) = Self.phase(elapsed - hello, each: each)
+        let index = lap % examples.count
+        let example = examples[index], before = examples[(index + examples.count - 1) % examples.count]
+        let first = lap == 0
+        let previousEnd = first ? greeting : point(before.to, in: before)
+        let approach = first ? ease(local / 0.7) : ease((local - 0.1) / 0.5)
+        let start = point(example.from, in: example), end = point(example.to, in: example)
+        let tip = local < 0.7 ? lerp(previousEnd, start, approach) : lerp(start, end, ease((local - 0.7) / 0.8))
+        return (tip, Self.crabScale(first: first, local: local, approach: approach))
     }
 
     /// Each catch gets its own little response: proud of a table, a dance for a party, a "whoa" at a link,
@@ -1965,7 +1997,62 @@ private struct Confetti: View {
     print("rendered \(count) frames, \(length) s")
 }
 
+/// `Copycrab --film-handoff-test`: at every hand-off in the welcome film (the hello to the first catch, each catch to the
+/// next, the table back round to the call, and the README GIF's last frame back to its first) Crabby's claw tip and size
+/// on the frame before must match the frame after, within 0.5 pt. Also walks every frame of three laps at 30 and 60 fps
+/// and reports the biggest step he takes between two frames. Prints each, then quits (exit 1 if any fail).
+@MainActor func filmHandoffTest() -> Never {
+    let scene = IntroScene()
+    let hello = scene.helloLength, each = scene.eachLength, count = scene.exampleCount
+    var failed = 0
+    func check(_ name: String, _ a: Double, _ b: Double) {
+        let x = scene.crabTip(at: a), y = scene.crabTip(at: b)
+        let d = hypot(x.tip.x - y.tip.x, x.tip.y - y.tip.y), ds = abs(x.scale - y.scale)
+        let ok = d <= 0.5 && ds <= 0.01
+        if !ok { failed += 1 }
+        print("\(ok ? "ok  " : "FAIL") \(name.padding(toLength: 34, withPad: " ", startingAt: 0)) " +
+              String(format: "(%.1f, %.1f) ×%.2f → (%.1f, %.1f) ×%.2f  off by %.2f pt", x.tip.x, x.tip.y, x.scale, y.tip.x, y.tip.y, y.scale, d))
+    }
+    let names = scene.exampleNames
+    for fps in [30.0, 60.0] {
+        print("— \(Int(fps)) fps, the frames either side of each hand-off —")
+        let frame = { (t: Double) in (t * fps).rounded(.down) }
+        // The last frame before the boundary and the first one on or after it, as the film's own frame times give them.
+        func around(_ boundary: Double) -> (Double, Double) {
+            var n = frame(boundary)
+            if n / fps >= boundary { n -= 1 }
+            return (n / fps, (n + 1) / fps)
+        }
+        let (a, b) = around(hello)
+        check("hello → \(names[0])", a, b)
+        for lap in 0..<2 {
+            for i in 0..<count {
+                let boundary = hello + Double(lap * count + i + 1) * each
+                let (a, b) = around(boundary)
+                check("lap \(lap + 1): \(names[i]) → \(names[(i + 1) % count])", a, b)
+            }
+        }
+        // The README GIF (--render-film DIR \(Int(fps)) --no-hello): its last frame, then round to its first.
+        let start = scene.filmLength + 0.01, frames = Int(((scene.filmLength - hello) * fps).rounded())
+        check("GIF loop: last frame → first", start + Double(frames - 1) / fps, start)
+        var biggest = 0.0, at = 0.0
+        var last = scene.crabTip(at: 0).tip
+        for n in 1..<Int((hello + 3 * Double(count) * each) * fps) {
+            let t = Double(n) / fps, tip = scene.crabTip(at: t).tip
+            let d = hypot(tip.x - last.x, tip.y - last.y)
+            if d > biggest { biggest = d; at = t }
+            last = tip
+        }
+        print(String(format: "     biggest step between two frames: %.1f pt at %.3f s", biggest, at))
+    }
+    print(failed == 0 ? "all hand-offs match" : "\(failed) hand-off(s) jump")
+    exit(failed == 0 ? 0 : 1)
+}
+
 private extension IntroScene {
+    var eachLength: Double { each }
+    var exampleCount: Int { examples.count }
+    var exampleNames: [String] { ["call", "poster", "stream", "QR", "code", "table"] }
     /// The hello plus every example once; after this the film loops back to the first example.
     var filmLength: Double { hello + each * Double(examples.count) }
     var helloLength: Double { hello }

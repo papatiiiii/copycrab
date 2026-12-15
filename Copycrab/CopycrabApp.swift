@@ -198,6 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Copycrab --smart-test prints which pinches count as a place, then quits.
         if CommandLine.arguments.contains("--smart-test") { SelfTest.smartCatches() }
+        // Copycrab --film-handoff-test checks Crabby never jumps between the welcome film's catches, then quits.
+        if CommandLine.arguments.contains("--film-handoff-test") { filmHandoffTest() }
         // Copycrab --song-ocr-test [DIR] reads the welcome film's now-playing card and prints what comes out, then quits.
         if let flag = CommandLine.arguments.firstIndex(of: "--song-ocr-test") {
             let dir = CommandLine.arguments.count > flag + 1 ? CommandLine.arguments[flag + 1] : nil
