@@ -575,8 +575,9 @@ private struct QuietLabel: LabelStyle {
 
 /// One pinch in the welcome film: the thing on screen, where Crabby drags (in stage points), and what the notice says.
 private struct Example {
-    /// The thing, at this many seconds into its turn (only the crab stream changes with time).
-    let object: (_ local: Double) -> AnyView
+    /// The thing, this many seconds after it began to fade in (only the crab stream changes with time, so it's
+    /// already moving as it appears, never a still first frame).
+    let object: (_ shownFor: Double) -> AnyView
     let origin: CGPoint
     let from: CGPoint
     let to: CGPoint
@@ -655,7 +656,7 @@ private struct IntroScene: View {
             return AnyView(ZStack(alignment: .topLeading) {
                 let settle = ease((elapsed - (hello - 0.25)) / 0.25)
                 if arriving > 0 {
-                    first.object(0)
+                    first.object(elapsed - hello + Self.arrivalLead)
                         .offset(x: first.origin.x, y: first.origin.y + (1 - arriving) * 6)
                         .opacity(arriving)
                         .scaleEffect(0.97 + 0.03 * arriving)
@@ -694,7 +695,8 @@ private struct IntroScene: View {
         if released { react(&pose, example.reaction, since: local - 1.6) }
 
         return AnyView(ZStack(alignment: .topLeading) {
-            example.object(local)
+            // The first example of the first lap starts fading in during the hello; the others at their own 0.
+            example.object(first ? local + Self.arrivalLead : local)
                 .offset(x: example.origin.x, y: example.origin.y)
                 .opacity(shown)
                 .scaleEffect(0.97 + 0.03 * shown)
@@ -743,7 +745,8 @@ private struct IntroScene: View {
     }
 
     /// How far the first object has faded in, from 0.6 s before the hello ends (t is time since it ended).
-    private static func arrival(_ t: Double) -> Double { ease((t + 0.6) / 0.9) }
+    private static func arrival(_ t: Double) -> Double { ease((t + arrivalLead) / 0.9) }
+    private static let arrivalLead = 0.6
 
     private func point(_ p: CGPoint, in example: Example) -> CGPoint {
         CGPoint(x: example.origin.x + p.x, y: example.origin.y + p.y)
@@ -771,51 +774,47 @@ private struct DanceVideo: View {
     static let titleBar: CGFloat = 22
     /// The picture, below the title bar.
     static let video = CGSize(width: size.width, height: size.height - titleBar)
-    /// The clip is 16:9, so filling the picture crops some sea and sand. Nudged up from centre so the whole crab,
-    /// raised claws to feet, sits a little higher, with less sea above it and sand below its feet for the card.
+    /// The clip is 16:9, so filling the picture crops some sea and sand. The crab is big in it and dances about, so
+    /// the picture shows the clip's lower part: the crab sits high, the tips of its highest claws can go just out of
+    /// shot (as on a real cam), and its feet always stay above the now-playing card, never on it.
     private static let clipAspect: CGFloat = 16 / 9
     private static let clipHeight = video.width / clipAspect
-    private static let clipNudge: CGFloat = -9
+    /// How far down the clip the picture starts, in points (the clip is 152 tall, the picture 104).
+    private static let clipTop: CGFloat = 45
 
-    static let song = "Sidestep Shuffle", artist = "The Pinchers", note = "♪"
+    static let song = "Sidestep Shuffle", artist = "The Pinchers"
     /// What a real pinch of the two lines gets (see `--song-ocr-test`): plain text, so the word count, with a fixed
     /// verb, and, as it's two lines, the offer to make them one.
     static let notice = "Nabbed 4 words"
     static let noticeAction: String? = "One line"
 
-    private static let songFont = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
-    private static let artistFont = NSFont.systemFont(ofSize: 9)
-    private static let noteFont = NSFont.systemFont(ofSize: 13, weight: .medium)
+    private static let songFont = NSFont.systemFont(ofSize: 9.5, weight: .semibold)
+    private static let artistFont = NSFont.systemFont(ofSize: 8.5)
     private static func measure(_ s: String, _ font: NSFont) -> CGSize {
         let size = (s as NSString).size(withAttributes: [.font: font])
         return CGSize(width: ceil(size.width), height: ceil(size.height))
     }
     private static let songSize = measure(song, songFont), artistSize = measure(artist, artistFont)
-    private static let noteSize = measure(note, noteFont)
-    /// Between the note and the two lines, and between the lines.
-    private static let noteGap: CGFloat = 6, lineGap: CGFloat = -1
-    /// The card's padding round its content, and its inset from the picture's bottom-right corner.
-    private static let padX: CGFloat = 8, padY: CGFloat = 5, inset: CGFloat = 8
+    private static let lineGap: CGFloat = -1
+    /// The card's padding round its two lines, and its inset from the picture's bottom-right corner. Kept compact,
+    /// and with no ♪ in front, so it stays right of where the crab's feet go.
+    private static let padX: CGFloat = 7, padY: CGFloat = 3.5, inset: CGFloat = 6
 
-    /// What the card holds (the note and the two lines), in window points.
-    static let tagContent: CGRect = {
-        let width = noteSize.width + noteGap + max(songSize.width, artistSize.width)
+    /// The card's two lines, in window points.
+    static let tagText: CGRect = {
+        let width = max(songSize.width, artistSize.width)
         let height = songSize.height + lineGap + artistSize.height
         return CGRect(x: size.width - inset - padX - width, y: size.height - inset - padY - height, width: width, height: height)
     }()
-    /// The two lines, without the note.
-    static let tagText = CGRect(x: tagContent.maxX - max(songSize.width, artistSize.width), y: tagContent.minY,
-                                width: max(songSize.width, artistSize.width), height: tagContent.height)
-    /// Crabby's box hugs the two lines, inside the card's edge; he ends at its top-right corner. The note stays out:
-    /// at 1× the reader takes it for a bullet in front of the artist ("• The Pinchers"), at 2× it drops it. A little
-    /// more box on the right, out to the card's edge, keeps the song's last letter clear of his open claw.
+    /// Crabby's box hugs the two lines, inside the card's edge; he ends at its top-right corner. A little more box on
+    /// the right, out to the card's edge, keeps the song's last letter clear of his open claw.
     static let tagBox: CGRect = {
-        var box = tagText.insetBy(dx: -3, dy: -3)
+        var box = tagText.insetBy(dx: -3, dy: -2)
         box.size.width += padX - 3
         return box
     }()
 
-    /// Seconds into the clip.
+    /// Seconds since the stream began to fade in; the clip plays from then.
     let time: Double
     private var frames = Frames.shared
 
@@ -837,7 +836,7 @@ private struct DanceVideo: View {
                         .resizable()
                         .interpolation(.high)
                         .frame(width: Self.video.width, height: Self.clipHeight)
-                        .offset(y: Self.clipNudge)
+                        .offset(y: (Self.clipHeight - Self.video.height) / 2 - Self.clipTop)
                         .frame(width: Self.video.width, height: Self.video.height)
                 }
                 live.padding(8)
@@ -870,22 +869,18 @@ private struct DanceVideo: View {
         }
     }
 
-    /// The now-playing card: the note, then the song over its artist, on a dark see-through card.
+    /// The now-playing card: the song over its artist, on a dark see-through card.
     private var nowPlaying: some View {
-        HStack(spacing: Self.noteGap) {
-            Text(verbatim: Self.note).font(Font(Self.noteFont)).foregroundStyle(.white.opacity(0.9))
-                .frame(width: Self.noteSize.width)
-            VStack(alignment: .leading, spacing: Self.lineGap) {
-                Text(verbatim: Self.song).font(Font(Self.songFont)).foregroundStyle(.white)
-                Text(verbatim: Self.artist).font(Font(Self.artistFont)).foregroundStyle(.white.opacity(0.7))
-            }
-            .fixedSize()
+        VStack(alignment: .leading, spacing: Self.lineGap) {
+            Text(verbatim: Self.song).font(Font(Self.songFont)).foregroundStyle(.white)
+            Text(verbatim: Self.artist).font(Font(Self.artistFont)).foregroundStyle(.white.opacity(0.7))
         }
-        .frame(width: Self.tagContent.width, height: Self.tagContent.height, alignment: .leading)
+        .fixedSize()
+        .frame(width: Self.tagText.width, height: Self.tagText.height, alignment: .leading)
         .padding(.horizontal, Self.padX).padding(.vertical, Self.padY)
-        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.black.opacity(0.5)))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 0.5))
-        .offset(x: Self.tagContent.minX - Self.padX, y: Self.tagContent.minY - Self.padY)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.black.opacity(0.5)))
+        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 0.5))
+        .offset(x: Self.tagText.minX - Self.padX, y: Self.tagText.minY - Self.padY)
     }
 
     /// The clip as stills, 30 a second at 2× the view, made once when the welcome film starts and let go when
@@ -895,13 +890,16 @@ private struct DanceVideo: View {
         static let shared = Frames()
         private static let fps = 30.0
         private static let shown = 3.4
+        /// The clip's first frame is all but the same as its second, so the picture starts on the second: the crab
+        /// is mid-step from the first frame you see.
+        nonisolated private static let start = 1.0 / 24
 
         private(set) var images: [CGImage] = []
         private var loading: Task<Void, Never>?
 
         func frame(at t: Double) -> CGImage? {
             guard !images.isEmpty else { return nil }
-            return images[min(max(Int(t * Self.fps), 0), images.count - 1)]
+            return images[min(max(Int((t * Self.fps).rounded(.down)), 0), images.count - 1)]
         }
 
         func load() async {
@@ -931,7 +929,7 @@ private struct DanceVideo: View {
             var images: [CGImage] = []
             for i in 0..<count {
                 if Task.isCancelled { return [] }
-                guard let (image, _) = try? await generator.image(at: CMTime(value: CMTimeValue(i), timescale: CMTimeScale(fps))) else { break }
+                guard let (image, _) = try? await generator.image(at: CMTime(seconds: start + Double(i) / fps, preferredTimescale: 2400)) else { break }
                 images.append(image)
             }
             return images
