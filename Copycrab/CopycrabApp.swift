@@ -198,10 +198,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Copycrab --smart-test prints which pinches count as a place, then quits.
         if CommandLine.arguments.contains("--smart-test") { SelfTest.smartCatches() }
-        // Copycrab --pin-ocr-test [DIR] reads the welcome film's stacked place title and prints what comes out, then quits.
-        if let flag = CommandLine.arguments.firstIndex(of: "--pin-ocr-test") {
+        // Copycrab --song-ocr-test [DIR] reads the welcome film's now-playing card and prints what comes out, then quits.
+        if let flag = CommandLine.arguments.firstIndex(of: "--song-ocr-test") {
             let dir = CommandLine.arguments.count > flag + 1 ? CommandLine.arguments[flag + 1] : nil
-            Task { @MainActor in await SelfTest.pinOCR(saveTo: dir); exit(0) }
+            Task { @MainActor in await SelfTest.songOCR(saveTo: dir); exit(0) }
             return
         }
         if CommandLine.arguments.contains("--shortcut-test") {
@@ -297,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
         } else if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {
             Task { @MainActor in
-                await welcomeFilmReady()   // the beach video's frames, cut from the clip first
+                await welcomeFilmReady()   // the crab stream's frames, cut from the clip first
                 renderWelcomeFilm(to: args[flag + 1], fps: args.count > flag + 2 ? Double(args[flag + 2]) ?? 30 : 30,
                                   skipHello: args.contains("--no-hello"))
                 NSApp.terminate(nil)

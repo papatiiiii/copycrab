@@ -575,7 +575,7 @@ private struct QuietLabel: LabelStyle {
 
 /// One pinch in the welcome film: the thing on screen, where Crabby drags (in stage points), and what the notice says.
 private struct Example {
-    /// The thing, at this many seconds into its turn (only the beach video changes with time).
+    /// The thing, at this many seconds into its turn (only the crab stream changes with time).
     let object: (_ local: Double) -> AnyView
     let origin: CGPoint
     let from: CGPoint
@@ -589,8 +589,8 @@ private struct Example {
 
 private enum Reaction { case proud, dance, whoa, nod, read }
 
-/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, the location tag
-/// off a playing beach video, a date on a poster, some code, a QR code and, last, a table, each with the notice it
+/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, the song
+/// off a crab's live stream, a date on a poster, some code, a QR code and, last, a table, each with the notice it
 /// really gets. On a loop.
 private struct IntroScene: View {
     @State private var appeared = Date.now
@@ -616,12 +616,12 @@ private struct IntroScene: View {
         [
             Example(object: { _ in AnyView(VideoCall()) }, origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 136, y: 112),
                     message: "Pinched a link", tip: "example.com", action: "Open", reaction: .whoa),
-            Example(object: { AnyView(BeachVideo(time: $0)) }, origin: Self.at(BeachVideo.size),
-                    // Bottom-left to top-right: Crabby ends at the title's top-right corner and hangs off the window's
-                    // edge, clear of the title and the progress bar.
-                    from: CGPoint(x: BeachVideo.tagBox.minX, y: BeachVideo.tagBox.maxY),
-                    to: CGPoint(x: BeachVideo.tagBox.maxX, y: BeachVideo.tagBox.minY),
-                    message: "Caught a place", tip: BeachVideo.place, action: "Open in Maps", reaction: .read),
+            Example(object: { AnyView(DanceVideo(time: $0)) }, origin: Self.at(DanceVideo.size),
+                    // Bottom-left to top-right round the now-playing card's two lines: Crabby ends at the box's
+                    // top-right corner, clear of the text. It's plain text, so the notice counts the words.
+                    from: CGPoint(x: DanceVideo.tagBox.minX, y: DanceVideo.tagBox.maxY),
+                    to: CGPoint(x: DanceVideo.tagBox.maxX, y: DanceVideo.tagBox.minY),
+                    message: DanceVideo.notice, action: DanceVideo.noticeAction, reaction: .dance),
             Example(object: { _ in AnyView(Poster()) }, origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
                     message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
             Example(object: { _ in AnyView(CodeEditor()) }, origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
@@ -639,8 +639,8 @@ private struct IntroScene: View {
             frame(at: elapsed)
         }
         .onAppear { appeared = .now }
-        .task { await BeachVideo.Frames.shared.load() }
-        .onDisappear { BeachVideo.Frames.shared.drop() }
+        .task { await DanceVideo.Frames.shared.load() }
+        .onDisappear { DanceVideo.Frames.shared.drop() }
     }
 
     private func frame(at elapsed: Double) -> some View {
@@ -760,71 +760,58 @@ private extension View {
     }
 }
 
-/// A short video playing: waves at dusk (Thomas's own clip, filmed in Duinbergen), tagged with where it was shot
-/// the way a travel vlog does it. Crabby pinches the tag and gets Maps. It sits in a player window exactly the size
-/// of the video call's, with the same title bar; the clip fills the picture below the bar (cropped, never letterboxed).
-/// The picture is driven by the film's clock, not by a player, so the live window, a held frame and the rendered
-/// film all show the same frame: the clip is cut into stills once (see Frames) and the right one is shown.
-private struct BeachVideo: View {
+/// A live stream: a shore crab dancing on the sand (an AI-made clip of Thomas's), with the little overlays a streamer
+/// puts on, a LIVE badge with a viewer count top-left and a "now playing" card bottom-right. Crabby pinches the song.
+/// It sits in a player window exactly the size of the video call's, with the same title bar; the clip fills the
+/// picture below the bar (cropped, never letterboxed). The picture is driven by the film's clock, not by a player,
+/// so the live window, a held frame and the rendered film all show the same frame: the clip is cut into stills once
+/// (see Frames) and the right one is shown.
+private struct DanceVideo: View {
     static let size = VideoCall.size
     static let titleBar: CGFloat = 22
     /// The picture, below the title bar.
     static let video = CGSize(width: size.width, height: size.height - titleBar)
-    /// The clip is 16:9, so filling the picture crops some sky and sand. Nudged down a little from centre so the
-    /// horizon sits higher up, with sky, sea and foam all in view.
+    /// The clip is 16:9, so filling the picture crops some sea and sand. Nudged up from centre so the whole crab,
+    /// raised claws to feet, sits a little higher, with less sea above it and sand below its feet for the card.
     private static let clipAspect: CGFloat = 16 / 9
     private static let clipHeight = video.width / clipAspect
-    private static let clipNudge: CGFloat = 6
+    private static let clipNudge: CGFloat = -9
 
-    static let place = "Duinbergen, Belgium"
-    static let pin = "📍", town = "Duinbergen", country = "Belgium"
+    static let song = "Sidestep Shuffle", artist = "The Pinchers", note = "♪"
+    /// What a real pinch of the two lines gets (see `--song-ocr-test`): plain text, so the word count, with a fixed
+    /// verb, and, as it's two lines, the offer to make them one.
+    static let notice = "Nabbed 4 words"
+    static let noticeAction: String? = "One line"
 
-    private static func font(_ size: CGFloat, _ weight: NSFont.Weight = .regular, design: NSFontDescriptor.SystemDesign = .default,
-                             italic: Bool = false) -> NSFont {
-        var descriptor = NSFont.systemFont(ofSize: size, weight: weight).fontDescriptor
-        if let designed = descriptor.withDesign(design) { descriptor = designed }
-        if italic { descriptor = descriptor.withSymbolicTraits(.italic) }
-        return NSFont(descriptor: descriptor, size: size) ?? .systemFont(ofSize: size, weight: weight)
-    }
-    private static func measure(_ s: String, _ font: NSFont, kern: CGFloat = 0) -> CGSize {
-        let size = (s as NSString).size(withAttributes: [.font: font, .kern: kern])
+    private static let songFont = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
+    private static let artistFont = NSFont.systemFont(ofSize: 9)
+    private static let noteFont = NSFont.systemFont(ofSize: 13, weight: .medium)
+    private static func measure(_ s: String, _ font: NSFont) -> CGSize {
+        let size = (s as NSString).size(withAttributes: [.font: font])
         return CGSize(width: ceil(size.width), height: ceil(size.height))
     }
+    private static let songSize = measure(song, songFont), artistSize = measure(artist, artistFont)
+    private static let noteSize = measure(note, noteFont)
+    /// Between the note and the two lines, and between the lines.
+    private static let noteGap: CGFloat = 6, lineGap: CGFloat = -1
+    /// The card's padding round its content, and its inset from the picture's bottom-right corner.
+    private static let padX: CGFloat = 8, padY: CGFloat = 5, inset: CGFloat = 8
 
-    // The travel title, bottom-right over a soft shade from that corner: the town in a small New York italic, then
-    // "📍 BELGIUM" in tracked caps under it, right-aligned, inset from the picture's edge and clear of the progress bar.
-    private static let townFont = font(15, design: .serif, italic: true), townOpacity = 0.95
-    private static let subFont = font(7.5, .semibold), subKern: CGFloat = 2.5, subOpacity = 0.8
-    private static let pinFont = font(6), pinGap: CGFloat = 1, pinLift: CGFloat = 0.5
-    /// Between the town's baseline-and-descent box and the second line's box.
-    private static let middle: CGFloat = 4
-    /// Trims take off the line box above the town's capitals and below the second line's ink, so the title's frame
-    /// (and Crabby's box around it) hugs what's drawn.
-    private static let topTrim: CGFloat = 3, footTrim: CGFloat = 0.5, subFootTrim: CGFloat = 1.5
-    /// From the picture's right edge, and from the window's bottom edge to the title's foot.
-    private static let right: CGFloat = 14, bottom: CGFloat = 21
-    /// More box on the right, where Crabby's open claw ends.
-    private static let claw: CGFloat = 4
-    private static let shade = 0.36, shadeReach: CGFloat = 0.62
-
-    private static let countryCaps = country.uppercased()
-    private static let townSize = measure(town, townFont)
-    private static let pinSize = measure(pin, pinFont)
-    private static let subSize = measure(countryCaps, subFont, kern: subKern)
-    /// The second line: the pin and the country, without the tracking SwiftUI leaves after the last letter.
-    private static let line2 = CGSize(width: pinSize.width + pinGap + subSize.width - subKern, height: max(pinSize.height, subSize.height))
-
-    /// The whole title, in window points: bottom-right, inset from the picture's edge, clear above the progress bar.
+    /// What the card holds (the note and the two lines), in window points.
     static let tagContent: CGRect = {
-        let width = max(townSize.width, line2.width)
-        let height = townSize.height - topTrim - footTrim + middle + line2.height - subFootTrim
-        return CGRect(x: size.width - right - width, y: size.height - bottom - height, width: width, height: height)
+        let width = noteSize.width + noteGap + max(songSize.width, artistSize.width)
+        let height = songSize.height + lineGap + artistSize.height
+        return CGRect(x: size.width - inset - padX - width, y: size.height - inset - padY - height, width: width, height: height)
     }()
-    /// Crabby's box hugs the whole title, pin included, 3 pt all round. Crabby ends at the box's top-right corner,
-    /// and his open claw reaches back in from it: a little more on the right keeps the town's last letter clear of it.
+    /// The two lines, without the note.
+    static let tagText = CGRect(x: tagContent.maxX - max(songSize.width, artistSize.width), y: tagContent.minY,
+                                width: max(songSize.width, artistSize.width), height: tagContent.height)
+    /// Crabby's box hugs the two lines, inside the card's edge; he ends at its top-right corner. The note stays out:
+    /// at 1× the reader takes it for a bullet in front of the artist ("• The Pinchers"), at 2× it drops it. A little
+    /// more box on the right, out to the card's edge, keeps the song's last letter clear of his open claw.
     static let tagBox: CGRect = {
-        var box = tagContent.insetBy(dx: -3, dy: -3)
-        box.size.width += claw
+        var box = tagText.insetBy(dx: -3, dy: -3)
+        box.size.width += padX - 3
         return box
     }()
 
@@ -839,12 +826,12 @@ private struct BeachVideo: View {
                     ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
                     Spacer()
                 }
-                Text(verbatim: "wave-hello.mov").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+                Text(verbatim: "Crab Cam · Live").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
             }
             .padding(.horizontal, 10)
             .frame(height: Self.titleBar)
-            ZStack(alignment: .bottom) {
-                Color(red: 0.42, green: 0.47, blue: 0.52)
+            ZStack(alignment: .topLeading) {
+                Color(red: 0.62, green: 0.58, blue: 0.52)
                 if let frame = frames.frame(at: time) {
                     Image(decorative: frame, scale: 2)
                         .resizable()
@@ -853,18 +840,12 @@ private struct BeachVideo: View {
                         .offset(y: Self.clipNudge)
                         .frame(width: Self.video.width, height: Self.video.height)
                 }
-                // A soft shade from the bottom-right corner only, so the title reads and the rest stays bright.
-                EllipticalGradient(stops: [.init(color: .black.opacity(Self.shade), location: 0),
-                                           .init(color: .black.opacity(Self.shade * 0.48), location: 0.45),
-                                           .init(color: .clear, location: 1)],
-                                   center: .bottomTrailing, startRadiusFraction: 0, endRadiusFraction: Self.shadeReach)
-                    .frame(width: Self.video.width, height: Self.video.height)
-                controls
+                live.padding(8)
             }
             .frame(width: Self.video.width, height: Self.video.height)
             .clipped()
         }
-        .overlay(alignment: .topLeading) { tag }
+        .overlay(alignment: .topLeading) { nowPlaying }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(Color(white: 0.13))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -872,47 +853,39 @@ private struct BeachVideo: View {
         .objectShadow()
     }
 
-    /// The travel title, the real pin emoji in it.
-    private var tag: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            Text(verbatim: Self.town).font(Font(Self.townFont))
-                .fixedSize().frame(width: Self.townSize.width, alignment: .leading)
-                .foregroundStyle(.white.opacity(Self.townOpacity))
-                .padding(.bottom, -Self.footTrim)
-            Color.clear.frame(width: 1, height: Self.middle)
-            HStack(alignment: .firstTextBaseline, spacing: Self.pinGap) {
-                Text(verbatim: Self.pin).font(Font(Self.pinFont)).offset(y: -Self.pinLift)
-                Text(verbatim: Self.countryCaps).font(Font(Self.subFont)).tracking(Self.subKern)
-                    .fixedSize().frame(width: Self.subSize.width - Self.subKern, alignment: .leading)
-                    .foregroundStyle(.white.opacity(Self.subOpacity))
+    /// The red LIVE badge and the viewer count beside it.
+    private var live: some View {
+        HStack(spacing: 4) {
+            Text(verbatim: "LIVE").font(.system(size: 8, weight: .bold)).tracking(0.6)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 5).padding(.vertical, 2.5)
+                .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color(red: 0.89, green: 0.16, blue: 0.20)))
+            HStack(spacing: 3) {
+                Text(verbatim: "👀").font(.system(size: 7.5))
+                Text(verbatim: "1.2k").font(.system(size: 8, weight: .semibold)).monospacedDigit()
             }
-            .padding(.bottom, -Self.subFootTrim)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5).padding(.vertical, 2.5)
+            .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.black.opacity(0.45)))
         }
-        .fixedSize()
-        .padding(.top, -Self.topTrim)
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.25), radius: 1.5, y: 0.5)
-        .frame(width: Self.tagContent.width, height: Self.tagContent.height, alignment: .topTrailing)
-        .offset(x: Self.tagContent.minX, y: Self.tagContent.minY)
     }
 
-    /// A pause button and the progress bar, moving with the clip.
-    private var controls: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "pause.fill")
-                .font(.system(size: 8, weight: .bold))
-                .foregroundStyle(.white.opacity(0.9))
-            GeometryReader { bar in
-                let done = min(max(time / Frames.clipLength, 0), 1)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.3))
-                    Capsule().fill(.white).frame(width: max(3, bar.size.width * done))
-                }
+    /// The now-playing card: the note, then the song over its artist, on a dark see-through card.
+    private var nowPlaying: some View {
+        HStack(spacing: Self.noteGap) {
+            Text(verbatim: Self.note).font(Font(Self.noteFont)).foregroundStyle(.white.opacity(0.9))
+                .frame(width: Self.noteSize.width)
+            VStack(alignment: .leading, spacing: Self.lineGap) {
+                Text(verbatim: Self.song).font(Font(Self.songFont)).foregroundStyle(.white)
+                Text(verbatim: Self.artist).font(Font(Self.artistFont)).foregroundStyle(.white.opacity(0.7))
             }
-            .frame(height: 3)
+            .fixedSize()
         }
-        .padding(.horizontal, 10)
-        .padding(.bottom, 8)
+        .frame(width: Self.tagContent.width, height: Self.tagContent.height, alignment: .leading)
+        .padding(.horizontal, Self.padX).padding(.vertical, Self.padY)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.black.opacity(0.5)))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 0.5))
+        .offset(x: Self.tagContent.minX - Self.padX, y: Self.tagContent.minY - Self.padY)
     }
 
     /// The clip as stills, 30 a second at 2× the view, made once when the welcome film starts and let go when
@@ -920,7 +893,6 @@ private struct BeachVideo: View {
     @MainActor @Observable
     final class Frames {
         static let shared = Frames()
-        static let clipLength = 3.9
         private static let fps = 30.0
         private static let shown = 3.4
 
@@ -937,7 +909,7 @@ private struct BeachVideo: View {
             if let loading { return await loading.value }
             let count = Int((Self.shown * Self.fps).rounded(.up))
             // Fills the picture's width at 2×; the height past the picture is cropped when shown.
-            let size = CGSize(width: BeachVideo.video.width * 2, height: BeachVideo.video.width * 2 * 9 / 16)
+            let size = CGSize(width: DanceVideo.video.width * 2, height: DanceVideo.video.width * 2 * 9 / 16)
             let task = Task { images = await Self.cut(count, at: Self.fps, size: size) }
             loading = task
             await task.value
@@ -951,7 +923,7 @@ private struct BeachVideo: View {
         }
 
         private nonisolated static func cut(_ count: Int, at fps: Double, size: CGSize) async -> [CGImage] {
-            guard let url = Bundle.main.url(forResource: "welcome-beach", withExtension: "mp4") else { return [] }
+            guard let url = Bundle.main.url(forResource: "welcome-crab", withExtension: "mp4") else { return [] }
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
             generator.requestedTimeToleranceBefore = .zero
             generator.requestedTimeToleranceAfter = .zero
@@ -1930,8 +1902,8 @@ private struct Confetti: View {
     }
 }
 
-/// Cuts the beach video into stills before the film is rendered offline (the live film does this on appear).
-@MainActor func welcomeFilmReady() async { await BeachVideo.Frames.shared.load() }
+/// Cuts the crab stream into stills before the film is rendered offline (the live film does this on appear).
+@MainActor func welcomeFilmReady() async { await DanceVideo.Frames.shared.load() }
 
 @MainActor func renderWelcomeFilm(to dir: String, fps: Double = 30, skipHello: Bool = false) {
     let url = URL(fileURLWithPath: dir, isDirectory: true)
@@ -1963,18 +1935,18 @@ private extension IntroScene {
     func filmFrame(at t: Double) -> some View { frame(at: t) }
 }
 
-/// For checking the place catch against the film: the beach picture with its travel title drawn on it, the way
-/// the screen shows it, as a picture at `scale` (1 or 2). `tight` crops to Crabby's box around the title,
-/// otherwise the whole picture. Used by `--pin-ocr-test`.
-@MainActor func beachTitleImage(scale: CGFloat, tight: Bool) async -> CGImage? {
-    await BeachVideo.titleImage(scale: scale, tight: tight)
+/// For checking the film's notice against a real pinch: the crab stream with its now-playing card drawn on it, the
+/// way the screen shows it, as a picture at `scale` (1 or 2). `tight` crops to Crabby's box around the card's text,
+/// otherwise the whole picture. Used by `--song-ocr-test`.
+@MainActor func songTagImage(scale: CGFloat, tight: Bool) async -> CGImage? {
+    await DanceVideo.titleImage(scale: scale, tight: tight)
 }
 
-extension BeachVideo {
-    /// The picture as the screen shows it (the real view, title and all, at 2.5 s into the clip), cropped.
+extension DanceVideo {
+    /// The picture as the screen shows it (the real view, overlays and all, at 2.5 s into the clip), cropped.
     @MainActor static func titleImage(scale: CGFloat, tight: Bool) async -> CGImage? {
         await Frames.shared.load()
-        let renderer = ImageRenderer(content: BeachVideo(time: 2.5).environment(\.colorScheme, .light))
+        let renderer = ImageRenderer(content: DanceVideo(time: 2.5).environment(\.colorScheme, .light))
         renderer.scale = scale
         guard let whole = renderer.cgImage else { return nil }
         // Window points; the picture starts below the title bar.

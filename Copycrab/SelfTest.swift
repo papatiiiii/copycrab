@@ -63,15 +63,15 @@ enum SelfTest {
         }
     }
 
-    /// `Copycrab --pin-ocr-test [DIR]` draws the welcome film's beach title (📍 / Duinbergen / Belgium) over its video frame,
-    /// at 1× and 2×, cropped to Crabby's box and as the whole picture, reads each the way a pinch does, and prints what
-    /// comes out and what the place catch makes of it. With DIR it also saves the pictures there.
+    /// `Copycrab --song-ocr-test [DIR]` draws the welcome film's crab stream with its now-playing card (♪ / Sidestep Shuffle /
+    /// The Pinchers), at 1× and 2×, cropped to Crabby's box and as the whole picture, reads each the way a pinch does, and
+    /// prints what comes out, what's copied and what the notice would say. With DIR it also saves the pictures there.
     @MainActor
-    static func pinOCR(saveTo dir: String?) async {
+    static func songOCR(saveTo dir: String?) async {
         for tight in [true, false] {
             for scale in [1.0, 2.0] {
                 let name = "\(tight ? "box" : "picture")@\(Int(scale))x"
-                guard let image = await beachTitleImage(scale: scale, tight: tight) else { print("\(name): couldn't draw"); continue }
+                guard let image = await songTagImage(scale: scale, tight: tight) else { print("\(name): couldn't draw"); continue }
                 if let dir {
                     let rep = NSBitmapImageRep(cgImage: image)
                     try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
@@ -86,7 +86,9 @@ enum SelfTest {
                 let text = result.plainText(lineBreaks: .keep)
                 let smart = SmartCatch.whole(text)
                 print("  catch: \(smart.map { "\($0.message) · \($0.tip ?? "")" } ?? "plain text")")
-                print("  copies: \(SmartCatch.placeCopy(result.plainText(lineBreaks: Prefs.lineBreaks)).debugDescription)")
+                print("  copies (\(Prefs.lineBreaks)): \(SmartCatch.placeCopy(result.plainText(lineBreaks: Prefs.lineBreaks)).debugDescription)")
+                let action = CaptureCoordinator.noticeAction(for: result, copiedAs: Prefs.lineBreaks)
+                print("  notice: <verb> \(CrabStats.wordCount(result)) words · tip \(SmartCatch.total(of: text) ?? "none") · action \(action?.title ?? "none")")
             }
         }
     }
@@ -101,7 +103,7 @@ enum SelfTest {
             ("Duinbergen,\nBelgium", false), ("Duinbergen, Belgium\nKnokke-Heist, Belgium", false),
             ("we went to Duinbergen, Belgium", false), ("duinbergen, Belgium", false),
             ("Paris, Texas, USA", false), ("Thanks, Chad", false), ("Hi, Jordan", false), ("Hello, Georgia", false),
-            // Stacked like a travel title, and what Vision makes of the welcome film's one (📍 / Duinbergen / Belgium):
+            // Stacked like a travel title, and what Vision made of one (📍 / Duinbergen / Belgium), back when the welcome film had it:
             // it drops the pin, and at 1× can add a stray dash or colon to a line ("Belgium-", "Belgium:", "Duinbergen-").
             ("Duinbergen\nBelgium", true), ("📍\nDuinbergen\nBelgium", true), ("Duinbergen\nBelgium-", true),
             ("Duinbergen\nBelgium:", true), ("Duinbergen-\nBelgium", true), ("Duinbergen Belgium", true), ("📍 Duinbergen Belgium", true),
