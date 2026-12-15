@@ -198,6 +198,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Copycrab --smart-test prints which pinches count as a place, then quits.
         if CommandLine.arguments.contains("--smart-test") { SelfTest.smartCatches() }
+        // Copycrab --pin-ocr-test [DIR] reads the welcome film's stacked place title and prints what comes out, then quits.
+        if let flag = CommandLine.arguments.firstIndex(of: "--pin-ocr-test") {
+            let dir = CommandLine.arguments.count > flag + 1 ? CommandLine.arguments[flag + 1] : nil
+            Task { @MainActor in await SelfTest.pinOCR(saveTo: dir); exit(0) }
+            return
+        }
         if CommandLine.arguments.contains("--shortcut-test") {
             let cmdShift = NSEvent.ModifierFlags([.command, .shift]).rawValue
             for (name, code) in [("2", kVK_ANSI_2), ("3", kVK_ANSI_3), ("A", kVK_ANSI_A), ("F5", kVK_F5), ("Space", kVK_Space)] {

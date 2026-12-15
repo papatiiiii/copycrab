@@ -201,7 +201,11 @@ final class CaptureCoordinator {
                     return
                 }
                 step = Date.now
-                if !testing { Clipboard.write(result, lineBreaks: mode) }
+                if !testing {
+                    // A place: copied as usual, less a pin the reader turned into a stray character.
+                    let copied = result.plainText(lineBreaks: mode), place = SmartCatch.placeCopy(copied)
+                    if place != copied { Clipboard.write(place) } else { Clipboard.write(result, lineBreaks: mode) }
+                }
                 Timing.note("clipboard write", since: step)
                 // Smart catches: a snip that is a date, address, email address, phone number or colour.
                 let text = result.plainText(lineBreaks: .keep)
@@ -231,7 +235,7 @@ extension CaptureCoordinator {
     static func collectText(_ result: StructuredText, lineBreaks mode: LineBreaks, oneLine: Bool) -> String {
         if result.isCode == true, !oneLine { return result.plainText(lineBreaks: .keep) }
         if let link = LinkSnip.link(in: result) { return link.text }
-        return result.plainText(lineBreaks: mode)
+        return SmartCatch.placeCopy(result.plainText(lineBreaks: mode))
     }
 
     /// The notice's button: switch the line breaks if that matters, otherwise open a link the snip contains.

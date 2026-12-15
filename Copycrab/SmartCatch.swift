@@ -106,24 +106,99 @@ enum SmartCatch {
     }
 
     /// A place and its country on their own, the way a photo or a travel post tags it: "Duinbergen, Belgium",
-    /// "📍 Knokke-Heist, Belgium", "São Paulo, Brazil". Returns the text without the pin. Strict on purpose,
-    /// so "Thanks, Anna" or "Hello, World" stay plain text: one short line, no digits, one to four capitalised
+    /// "📍 Knokke-Heist, Belgium", "São Paulo, Brazil", or stacked like a travel title, the town over the country
+    /// ("Duinbergen\nBelgium", with or without a pin line above it). Returns "Place, Country" without the pin.
+    /// Strict on purpose, so "Thanks, Anna" or "Hello\nWorld" stay plain text: no digits, one to four capitalised
     /// words, then a country Copycrab knows by name (in English or in the Mac's language).
     static func place(in text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count <= 50, !trimmed.contains(where: { $0.isNewline || $0.isNumber }) else { return nil }
-        // A pin or other emoji in front, and stray punctuation around it, aren't part of the place.
-        let core = trimmed.drop { !$0.isLetter }.reversed().drop { !$0.isLetter }.reversed()
-        let parts = String(core).split(separator: ",", omittingEmptySubsequences: false)
+        guard trimmed.count <= 50 else { return nil }
+        var lines = trimmed.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // A pin on a line of its own: Vision mostly drops it, but it can come back as a stray character or two.
+        if lines.count > 1, isPinJunk(lines[0]) { lines.removeFirst() }
+        guard !lines.joined().contains(where: \.isNumber) else { return nil }
+        switch lines.count {
+        case 1:
+            return commaPlace(lines[0]) ?? spacedPlace(lines[0])
+        case 2:
+            // Stacked: the place on the first line, its country alone on the second.
+            guard !lines[0].contains(","), !lines[1].contains(",") else { return nil }
+            return place(letters(lines[0]), letters(lines[1]), loose: true)
+        default:
+            return nil
+        }
+    }
+
+    /// What to copy for a pinch that is a place: the text as it would be copied, less any reader noise around it,
+    /// a pin line read as a stray character and stray punctuation at the end of a line ("Belgium-").
+    /// Anything that isn't a place is returned as it is.
+    static func placeCopy(_ text: String) -> String {
+        guard place(in: text) != nil else { return text }
+        var lines = text.components(separatedBy: "\n")
+        if lines.count > 1, isPinJunk(lines[0].trimmingCharacters(in: .whitespaces)) { lines.removeFirst() }
+        // The same, with the lines joined: "Q Duinbergen Belgium". (A pin typed in front of "Place, Country" is the text's own.)
+        if lines.count == 1, !lines[0].contains(","), let first = lines[0].split(separator: " ").first, isPinJunk(String(first)),
+           place(in: String(lines[0].dropFirst(first.count))) != nil {
+            lines[0] = String(lines[0].dropFirst(first.count)).trimmingCharacters(in: .whitespaces)
+        }
+        // A dash or colon the reader added at the end of a line ("Duinbergen-", "Belgium:"). A full stop stays ("D.C.").
+        lines = lines.map { String($0.reversed().drop { "-–—:;•·_| ".contains($0) }.reversed()) }
+        return lines.joined(separator: "\n")
+    }
+
+    /// "Duinbergen, Belgium" on one line.
+    private static func commaPlace(_ line: String) -> String? {
+        let parts = letters(line).split(separator: ",", omittingEmptySubsequences: false)
         guard parts.count == 2 else { return nil }
-        let name = parts[0].trimmingCharacters(in: .whitespaces), country = parts[1].trimmingCharacters(in: .whitespaces)
+        return place(parts[0].trimmingCharacters(in: .whitespaces), parts[1].trimmingCharacters(in: .whitespaces), loose: false)
+    }
+
+    /// "Duinbergen Belgium": a stacked title whose lines were joined. Four words at most, the last one to three
+    /// of them a country; a country on its own ("Papua New Guinea") isn't a place and its country.
+    private static func spacedPlace(_ line: String) -> String? {
+        guard !line.contains(",") else { return nil }
+        var words = letters(line).split(separator: " ").map(String.init)
+        if words.count > 2, isPinJunk(words[0]) { words.removeFirst() }
+        guard (2...4).contains(words.count), !countries.contains(normalised(words.joined(separator: " "))) else { return nil }
+        for k in stride(from: min(3, words.count - 1), through: 1, by: -1) {
+            let country = words.suffix(k).joined(separator: " ")
+            if countries.contains(normalised(country)) {
+                return place(words.dropLast(k).joined(separator: " "), country, loose: true)
+            }
+        }
+        return nil
+    }
+
+    /// Checks the two halves. `loose` is for the forms without a comma, where more two-word phrases look like a
+    /// place: "Visit Belgium", "Air France", "New Mexico".
+    private static func place(_ name: String, _ country: String, loose: Bool) -> String? {
         guard name.range(of: #"^\p{Lu}[\p{L}\p{M}'’.]*(?:[ \-]\p{Lu}[\p{L}\p{M}'’.]*|[ \-](?:de|da|do|dos|das|del|la|le|sur|am|an|im|op|aan|of)){0,3}$"#,
                                  options: .regularExpression) != nil,
               countries.contains(normalised(country)),
               // "Thanks, Chad" and "Hi, Jordan" are people.
               !notPlaces.contains(normalised(name)) else { return nil }
+        if loose {
+            let first = normalised(String(name.split(separator: " ").first ?? ""))
+            guard !looseFirstWords.contains(first), !looseNames.contains(normalised(name)) else { return nil }
+        }
         return name + ", " + country
     }
+
+    /// A line or word that is only the pin as the reader saw it: one or two characters with no letter in them
+    /// (the emoji itself, "•", "@"), or the round pin head read as a letter.
+    private static func isPinJunk(_ s: String) -> Bool {
+        (1...2).contains(s.count) && !s.contains(where: \.isLetter) || ["Q", "O", "o"].contains(s)
+    }
+
+    /// Leading and trailing characters that aren't letters (a pin, stray punctuation) aren't part of the place.
+    private static func letters(_ s: String) -> String {
+        String(s.drop { !$0.isLetter }.reversed().drop { !$0.isLetter }.reversed())
+    }
+
+    private static let looseFirstWords: Set<String> = ["visit", "discover", "explore", "travel", "air", "team", "radio",
+                                                       "made", "greetings", "welcome", "hello", "hi", "thanks", "love"]
+    private static let looseNames: Set<String> = ["new", "north", "south", "east", "west", "upper", "lower", "central",
+                                                  "little", "great", "old", "greater", "northern", "southern"]
 
     private static let notPlaces: Set<String> = ["hi", "hello", "hey", "thanks", "thank you", "cheers", "dear", "bye", "love",
                                                  "regards", "best", "yes", "no", "ok", "okay", "sorry", "please", "welcome",

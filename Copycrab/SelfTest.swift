@@ -63,6 +63,34 @@ enum SelfTest {
         }
     }
 
+    /// `Copycrab --pin-ocr-test [DIR]` draws the welcome film's beach title (📍 / Duinbergen / Belgium) over its video frame,
+    /// at 1× and 2×, cropped to Crabby's box and as the whole picture, reads each the way a pinch does, and prints what
+    /// comes out and what the place catch makes of it. With DIR it also saves the pictures there.
+    @MainActor
+    static func pinOCR(saveTo dir: String?) async {
+        for tight in [true, false] {
+            for scale in [1.0, 2.0] {
+                let name = "\(tight ? "box" : "picture")@\(Int(scale))x"
+                guard let image = await beachTitleImage(scale: scale, tight: tight) else { print("\(name): couldn't draw"); continue }
+                if let dir {
+                    let rep = NSBitmapImageRep(cgImage: image)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: dir).appendingPathComponent(name + ".png"))
+                }
+                print("=== \(name) (\(image.width)×\(image.height) px) ===")
+                let lines = (try? TextRecognizer.recognizeLines(image)) ?? []
+                print("  line reader: \(lines.map(\.text))")
+                guard let result = try? await TextRecognizer.recognize(image, keepStructure: true) else { print("  failed"); continue }
+                for mode in LineBreaks.allCases {
+                    print("  \(mode): \(result.plainText(lineBreaks: mode).debugDescription)")
+                }
+                let text = result.plainText(lineBreaks: .keep)
+                let smart = SmartCatch.whole(text)
+                print("  catch: \(smart.map { "\($0.message) · \($0.tip ?? "")" } ?? "plain text")")
+                print("  copies: \(SmartCatch.placeCopy(result.plainText(lineBreaks: Prefs.lineBreaks)).debugDescription)")
+            }
+        }
+    }
+
     /// `Copycrab --smart-test` checks which pinches count as a place ("Duinbergen, Belgium"), prints each, then quits.
     static func smartCatches() -> Never {
         let places: [(String, Bool)] = [
@@ -73,6 +101,17 @@ enum SelfTest {
             ("Duinbergen,\nBelgium", false), ("Duinbergen, Belgium\nKnokke-Heist, Belgium", false),
             ("we went to Duinbergen, Belgium", false), ("duinbergen, Belgium", false),
             ("Paris, Texas, USA", false), ("Thanks, Chad", false), ("Hi, Jordan", false), ("Hello, Georgia", false),
+            // Stacked like a travel title, and what Vision makes of the welcome film's one (📍 / Duinbergen / Belgium):
+            // it drops the pin, and at 1× can add a stray dash or colon to a line ("Belgium-", "Belgium:", "Duinbergen-").
+            ("Duinbergen\nBelgium", true), ("📍\nDuinbergen\nBelgium", true), ("Duinbergen\nBelgium-", true),
+            ("Duinbergen\nBelgium:", true), ("Duinbergen-\nBelgium", true), ("Duinbergen Belgium", true), ("📍 Duinbergen Belgium", true),
+            ("Q\nDuinbergen\nBelgium", true), ("•\nDuinbergen\nBelgium", true), ("@\nKnokke-Heist\nBelgium", true),
+            ("📍 Duinbergen\nBelgium", true), ("Knokke-Heist\nBelgium", true), ("New York USA", true), ("Rio de Janeiro Brazil", true),
+            ("Hello\nWorld", false), ("Thanks\nChad", false), ("Hi\nJordan", false), ("Duinbergen\nBeach day", false),
+            ("Duinbergen\nBelgium\nNorth Sea", false), ("📍\nHello\nWorld", false), ("Ab\nDuinbergen\nBelgium", false),
+            ("Room 4\nBelgium", false), ("Visit Belgium", false), ("Air France", false), ("New Mexico", false),
+            ("Papua New Guinea", false), ("South Korea", false), ("Hello Georgia", false), ("Thanks Chad", false),
+            ("Duinbergen Belgium is lovely", false), ("Duinbergen Belgium Knokke Heist", false), ("duinbergen\nBelgium", false),
         ]
         var failed = 0
         for (text, expected) in places {
@@ -81,7 +120,30 @@ enum SelfTest {
             if isPlace != expected { failed += 1 }
             print("\(isPlace == expected ? "ok  " : "FAIL") \(expected ? "place" : "not  ")  \(text.debugDescription) → \(smart.map { "\($0.message) · \($0.tip ?? "") · \($0.action?.title ?? "")" } ?? "plain text")")
         }
-        print(failed == 0 ? "All \(places.count) passed" : "\(failed) of \(places.count) failed")
+        // The tip is always "Place, Country"; what's copied loses only the reader's noise around a place.
+        let tips: [(String, String)] = [("📍\nDuinbergen\nBelgium", "Duinbergen, Belgium"), ("Duinbergen\nBelgium-", "Duinbergen, Belgium"),
+                                         ("Duinbergen Belgium", "Duinbergen, Belgium"), ("Q\nDuinbergen\nBelgium", "Duinbergen, Belgium"),
+                                         ("📍 Knokke-Heist, Belgium", "Knokke-Heist, Belgium"), ("New York USA", "New York, USA")]
+        let copies: [(String, String)] = [("📍\nDuinbergen\nBelgium", "Duinbergen\nBelgium"), ("Q\nDuinbergen\nBelgium", "Duinbergen\nBelgium"),
+                                           ("Duinbergen\nBelgium-", "Duinbergen\nBelgium"), ("Duinbergen\nBelgium", "Duinbergen\nBelgium"),
+                                           ("Duinbergen-\nBelgium", "Duinbergen\nBelgium"), ("St. Moritz\nSwitzerland.", "St. Moritz\nSwitzerland."),
+                                           ("Q Duinbergen Belgium", "Duinbergen Belgium"), ("Duinbergen Belgium:", "Duinbergen Belgium"),
+                                           ("📍 Knokke-Heist, Belgium", "📍 Knokke-Heist, Belgium"), ("Hello\nWorld", "Hello\nWorld"),
+                                           ("@\nHello\nWorld", "@\nHello\nWorld")]
+        var checks = places.count
+        for (text, tip) in tips {
+            checks += 1
+            let got = SmartCatch.whole(text)?.tip
+            if got != tip { failed += 1 }
+            print("\(got == tip ? "ok  " : "FAIL") tip    \(text.debugDescription) → \(got.debugDescription)")
+        }
+        for (text, copy) in copies {
+            checks += 1
+            let got = SmartCatch.placeCopy(text)
+            if got != copy { failed += 1 }
+            print("\(got == copy ? "ok  " : "FAIL") copy   \(text.debugDescription) → \(got.debugDescription)")
+        }
+        print(failed == 0 ? "All \(checks) passed" : "\(failed) of \(checks) failed")
         exit(failed == 0 ? 0 : 1)
     }
 }
