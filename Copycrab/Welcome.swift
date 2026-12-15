@@ -590,9 +590,9 @@ private struct Example {
 
 private enum Reaction { case proud, dance, whoa, nod, read }
 
-/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, the song
-/// off a crab's live stream, a date on a poster, some code, a QR code and, last, a table, each with the notice it
-/// really gets. On a loop.
+/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, a date on a poster,
+/// the song off a crab's live stream, a QR code, some code and, last, a table, each with the notice it really gets.
+/// On a loop.
 private struct IntroScene: View {
     @State private var appeared = Date.now
     private let hello = 1.8
@@ -617,18 +617,18 @@ private struct IntroScene: View {
         [
             Example(object: { _ in AnyView(VideoCall()) }, origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 136, y: 112),
                     message: "Pinched a link", tip: "example.com", action: "Open", reaction: .whoa),
+            Example(object: { _ in AnyView(Poster()) }, origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
+                    message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
             Example(object: { AnyView(DanceVideo(time: $0)) }, origin: Self.at(DanceVideo.size),
                     // Bottom-left to top-right round the now-playing card's two lines: Crabby ends at the box's
                     // top-right corner, clear of the text. It's plain text, so the notice counts the words.
                     from: CGPoint(x: DanceVideo.tagBox.minX, y: DanceVideo.tagBox.maxY),
                     to: CGPoint(x: DanceVideo.tagBox.maxX, y: DanceVideo.tagBox.minY),
                     message: DanceVideo.notice, action: DanceVideo.noticeAction, reaction: .dance),
-            Example(object: { _ in AnyView(Poster()) }, origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
-                    message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
-            Example(object: { _ in AnyView(CodeEditor()) }, origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
-                    message: "Pinched a snippet", tip: "4 lines of Swift", reaction: .nod),
             Example(object: { _ in AnyView(TidePoster()) }, origin: Self.at(TidePoster.size), from: CGPoint(x: 8, y: 8), to: CGPoint(x: 104, y: 104),
                     message: "Caught a QR code", tip: "example.com", action: "Open", reaction: .whoa),
+            Example(object: { _ in AnyView(CodeEditor()) }, origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
+                    message: "Pinched a snippet", tip: "4 lines of Swift", reaction: .nod),
             Example(object: { _ in AnyView(Sheet()) }, origin: Self.at(Sheet.size), from: CGPoint(x: 16, y: 14), to: CGPoint(x: 266, y: 118),
                     message: "Pinched a table", tip: "3 × 4", action: "As text", reaction: .proud),
         ]
@@ -657,9 +657,8 @@ private struct IntroScene: View {
                 let settle = ease((elapsed - (hello - 0.25)) / 0.25)
                 if arriving > 0 {
                     first.object(elapsed - hello + Self.arrivalLead)
-                        .offset(x: first.origin.x, y: first.origin.y + (1 - arriving) * 6)
+                        .offset(x: first.origin.x, y: first.origin.y + Self.rise(arriving, from: 6))
                         .opacity(arriving)
-                        .scaleEffect(0.97 + 0.03 * arriving)
                 }
                 CursorCrab(pose: CrabCursor.Pose(clawOpen: true, eyes: settle > 0.5 ? .look(dx: -1, dy: -1) : .happy,
                                                  pawUp: wave && settle == 0, extra: settle > 0.3 ? .none : .hi),
@@ -676,7 +675,8 @@ private struct IntroScene: View {
         let previousEnd = t < each ? greeting : point(before.to, in: before)
 
         let first = t < each
-        let shown = (first ? Self.arrival(local) : ease(local / 0.3)) * (1 - ease((local - 3.05) / 0.35))
+        let arrived = first ? Self.arrival(local) : ease(local / 0.3)
+        let shown = arrived * (1 - ease((local - 3.05) / 0.35))
         // From the hello, Crabby glides straight to the first corner, shrinking to cursor size on the way.
         let approach = first ? ease(local / 0.7) : ease((local - 0.1) / 0.5)
         let drag = ease((local - 0.7) / 0.8)
@@ -697,10 +697,8 @@ private struct IntroScene: View {
         return AnyView(ZStack(alignment: .topLeading) {
             // The first example of the first lap starts fading in during the hello; the others at their own 0.
             example.object(first ? local + Self.arrivalLead : local)
-                .offset(x: example.origin.x, y: example.origin.y)
+                .offset(x: example.origin.x, y: example.origin.y + Self.rise(arrived, from: first ? 6 : 4))
                 .opacity(shown)
-                .scaleEffect(0.97 + 0.03 * shown)
-                .offset(y: first ? (1 - min(shown, 1)) * 6 : 0)
 
             if local > 0.7 && local < 3.1 {
                 let rect = CGRect(x: min(start.x, corner.x), y: min(start.y, corner.y),
@@ -742,6 +740,13 @@ private struct IntroScene: View {
         case .read:
             if t < 0.6 { pose.eyes = .look(dx: -1, dy: -1); pose.lean = -1; pose.mouth = .flat } else if t < 1.0 { pose.mouth = .open }
         }
+    }
+
+    /// How far below its place an arriving object still is: it rises the last few points as it fades in, in steps
+    /// of half a point so it's always on whole pixels. It used to grow from 97% instead, but text drawn scaled sits
+    /// a pixel lower than at full size, so every title and label hopped up the moment its object settled.
+    private static func rise(_ arrived: Double, from distance: CGFloat) -> CGFloat {
+        ((1 - min(max(arrived, 0), 1)) * distance * 2).rounded() / 2
     }
 
     /// How far the first object has faded in, from 0.6 s before the hello ends (t is time since it ended).
