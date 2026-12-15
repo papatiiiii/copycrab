@@ -775,14 +775,15 @@ private struct DanceVideo: View {
     /// The picture, below the title bar.
     static let video = CGSize(width: size.width, height: size.height - titleBar)
     /// The clip is 16:9, so filling the picture crops some sea and sand. The crab is big in it and dances about, so
-    /// the picture shows the clip's lower part: the crab sits high, the tips of its highest claws can go just out of
-    /// shot (as on a real cam), and its feet always stay above the now-playing card, never on it.
+    /// the picture shows the clip's upper-middle: measured over every frame shown, the tips of its highest claws stay
+    /// some 15 pt under the title bar, its feet some 3 pt above the window's edge, and its claws below and right of
+    /// the LIVE badges. The now-playing card may sit over its legs, as on a real stream.
     private static let clipAspect: CGFloat = 16 / 9
     private static let clipHeight = video.width / clipAspect
     /// How far down the clip the picture starts, in points (the clip is 152 tall, the picture 104).
-    private static let clipTop: CGFloat = 45
+    private static let clipTop: CGFloat = 20
 
-    static let song = "Sidestep Shuffle", artist = "The Pinchers"
+    static let song = "Sidestep Shuffle", artist = "The Pinchers", note = "♪"
     /// What a real pinch of the two lines gets (see `--song-ocr-test`): plain text, so the word count, with a fixed
     /// verb, and, as it's two lines, the offer to make them one.
     static let notice = "Nabbed 4 words"
@@ -790,14 +791,16 @@ private struct DanceVideo: View {
 
     private static let songFont = NSFont.systemFont(ofSize: 9.5, weight: .semibold)
     private static let artistFont = NSFont.systemFont(ofSize: 8.5)
+    private static let noteFont = NSFont.systemFont(ofSize: 13, weight: .medium)
     private static func measure(_ s: String, _ font: NSFont) -> CGSize {
         let size = (s as NSString).size(withAttributes: [.font: font])
         return CGSize(width: ceil(size.width), height: ceil(size.height))
     }
     private static let songSize = measure(song, songFont), artistSize = measure(artist, artistFont)
-    private static let lineGap: CGFloat = -1
-    /// The card's padding round its two lines, and its inset from the picture's bottom-right corner. Kept compact,
-    /// and with no ♪ in front, so it stays right of where the crab's feet go.
+    private static let noteSize = measure(note, noteFont)
+    /// Between the note and the two lines, and between the lines.
+    private static let noteGap: CGFloat = 6, lineGap: CGFloat = -1
+    /// The card's padding round what it holds, and its inset from the picture's bottom-right corner.
     private static let padX: CGFloat = 7, padY: CGFloat = 3.5, inset: CGFloat = 6
 
     /// The card's two lines, in window points.
@@ -806,8 +809,11 @@ private struct DanceVideo: View {
         let height = songSize.height + lineGap + artistSize.height
         return CGRect(x: size.width - inset - padX - width, y: size.height - inset - padY - height, width: width, height: height)
     }()
-    /// Crabby's box hugs the two lines, inside the card's edge; he ends at its top-right corner. A little more box on
-    /// the right, out to the card's edge, keeps the song's last letter clear of his open claw.
+    /// The ♪ in front of the two lines, in window points, centred on them.
+    private static let noteBox = CGRect(x: tagText.minX - noteGap - noteSize.width, y: tagText.midY - noteSize.height / 2,
+                                        width: noteSize.width, height: noteSize.height)
+    /// Crabby's box hugs the two lines, inside the card's edge, and leaves the ♪ out; he ends at its top-right corner.
+    /// A little more box on the right, out to the card's edge, keeps the song's last letter clear of his open claw.
     static let tagBox: CGRect = {
         var box = tagText.insetBy(dx: -3, dy: -2)
         box.size.width += padX - 3
@@ -825,7 +831,7 @@ private struct DanceVideo: View {
                     ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
                     Spacer()
                 }
-                Text(verbatim: "Crab Cam · Live").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+                Text(verbatim: "Clawsome Party · Live").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
             }
             .padding(.horizontal, 10)
             .frame(height: Self.titleBar)
@@ -839,7 +845,7 @@ private struct DanceVideo: View {
                         .offset(y: (Self.clipHeight - Self.video.height) / 2 - Self.clipTop)
                         .frame(width: Self.video.width, height: Self.video.height)
                 }
-                live.padding(8)
+                live.padding(6)
             }
             .frame(width: Self.video.width, height: Self.video.height)
             .clipped()
@@ -852,35 +858,37 @@ private struct DanceVideo: View {
         .objectShadow()
     }
 
-    /// The red LIVE badge and the viewer count beside it.
+    /// The red LIVE badge and the viewer count beside it, kept narrow so the crab's left claw passes clear of them.
     private var live: some View {
         HStack(spacing: 4) {
             Text(verbatim: "LIVE").font(.system(size: 8, weight: .bold)).tracking(0.6)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 5).padding(.vertical, 2.5)
                 .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Color(red: 0.89, green: 0.16, blue: 0.20)))
-            HStack(spacing: 3) {
-                Text(verbatim: "👀").font(.system(size: 7.5))
-                Text(verbatim: "1.2k").font(.system(size: 8, weight: .semibold)).monospacedDigit()
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 5).padding(.vertical, 2.5)
-            .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.black.opacity(0.45)))
+            Text(verbatim: "1.2k").font(.system(size: 8, weight: .semibold)).monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 5).padding(.vertical, 2.5)
+                .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(.black.opacity(0.45)))
         }
     }
 
-    /// The now-playing card: the song over its artist, on a dark see-through card.
+    /// The now-playing card: the ♪, then the song over its artist, on a dark card, dense enough that the text stays
+    /// crisp when the crab's legs dance behind it.
     private var nowPlaying: some View {
-        VStack(alignment: .leading, spacing: Self.lineGap) {
-            Text(verbatim: Self.song).font(Font(Self.songFont)).foregroundStyle(.white)
-            Text(verbatim: Self.artist).font(Font(Self.artistFont)).foregroundStyle(.white.opacity(0.7))
+        HStack(spacing: Self.noteGap) {
+            Text(verbatim: Self.note).font(Font(Self.noteFont)).foregroundStyle(.white.opacity(0.9))
+                .frame(width: Self.noteSize.width)
+            VStack(alignment: .leading, spacing: Self.lineGap) {
+                Text(verbatim: Self.song).font(Font(Self.songFont)).foregroundStyle(.white)
+                Text(verbatim: Self.artist).font(Font(Self.artistFont)).foregroundStyle(.white.opacity(0.75))
+            }
+            .fixedSize()
+            .frame(width: Self.tagText.width, height: Self.tagText.height, alignment: .leading)
         }
-        .fixedSize()
-        .frame(width: Self.tagText.width, height: Self.tagText.height, alignment: .leading)
         .padding(.horizontal, Self.padX).padding(.vertical, Self.padY)
-        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.black.opacity(0.5)))
-        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 0.5))
-        .offset(x: Self.tagText.minX - Self.padX, y: Self.tagText.minY - Self.padY)
+        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(white: 0.06).opacity(0.68)))
+        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
+        .offset(x: Self.noteBox.minX - Self.padX, y: Self.tagText.minY - Self.padY)
     }
 
     /// The clip as stills, 30 a second at 2× the view, made once when the welcome film starts and let go when
