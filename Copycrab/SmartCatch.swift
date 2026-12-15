@@ -1,6 +1,6 @@
 import AppKit
 
-/// Smart catches: a pinch that is a date, an address, an email address, a phone number or a colour gets a
+/// Smart catches: a pinch that is a date, an address, a place ("Duinbergen, Belgium"), an email address, a phone number or a colour gets a
 /// notice that knows what it is, with a button to use it. A column of numbers gets its total.
 /// What's copied never changes: this only decides what the notice says and offers.
 enum SmartCatch {
@@ -16,6 +16,9 @@ enum SmartCatch {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= 160 else { return nil }
         if let colour = colour(in: text) { return colour }
+        if let place = place(in: text) {
+            return Catch(message: Quips.verb() + " a place", tip: place, action: maps(place))
+        }
         let flat = text.replacingOccurrences(of: "\n", with: ", ")
         // "Prešernov trg 1, 1000 Ljubljana": the Mac's own detector only knows addresses laid out the American way.
         if let european = europeanAddress(in: flat), significant((flat as NSString).substring(with: european.range)) * 10 >= significant(flat) * 6,
@@ -101,6 +104,54 @@ enum SmartCatch {
         let ns = text as NSString
         return (match.range, ns.substring(with: match.range(at: 1)) + ", " + ns.substring(with: match.range(at: 3)))
     }
+
+    /// A place and its country on their own, the way a photo or a travel post tags it: "Duinbergen, Belgium",
+    /// "📍 Knokke-Heist, Belgium", "São Paulo, Brazil". Returns the text without the pin. Strict on purpose,
+    /// so "Thanks, Anna" or "Hello, World" stay plain text: one short line, no digits, one to four capitalised
+    /// words, then a country Copycrab knows by name (in English or in the Mac's language).
+    static func place(in text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count <= 50, !trimmed.contains(where: { $0.isNewline || $0.isNumber }) else { return nil }
+        // A pin or other emoji in front, and stray punctuation around it, aren't part of the place.
+        let core = trimmed.drop { !$0.isLetter }.reversed().drop { !$0.isLetter }.reversed()
+        let parts = String(core).split(separator: ",", omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return nil }
+        let name = parts[0].trimmingCharacters(in: .whitespaces), country = parts[1].trimmingCharacters(in: .whitespaces)
+        guard name.range(of: #"^\p{Lu}[\p{L}\p{M}'’.]*(?:[ \-]\p{Lu}[\p{L}\p{M}'’.]*|[ \-](?:de|da|do|dos|das|del|la|le|sur|am|an|im|op|aan|of)){0,3}$"#,
+                                 options: .regularExpression) != nil,
+              countries.contains(normalised(country)),
+              // "Thanks, Chad" and "Hi, Jordan" are people.
+              !notPlaces.contains(normalised(name)) else { return nil }
+        return name + ", " + country
+    }
+
+    private static let notPlaces: Set<String> = ["hi", "hello", "hey", "thanks", "thank you", "cheers", "dear", "bye", "love",
+                                                 "regards", "best", "yes", "no", "ok", "okay", "sorry", "please", "welcome",
+                                                 "congrats", "congratulations", "morning", "good morning", "goodbye", "go"]
+
+    private static func normalised(_ s: String) -> String {
+        s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .replacingOccurrences(of: ".", with: "").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Every country's name in English, in the Mac's own language and in a handful of other European ones
+    /// ("België", "Deutschland", "España"), plus the short forms people write.
+    private static let countries: Set<String> = {
+        let english = Locale(identifier: "en")
+        var names: Set<String> = ["usa", "us", "uk", "uae", "holland", "the netherlands", "england", "scotland", "wales",
+                                  "northern ireland", "czech republic", "america", "united states of america", "south korea",
+                                  "north korea", "ivory coast", "vatican", "russia", "turkey", "turkiye", "türkiye"]
+        for region in Locale.Region.isoRegions where region.subRegions.isEmpty && region.identifier.count == 2 {
+            for locale in [english, Locale.current] + ["nl", "fr", "de", "es", "it", "pt", "sl"].map(Locale.init(identifier:)) {
+                guard let name = locale.localizedString(forRegionCode: region.identifier) else { continue }
+                names.insert(normalised(name))
+                // "Bosnia & Herzegovina" is also written with "and"; "Congo - Kinshasa" also as plain "Congo".
+                names.insert(normalised(name.replacingOccurrences(of: "&", with: "and")))
+                if let short = name.components(separatedBy: " - ").first, short != name { names.insert(normalised(short)) }
+            }
+        }
+        return names.map(normalised).reduce(into: Set()) { $0.insert($1) }
+    }()
 
     private static func significant(_ s: String) -> Int { s.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }.count }
 

@@ -196,6 +196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SelfTest.read(path: CommandLine.arguments[flag + 1])
             return
         }
+        // Copycrab --smart-test prints which pinches count as a place, then quits.
+        if CommandLine.arguments.contains("--smart-test") { SelfTest.smartCatches() }
         if CommandLine.arguments.contains("--shortcut-test") {
             let cmdShift = NSEvent.ModifierFlags([.command, .shift]).rawValue
             for (name, code) in [("2", kVK_ANSI_2), ("3", kVK_ANSI_3), ("A", kVK_ANSI_A), ("F5", kVK_F5), ("Space", kVK_Space)] {

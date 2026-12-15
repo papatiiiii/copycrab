@@ -62,4 +62,26 @@ enum SelfTest {
             print("  new: both at once = \(ms(t)) ms")
         }
     }
+
+    /// `Copycrab --smart-test` checks which pinches count as a place ("Duinbergen, Belgium"), prints each, then quits.
+    static func smartCatches() -> Never {
+        let places: [(String, Bool)] = [
+            ("Duinbergen, Belgium", true), ("📍 Knokke-Heist, Belgium", true), ("Piran, Slovenia", true),
+            ("Paris, France", true), ("São Paulo, Brazil", true), ("St. Moritz, Switzerland", true),
+            ("Rio de Janeiro, brazil", true), ("New York, USA", true), ("Brighton, UK", true), ("Bruges, België", true),
+            ("Hello, World", false), ("Thanks, Anna", false), ("Apple, Banana", false), ("Room 4, Belgium", false),
+            ("Duinbergen,\nBelgium", false), ("Duinbergen, Belgium\nKnokke-Heist, Belgium", false),
+            ("we went to Duinbergen, Belgium", false), ("duinbergen, Belgium", false),
+            ("Paris, Texas, USA", false), ("Thanks, Chad", false), ("Hi, Jordan", false), ("Hello, Georgia", false),
+        ]
+        var failed = 0
+        for (text, expected) in places {
+            let smart = SmartCatch.whole(text)
+            let isPlace = smart?.message.hasSuffix(" a place") == true
+            if isPlace != expected { failed += 1 }
+            print("\(isPlace == expected ? "ok  " : "FAIL") \(expected ? "place" : "not  ")  \(text.debugDescription) → \(smart.map { "\($0.message) · \($0.tip ?? "") · \($0.action?.title ?? "")" } ?? "plain text")")
+        }
+        print(failed == 0 ? "All \(places.count) passed" : "\(failed) of \(places.count) failed")
+        exit(failed == 0 ? 0 : 1)
+    }
 }
