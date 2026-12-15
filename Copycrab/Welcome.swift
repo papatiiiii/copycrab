@@ -777,29 +777,79 @@ private struct BeachVideo: View {
     private static let clipNudge: CGFloat = 6
 
     static let place = "Duinbergen, Belgium"
-    /// The location, stacked the way a travel vlog titles a spot: a pin, the town big, the country small under it.
     static let pin = "📍", town = "Duinbergen", country = "Belgium"
-    static let pinFont = NSFont.systemFont(ofSize: 13)
-    static let townFont = NSFont.systemFont(ofSize: 14, weight: .bold)
-    static let countryFont = NSFont.systemFont(ofSize: 10.5, weight: .semibold)
-    static let countryTracking: CGFloat = 0.8
+
+    /// For comparing looks: --beach-style 1 (magazine, the default), 2 (film title card) or 3 (postcard).
+    static var style: Int = {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--beach-style"), i + 1 < args.count, let n = Int(args[i + 1]), (1...3).contains(n) else { return 1 }
+        return n
+    }()
+
+    private static func font(_ size: CGFloat, _ weight: NSFont.Weight = .regular, design: NSFontDescriptor.SystemDesign = .default,
+                             italic: Bool = false) -> NSFont {
+        var descriptor = NSFont.systemFont(ofSize: size, weight: weight).fontDescriptor
+        if let designed = descriptor.withDesign(design) { descriptor = designed }
+        if italic { descriptor = descriptor.withSymbolicTraits(.italic) }
+        return NSFont(descriptor: descriptor, size: size) ?? .systemFont(ofSize: size, weight: weight)
+    }
     private static func measure(_ s: String, _ font: NSFont, kern: CGFloat = 0) -> CGSize {
         let size = (s as NSString).size(withAttributes: [.font: font, .kern: kern])
         return CGSize(width: ceil(size.width), height: ceil(size.height))
     }
-    private static let pinSize = measure(pin, pinFont), townSize = measure(town, townFont)
-    private static let countrySize = measure(country, countryFont, kern: countryTracking)
-    /// The pin sits a little tucked into the town's line, the country close under it.
-    private static let pinTuck: CGFloat = 2, countryTuck: CGFloat = 3
-    /// The whole title, in window points: bottom-right of the picture, right edge in line with the progress bar's
-    /// end, its foot well clear of the bar.
-    static let tagContent: CGRect = {
-        let width = max(pinSize.width, townSize.width, countrySize.width)
-        let height = pinSize.height - pinTuck + townSize.height - countryTuck + countrySize.height
-        return CGRect(x: size.width - 12 - width, y: size.height - 25 - height, width: width, height: height)
+
+    // 1. Magazine: the town in New York italic, a small tracked "📍 BELGIUM" under it, bottom-left on a soft scrim.
+    private static let magTown = font(17, design: .serif, italic: true)
+    private static let magCaps = font(8.5, .semibold), magCapsKern: CGFloat = 2, magPin = font(9)
+    private static let magTownSize = measure(town, magTown), magPinSize = measure(pin, magPin)
+    private static let magCapsSize = measure(country.uppercased(), magCaps, kern: magCapsKern)
+    private static let magGap: CGFloat = 1, magPinGap: CGFloat = 3
+    /// The serif's line box has room above its capitals; the title starts at their tops, so the box hugs the ink.
+    private static let magTopTrim: CGFloat = 3
+    private static let magLine2 = CGSize(width: magPinSize.width + magPinGap + magCapsSize.width - magCapsKern,
+                                         height: max(magPinSize.height, magCapsSize.height))
+
+    // 2. Film title card: "DUINBERGEN" light and widely tracked, centred in the sky, "📍 Belgium" small under it.
+    private static let cardTown = font(16, .light), cardTownKern: CGFloat = 5
+    private static let cardSub = font(9), cardSubKern: CGFloat = 0.6
+    private static let cardTownSize = measure(town.uppercased(), cardTown, kern: cardTownKern)
+    private static let cardSubSize = measure(pin + " " + country, cardSub, kern: cardSubKern)
+    private static let cardGap: CGFloat = 2
+
+    // 3. Postcard: a cream tag, tilted a little, "📍 Duinbergen" in rounded bold, "Belgium" lighter under it.
+    private static let postTown = font(12.5, .bold, design: .rounded), postPin = font(11)
+    private static let postCountry = font(9.5, .medium, design: .rounded)
+    private static let postPinSize = measure(pin, postPin), postTownSize = measure(town, postTown)
+    private static let postCountrySize = measure(country, postCountry)
+    private static let postPinGap: CGFloat = 2, postTilt: CGFloat = -4
+    private static let postCard: CGSize = {
+        let line1 = CGSize(width: postPinSize.width + postPinGap + postTownSize.width, height: max(postPinSize.height, postTownSize.height))
+        return CGSize(width: max(line1.width, postPinSize.width + postPinGap + postCountrySize.width) + 16,
+                      height: line1.height + postCountrySize.height - 2 + 8)
     }()
+
+    /// The whole title, in window points.
+    static var tagContent: CGRect {
+        switch style {
+        case 2:
+            let width = max(cardTownSize.width - cardTownKern, cardSubSize.width - cardSubKern)
+            let height = cardTownSize.height + cardGap + cardSubSize.height
+            return CGRect(x: ((size.width - width) / 2).rounded(), y: titleBar + 8, width: width, height: height)
+        case 3:
+            // The tilted card's bounding box, bottom-right, right edge in line with the progress bar's end.
+            let angle = abs(postTilt) * .pi / 180
+            let width = ceil(postCard.width * cos(angle) + postCard.height * sin(angle))
+            let height = ceil(postCard.width * sin(angle) + postCard.height * cos(angle))
+            return CGRect(x: size.width - 12 - width, y: size.height - 22 - height, width: width, height: height)
+        default:
+            // Bottom-left, in line with the pause button, its foot clear of the progress bar.
+            let width = max(magTownSize.width, magLine2.width)
+            let height = magTownSize.height - magTopTrim + magGap + magLine2.height
+            return CGRect(x: 10, y: size.height - 21 - height, width: width, height: height)
+        }
+    }
     /// Crabby's box hugs the whole title, pin included, 3 pt all round.
-    static let tagBox = tagContent.insetBy(dx: -3, dy: -3)
+    static var tagBox: CGRect { tagContent.insetBy(dx: -3, dy: -3) }
 
     /// Seconds into the clip.
     let time: Double
@@ -826,8 +876,15 @@ private struct BeachVideo: View {
                         .offset(y: Self.clipNudge)
                         .frame(width: Self.video.width, height: Self.video.height)
                 }
-                LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 28)
+                if Self.style == 1 {
+                    // A soft scrim rising from the bottom so the title reads without a heavy shadow.
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.18), location: 0.45),
+                                           .init(color: .black.opacity(0.45), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: (Self.video.height * 0.5).rounded())
+                } else {
+                    LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 28)
+                }
                 controls
             }
             .frame(width: Self.video.width, height: Self.video.height)
@@ -841,23 +898,57 @@ private struct BeachVideo: View {
         .objectShadow()
     }
 
-    /// The travel title: the real pin emoji, the town, the country, no pill, just a soft shadow to lift it off the foam.
     private var tag: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(verbatim: Self.pin).font(Font(Self.pinFont))
-                .frame(height: Self.pinSize.height - Self.pinTuck, alignment: .top)
-            Text(verbatim: Self.town).font(Font(Self.townFont))
-                .frame(height: Self.townSize.height - Self.countryTuck, alignment: .top)
-            Text(verbatim: Self.country).font(Font(Self.countryFont)).tracking(Self.countryTracking)
-                .foregroundStyle(.white.opacity(0.85))
-                .frame(height: Self.countrySize.height, alignment: .top)
+        title
+            .frame(width: Self.tagContent.width, height: Self.tagContent.height, alignment: .topLeading)
+            .offset(x: Self.tagContent.minX, y: Self.tagContent.minY)
+    }
+
+    /// The travel title, the real pin emoji in it.
+    @ViewBuilder private var title: some View {
+        switch Self.style {
+        case 2:
+            VStack(spacing: Self.cardGap) {
+                Text(verbatim: Self.town.uppercased()).font(Font(Self.cardTown)).tracking(Self.cardTownKern)
+                    .fixedSize().frame(width: Self.cardTownSize.width - Self.cardTownKern, alignment: .leading)
+                Text(verbatim: Self.pin + " " + Self.country).font(Font(Self.cardSub)).tracking(Self.cardSubKern)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .fixedSize().frame(width: Self.cardSubSize.width - Self.cardSubKern, alignment: .leading)
+            }
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.3), radius: 2, y: 0.5)
+            .frame(width: Self.tagContent.width)
+        case 3:
+            VStack(alignment: .leading, spacing: -2) {
+                HStack(spacing: Self.postPinGap) {
+                    Text(verbatim: Self.pin).font(Font(Self.postPin))
+                    Text(verbatim: Self.town).font(Font(Self.postTown))
+                }
+                Text(verbatim: Self.country).font(Font(Self.postCountry))
+                    .foregroundStyle(Color(red: 0.22, green: 0.17, blue: 0.14).opacity(0.6))
+                    .padding(.leading, Self.postPinSize.width + Self.postPinGap)
+            }
+            .fixedSize()
+            .foregroundStyle(Color(red: 0.22, green: 0.17, blue: 0.14))
+            .frame(width: Self.postCard.width, height: Self.postCard.height)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(red: 1, green: 0.973, blue: 0.918)))
+            .shadow(color: .black.opacity(0.28), radius: 2.5, y: 1)
+            .rotationEffect(.degrees(Self.postTilt))
+            .frame(width: Self.tagContent.width, height: Self.tagContent.height)
+        default:
+            VStack(alignment: .leading, spacing: Self.magGap) {
+                Text(verbatim: Self.town).font(Font(Self.magTown))
+                HStack(spacing: Self.magPinGap) {
+                    Text(verbatim: Self.pin).font(Font(Self.magPin))
+                    Text(verbatim: Self.country.uppercased()).font(Font(Self.magCaps)).tracking(Self.magCapsKern)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+            }
+            .fixedSize()
+            .padding(.top, -Self.magTopTrim)
+            .foregroundStyle(.white)
+            .shadow(color: .black.opacity(0.25), radius: 1.5, y: 0.5)
         }
-        .fixedSize()
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.55), radius: 1.5, y: 0.5)
-        .shadow(color: .black.opacity(0.35), radius: 6, y: 1)
-        .frame(width: Self.tagContent.width, height: Self.tagContent.height, alignment: .topLeading)
-        .offset(x: Self.tagContent.minX, y: Self.tagContent.minY)
     }
 
     /// A pause button and the progress bar, moving with the clip.
@@ -1930,46 +2021,59 @@ private extension IntroScene {
 /// For checking the place catch against the film: the beach picture with its travel title drawn on it, the way
 /// the screen shows it, as a picture at `scale` (1 or 2). `tight` crops to Crabby's box around the title,
 /// otherwise the whole picture. Used by `--pin-ocr-test`.
-func beachTitleImage(scale: CGFloat, tight: Bool) async -> CGImage? {
+@MainActor func beachTitleImage(scale: CGFloat, tight: Bool) async -> CGImage? {
     await BeachVideo.titleImage(scale: scale, tight: tight)
 }
 
 extension BeachVideo {
-    static func titleImage(scale: CGFloat, tight: Bool) async -> CGImage? {
-        guard let url = Bundle.main.url(forResource: "welcome-beach", withExtension: "mp4") else { return nil }
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-        generator.maximumSize = CGSize(width: video.width * 2, height: video.width * 2 * 9 / 16)
-        guard let (still, _) = try? await generator.image(at: CMTime(value: 75, timescale: 30)) else { return nil }
+    /// The picture as the screen shows it (the real view, title and all, at 2.5 s into the clip), cropped.
+    @MainActor static func titleImage(scale: CGFloat, tight: Bool) async -> CGImage? {
+        await Frames.shared.load()
+        let renderer = ImageRenderer(content: BeachVideo(time: 2.5).environment(\.colorScheme, .light))
+        renderer.scale = scale
+        guard let whole = renderer.cgImage else { return nil }
         // Window points; the picture starts below the title bar.
         let area = tight ? tagBox : CGRect(x: 0, y: titleBar, width: video.width, height: video.height)
-        let pixels = CGSize(width: (area.width * scale).rounded(), height: (area.height * scale).rounded())
-        guard let ctx = CGContext(data: nil, width: Int(pixels.width), height: Int(pixels.height), bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
-        // Flipped, in window points, so it can be laid out exactly like the view.
-        ctx.translateBy(x: 0, y: pixels.height)
-        ctx.scaleBy(x: scale, y: -scale)
-        ctx.translateBy(x: -area.minX, y: -area.minY)
-        let ns = NSGraphicsContext(cgContext: ctx, flipped: true)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = ns
-        let clipTop = titleBar + (video.height - clipHeight) / 2 + clipNudge
-        NSImage(cgImage: still, size: .zero).draw(in: CGRect(x: 0, y: clipTop, width: video.width, height: clipHeight),
-                                                  from: .zero, operation: .copy, fraction: 1, respectFlipped: true, hints: nil)
-        let shadow = NSShadow()
-        shadow.shadowColor = .black.withAlphaComponent(0.55)
-        shadow.shadowBlurRadius = 3
-        shadow.shadowOffset = CGSize(width: 0, height: -0.5)
-        var y = tagContent.minY
-        for (text, font, kern, alpha, height) in [(pin, pinFont, 0.0, 1.0, pinSize.height - pinTuck),
-                                                  (town, townFont, 0.0, 1.0, townSize.height - countryTuck),
-                                                  (country, countryFont, countryTracking, 0.85, countrySize.height)] {
-            (text as NSString).draw(at: CGPoint(x: tagContent.minX, y: y),
-                                    withAttributes: [.font: font, .kern: kern, .shadow: shadow,
-                                                     .foregroundColor: NSColor.white.withAlphaComponent(alpha)])
-            y += height
-        }
-        NSGraphicsContext.restoreGraphicsState()
-        return ctx.makeImage()
+        return whole.cropping(to: CGRect(x: area.minX * scale, y: area.minY * scale,
+                                         width: area.width * scale, height: area.height * scale).integral)
     }
+}
+
+/// For comparing the beach title's looks: Copycrab --render-beach-styles DIR writes a 2x still of the film at the beach
+/// notice for each style (style-1.png …), the three side by side (style-compare.png), and reads each title like a pinch.
+@MainActor func renderBeachStyles(to dir: String) async {
+    await welcomeFilmReady()
+    let url = URL(fileURLWithPath: dir, isDirectory: true)
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    func save(_ image: CGImage, _ name: String) {
+        guard let dest = CGImageDestinationCreateWithURL(url.appendingPathComponent(name) as CFURL, "public.png" as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+    }
+    let scene = IntroScene()
+    var stills: [CGImage] = []
+    for n in 1...3 {
+        BeachVideo.style = n
+        let renderer = ImageRenderer(content: Stage(dots: false) { scene.filmFrame(at: 1.8 + 3.4 + 2.5) }
+            .background(Color.white).environment(\.colorScheme, .light))
+        renderer.scale = 2
+        guard let image = renderer.cgImage else { continue }
+        save(image, "style-\(n).png")
+        stills.append(image)
+        print("##### style \(n)")
+        await SelfTest.pinOCR(saveTo: nil)
+    }
+    let sheet = HStack(spacing: 16) {
+        ForEach(Array(stills.enumerated()), id: \.offset) { i, image in
+            VStack(spacing: 8) {
+                Text("\(i + 1)").font(.system(size: 22, weight: .bold)).foregroundStyle(.black)
+                Image(decorative: image, scale: 2)
+            }
+        }
+    }
+    .padding(16).background(Color.white).environment(\.colorScheme, .light)
+    let renderer = ImageRenderer(content: sheet)
+    renderer.scale = 2
+    if let image = renderer.cgImage { save(image, "style-compare.png") }
+    BeachVideo.style = 1
 }

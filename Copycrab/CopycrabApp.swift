@@ -295,6 +295,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else if let flag = args.firstIndex(of: "--render-confetti"), args.count > flag + 1 {
             renderConfettiFilm(to: args[flag + 1])
             NSApp.terminate(nil)
+        } else if let flag = args.firstIndex(of: "--render-beach-styles"), args.count > flag + 1 {
+            Task { @MainActor in
+                await renderBeachStyles(to: args[flag + 1])
+                NSApp.terminate(nil)
+            }
         } else if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {
             Task { @MainActor in
                 await welcomeFilmReady()   // the beach video's frames, cut from the clip first

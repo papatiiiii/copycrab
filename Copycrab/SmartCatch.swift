@@ -181,7 +181,10 @@ enum SmartCatch {
             let first = normalised(String(name.split(separator: " ").first ?? ""))
             guard !looseFirstWords.contains(first), !looseNames.contains(normalised(name)) else { return nil }
         }
-        return name + ", " + country
+        // A country set in capitals, the way a title often does ("BELGIUM"), is written the usual way in the tip.
+        // Short ones stay as they are ("USA", "UK").
+        let shown = country.count > 3 && country == country.uppercased() ? country.capitalized : country
+        return name + ", " + shown
     }
 
     /// A line or word that is only the pin as the reader saw it: one or two characters with no letter in them
