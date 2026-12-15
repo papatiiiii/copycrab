@@ -589,8 +589,8 @@ private struct Example {
 
 private enum Reaction { case proud, dance, whoa, nod, read }
 
-/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, the subtitle off
-/// a playing beach video, a date on a poster, some code, a QR code and, last, a table, each with the notice it
+/// The welcome film: Crabby says hi, then pinches a link off a shared screen in a video call, the location tag
+/// off a playing beach video, a date on a poster, some code, a QR code and, last, a table, each with the notice it
 /// really gets. On a loop.
 private struct IntroScene: View {
     @State private var appeared = Date.now
@@ -617,10 +617,10 @@ private struct IntroScene: View {
             Example(object: { _ in AnyView(VideoCall()) }, origin: Self.at(VideoCall.size), from: CGPoint(x: 17, y: 94), to: CGPoint(x: 136, y: 112),
                     message: "Pinched a link", tip: "example.com", action: "Open", reaction: .whoa),
             Example(object: { AnyView(BeachVideo(time: $0)) }, origin: Self.at(BeachVideo.size),
-                    // Bottom-left to top-right, so Crabby ends up above the progress bar, not on it.
-                    from: CGPoint(x: BeachVideo.captionBox.minX, y: BeachVideo.captionBox.maxY),
-                    to: CGPoint(x: BeachVideo.captionBox.maxX, y: BeachVideo.captionBox.minY),
-                    message: "Nabbed 4 words", reaction: .read),
+                    // Top-left to bottom-right, so Crabby ends up on the sea, clear of the tag and the progress bar.
+                    from: CGPoint(x: BeachVideo.tagBox.minX, y: BeachVideo.tagBox.minY),
+                    to: CGPoint(x: BeachVideo.tagBox.maxX, y: BeachVideo.tagBox.maxY),
+                    message: "Caught a place", tip: BeachVideo.place, action: "Open in Maps", reaction: .read),
             Example(object: { _ in AnyView(Poster()) }, origin: Self.at(Poster.size), from: CGPoint(x: 23, y: 53), to: CGPoint(x: 86, y: 65),
                     message: "Caught a date", tip: Self.partyTime, action: "Add to Calendar", reaction: .dance),
             Example(object: { _ in AnyView(CodeEditor()) }, origin: Self.at(CodeEditor.size), from: CGPoint(x: 30, y: 30), to: CGPoint(x: 260, y: 104),
@@ -759,25 +759,34 @@ private extension View {
     }
 }
 
-/// A short video playing, with captions on: waves at dusk (Thomas's own clip), and a subtitle with a pun on it.
-/// It sits in a player window with traffic lights and the file's name, dressed like the video call's window.
+/// A short video playing: waves at dusk (Thomas's own clip, filmed in Duinbergen), tagged with where it was shot
+/// the way a travel vlog does it. Crabby pinches the tag and gets Maps. It sits in a player window exactly the size
+/// of the video call's, with the same title bar; the clip fills the picture below the bar (cropped, never letterboxed).
 /// The picture is driven by the film's clock, not by a player, so the live window, a held frame and the rendered
 /// film all show the same frame: the clip is cut into stills once (see Frames) and the right one is shown.
 private struct BeachVideo: View {
-    /// The picture is 16:9; the window adds a title bar on top.
-    static let video = CGSize(width: 224, height: 126)
+    static let size = VideoCall.size
     static let titleBar: CGFloat = 22
-    static let size = CGSize(width: video.width, height: titleBar + video.height)
-    static let caption = "Long time, no sea."
-    private static let captionFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
-    /// Where the caption's text sits in the window, so Crabby's box can hug it (3 pt all round).
-    private static let captionCenter = CGPoint(x: size.width / 2, y: size.height - 38)
-    private static let captionText: CGSize = {
-        let s = (caption as NSString).size(withAttributes: [.font: captionFont])
+    /// The picture, below the title bar.
+    static let video = CGSize(width: size.width, height: size.height - titleBar)
+    /// The clip is 16:9, so filling the picture crops some sky and sand. Nudged down a little from centre so the
+    /// horizon sits higher up, with sky, sea and foam all in view.
+    private static let clipAspect: CGFloat = 16 / 9
+    private static let clipHeight = video.width / clipAspect
+    private static let clipNudge: CGFloat = 6
+
+    static let place = "Duinbergen, Belgium"
+    private static let tagFont = NSFont.systemFont(ofSize: 11, weight: .semibold)
+    private static let pinWidth: CGFloat = 8, pinGap: CGFloat = 3, tagPad = CGSize(width: 7, height: 3)
+    private static let placeText: CGSize = {
+        let s = (place as NSString).size(withAttributes: [.font: tagFont])
         return CGSize(width: ceil(s.width), height: ceil(s.height))
     }()
-    static let captionBox = CGRect(x: captionCenter.x - captionText.width / 2, y: captionCenter.y - captionText.height / 2,
-                                   width: captionText.width, height: captionText.height).insetBy(dx: -3, dy: -3)
+    /// The pin and the place name, in window points: top-left of the picture.
+    private static let tagContent = CGRect(x: 8 + tagPad.width, y: titleBar + 8 + tagPad.height,
+                                           width: pinWidth + pinGap + placeText.width, height: placeText.height)
+    /// Crabby's box hugs the tag's pin and text, 3 pt all round.
+    static let tagBox = tagContent.insetBy(dx: -3, dy: -3)
 
     /// Seconds into the clip.
     let time: Double
@@ -790,7 +799,7 @@ private struct BeachVideo: View {
                     ForEach(0..<3) { _ in Circle().fill(.white.opacity(0.16)).frame(width: 7, height: 7) }
                     Spacer()
                 }
-                Text(verbatim: "low-tide.mov").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+                Text(verbatim: "wave-hello.mov").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
             }
             .padding(.horizontal, 10)
             .frame(height: Self.titleBar)
@@ -800,7 +809,8 @@ private struct BeachVideo: View {
                     Image(decorative: frame, scale: 2)
                         .resizable()
                         .interpolation(.high)
-                        .aspectRatio(contentMode: .fill)
+                        .frame(width: Self.video.width, height: Self.clipHeight)
+                        .offset(y: Self.clipNudge)
                         .frame(width: Self.video.width, height: Self.video.height)
                 }
                 LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
@@ -810,21 +820,28 @@ private struct BeachVideo: View {
             .frame(width: Self.video.width, height: Self.video.height)
             .clipped()
         }
-        .overlay {
-            Text(Self.caption)
-                .font(Font(Self.captionFont))
-                .foregroundStyle(.white)
-                .fixedSize()
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(.black.opacity(0.55)))
-                .position(Self.captionCenter)
-        }
+        .overlay(alignment: .topLeading) { tag }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(Color(white: 0.13))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.08), lineWidth: 0.5))
         .objectShadow()
+    }
+
+    /// The location sticker: a pin and the place, white on a dark see-through pill.
+    private var tag: some View {
+        HStack(spacing: Self.pinGap) {
+            Image(systemName: "mappin")
+                .font(.system(size: 9, weight: .bold))
+                .frame(width: Self.pinWidth)
+            Text(verbatim: Self.place).font(Font(Self.tagFont)).fixedSize()
+        }
+        .foregroundStyle(.white)
+        .frame(width: Self.tagContent.width, height: Self.tagContent.height)
+        .padding(.horizontal, Self.tagPad.width)
+        .padding(.vertical, Self.tagPad.height)
+        .background(Capsule().fill(.black.opacity(0.45)))
+        .offset(x: Self.tagContent.minX - Self.tagPad.width, y: Self.tagContent.minY - Self.tagPad.height)
     }
 
     /// A pause button and the progress bar, moving with the clip.
@@ -847,7 +864,7 @@ private struct BeachVideo: View {
     }
 
     /// The clip as stills, 30 a second at 2× the view, made once when the welcome film starts and let go when
-    /// it closes (about 100 frames, some 60 MB). Only the part an example shows is cut.
+    /// it closes (about 100 frames, some 65 MB). Only the part an example shows is cut.
     @MainActor @Observable
     final class Frames {
         static let shared = Frames()
@@ -867,7 +884,8 @@ private struct BeachVideo: View {
             if !images.isEmpty { return }
             if let loading { return await loading.value }
             let count = Int((Self.shown * Self.fps).rounded(.up))
-            let size = CGSize(width: BeachVideo.video.width * 2, height: BeachVideo.video.height * 2)
+            // Fills the picture's width at 2×; the height past the picture is cropped when shown.
+            let size = CGSize(width: BeachVideo.video.width * 2, height: BeachVideo.video.width * 2 * 9 / 16)
             let task = Task { images = await Self.cut(count, at: Self.fps, size: size) }
             loading = task
             await task.value
