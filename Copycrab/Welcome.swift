@@ -798,16 +798,34 @@ private struct BeachVideo: View {
         return CGSize(width: ceil(size.width), height: ceil(size.height))
     }
 
-    // 1. Magazine: the town in New York italic, a small tracked "📍 BELGIUM" under it, bottom-left on a soft scrim.
-    private static let magTown = font(17, design: .serif, italic: true)
-    private static let magCaps = font(8.5, .semibold), magCapsKern: CGFloat = 2, magPin = font(9)
-    private static let magTownSize = measure(town, magTown), magPinSize = measure(pin, magPin)
+    // 1. Magazine: bottom-right, right-aligned to the end of the progress bar. The town in New York, a touch tight,
+    // then a short hairline (or just air), then a small, widely tracked "📍 BELGIUM", on a soft scrim from that corner.
+    /// For comparing refinements of the magazine look: --beach-variant a (italic, hairline: the default),
+    /// b (italic, no hairline, more air) or c (upright, hairline).
+    static var magVariant: Character = {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--beach-variant"), i + 1 < args.count, let c = args[i + 1].first, "abc".contains(c) else { return "a" }
+        return c
+    }()
+    private static var magRule: Bool { magVariant != "b" }
+    private static var magTown: NSFont { font(18, design: .serif, italic: magVariant != "c") }
+    private static let magTownKern: CGFloat = -0.3
+    private static let magCaps = font(8, .semibold), magCapsKern: CGFloat = 2.5, magPin = font(8)
+    private static var magTownSize: CGSize { measure(town, magTown, kern: magTownKern) }
+    private static let magPinSize = measure(pin, magPin)
     private static let magCapsSize = measure(country.uppercased(), magCaps, kern: magCapsKern)
-    private static let magGap: CGFloat = 1, magPinGap: CGFloat = 3
+    private static let magPinGap: CGFloat = 2.5
+    /// Between the town and the caps: a 0.5 pt hairline with 4 pt either side, or 6 pt of air.
+    private static let magRuleWidth: CGFloat = 24, magRuleGap: CGFloat = 4
+    private static var magMiddle: CGFloat { magRule ? magRuleGap * 2 + 0.5 : 6 }
     /// The serif's line box has room above its capitals; the title starts at their tops, so the box hugs the ink.
     private static let magTopTrim: CGFloat = 3
+    /// Under the town's descender the line box keeps a little more; trimmed so the hairline sits evenly between.
+    private static let magFootTrim: CGFloat = 1
     private static let magLine2 = CGSize(width: magPinSize.width + magPinGap + magCapsSize.width - magCapsKern,
                                          height: max(magPinSize.height, magCapsSize.height))
+    /// The town's width without the tracking SwiftUI leaves after its last letter.
+    private static var magTownWidth: CGFloat { magTownSize.width - magTownKern }
 
     // 2. Film title card: "DUINBERGEN" light and widely tracked, centred in the sky, "📍 Belgium" small under it.
     private static let cardTown = font(16, .light), cardTownKern: CGFloat = 5
@@ -842,14 +860,20 @@ private struct BeachVideo: View {
             let height = ceil(postCard.width * sin(angle) + postCard.height * cos(angle))
             return CGRect(x: size.width - 12 - width, y: size.height - 22 - height, width: width, height: height)
         default:
-            // Bottom-left, in line with the pause button, its foot clear of the progress bar.
-            let width = max(magTownSize.width, magLine2.width)
-            let height = magTownSize.height - magTopTrim + magGap + magLine2.height
-            return CGRect(x: 10, y: size.height - 21 - height, width: width, height: height)
+            // Bottom-right, its right edge in line with the end of the progress bar, sitting just above it.
+            let width = max(magTownWidth, magLine2.width)
+            let height = magTownSize.height - magTopTrim - magFootTrim + magMiddle + magLine2.height
+            return CGRect(x: size.width - 10 - width, y: size.height - 17 - height, width: width, height: height)
         }
     }
-    /// Crabby's box hugs the whole title, pin included, 3 pt all round.
-    static var tagBox: CGRect { tagContent.insetBy(dx: -3, dy: -3) }
+    /// Crabby's box hugs the whole title, pin included, 3 pt all round. On the magazine title Crabby ends at the
+    /// box's top-right corner, and his open claw reaches some 4 pt back in from it: 3 pt more on the right keeps
+    /// the town's last letter clear of it.
+    static var tagBox: CGRect {
+        var box = tagContent.insetBy(dx: -3, dy: -3)
+        if style == 1 { box.size.width += 3 }
+        return box
+    }
 
     /// Seconds into the clip.
     let time: Double
@@ -877,10 +901,11 @@ private struct BeachVideo: View {
                         .frame(width: Self.video.width, height: Self.video.height)
                 }
                 if Self.style == 1 {
-                    // A soft scrim rising from the bottom so the title reads without a heavy shadow.
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.18), location: 0.45),
-                                           .init(color: .black.opacity(0.45), location: 1)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: (Self.video.height * 0.5).rounded())
+                    // A soft shade from the bottom-right corner only, so the title reads and the rest stays bright.
+                    EllipticalGradient(stops: [.init(color: .black.opacity(0.42), location: 0), .init(color: .black.opacity(0.2), location: 0.45),
+                                               .init(color: .clear, location: 1)],
+                                       center: .bottomTrailing, startRadiusFraction: 0, endRadiusFraction: 0.75)
+                        .frame(width: Self.video.width, height: Self.video.height)
                 } else {
                     LinearGradient(colors: [.clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 28)
@@ -936,18 +961,28 @@ private struct BeachVideo: View {
             .rotationEffect(.degrees(Self.postTilt))
             .frame(width: Self.tagContent.width, height: Self.tagContent.height)
         default:
-            VStack(alignment: .leading, spacing: Self.magGap) {
-                Text(verbatim: Self.town).font(Font(Self.magTown))
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(verbatim: Self.town).font(Font(Self.magTown)).tracking(Self.magTownKern)
+                    .fixedSize().frame(width: Self.magTownWidth, alignment: .leading)
+                    .padding(.bottom, -Self.magFootTrim)
+                if Self.magRule {
+                    Rectangle().fill(.white.opacity(0.5)).frame(width: Self.magRuleWidth, height: 0.5)
+                        .padding(.vertical, Self.magRuleGap)
+                } else {
+                    Color.clear.frame(width: 1, height: Self.magMiddle)
+                }
                 HStack(spacing: Self.magPinGap) {
                     Text(verbatim: Self.pin).font(Font(Self.magPin))
                     Text(verbatim: Self.country.uppercased()).font(Font(Self.magCaps)).tracking(Self.magCapsKern)
-                        .foregroundStyle(.white.opacity(0.85))
+                        .fixedSize().frame(width: Self.magCapsSize.width - Self.magCapsKern, alignment: .leading)
+                        .foregroundStyle(.white.opacity(0.8))
                 }
             }
             .fixedSize()
             .padding(.top, -Self.magTopTrim)
             .foregroundStyle(.white)
             .shadow(color: .black.opacity(0.25), radius: 1.5, y: 0.5)
+            .frame(width: Self.tagContent.width, height: Self.tagContent.height, alignment: .topTrailing)
         }
     }
 
@@ -2076,4 +2111,47 @@ extension BeachVideo {
     renderer.scale = 2
     if let image = renderer.cgImage { save(image, "style-compare.png") }
     BeachVideo.style = 1
+}
+
+/// For comparing refinements of the magazine title: Copycrab --render-beach-refine DIR writes a 2x still of the film at
+/// the beach notice for each variant (refine-a.png …), the three side by side and labelled (refine-compare.png),
+/// and reads each title like a pinch.
+@MainActor func renderBeachRefinements(to dir: String) async {
+    await welcomeFilmReady()
+    let url = URL(fileURLWithPath: dir, isDirectory: true)
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    func save(_ image: CGImage, _ name: String) {
+        guard let dest = CGImageDestinationCreateWithURL(url.appendingPathComponent(name) as CFURL, "public.png" as CFString, 1, nil) else { return }
+        CGImageDestinationAddImage(dest, image, nil)
+        CGImageDestinationFinalize(dest)
+    }
+    let labels: [Character: String] = ["a": "a · italic, hairline", "b": "b · italic, air", "c": "c · upright, hairline"]
+    let chosen = BeachVideo.magVariant
+    let scene = IntroScene()
+    var stills: [(Character, CGImage)] = []
+    BeachVideo.style = 1
+    for v in "abc" {
+        BeachVideo.magVariant = v
+        let renderer = ImageRenderer(content: Stage(dots: false) { scene.filmFrame(at: 1.8 + 3.4 + 2.5) }
+            .background(Color.white).environment(\.colorScheme, .light))
+        renderer.scale = 2
+        guard let image = renderer.cgImage else { continue }
+        save(image, "refine-\(v).png")
+        stills.append((v, image))
+        print("##### variant \(v)")
+        await SelfTest.pinOCR(saveTo: nil)
+    }
+    let sheet = VStack(spacing: 16) {
+        ForEach(stills, id: \.0) { v, image in
+            VStack(alignment: .leading, spacing: 6) {
+                Text(labels[v] ?? String(v)).font(.system(size: 15, weight: .semibold)).foregroundStyle(.black)
+                Image(decorative: image, scale: 2)
+            }
+        }
+    }
+    .padding(16).background(Color.white).environment(\.colorScheme, .light)
+    let renderer = ImageRenderer(content: sheet)
+    renderer.scale = 2
+    if let image = renderer.cgImage { save(image, "refine-compare.png") }
+    BeachVideo.magVariant = chosen
 }

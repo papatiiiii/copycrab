@@ -123,7 +123,7 @@ enum SmartCatch {
         case 2:
             // Stacked: the place on the first line, its country alone on the second.
             guard !lines[0].contains(","), !lines[1].contains(",") else { return nil }
-            return place(letters(lines[0]), letters(lines[1]), loose: true)
+            return place(letters(lines[0]), letters(withoutPin(lines[1])), loose: true)
         default:
             return nil
         }
@@ -141,6 +141,8 @@ enum SmartCatch {
            place(in: String(lines[0].dropFirst(first.count))) != nil {
             lines[0] = String(lines[0].dropFirst(first.count)).trimmingCharacters(in: .whitespaces)
         }
+        // A pin in front of the country, read as a letter ("T BELGIUM").
+        if lines.count > 1 { lines[lines.count - 1] = withoutPin(lines[lines.count - 1]) }
         // A dash or colon the reader added at the end of a line ("Duinbergen-", "Belgium:"). A full stop stays ("D.C.").
         lines = lines.map { String($0.reversed().drop { "-–—:;•·_| ".contains($0) }.reversed()) }
         return lines.joined(separator: "\n")
@@ -191,6 +193,19 @@ enum SmartCatch {
     /// (the emoji itself, "•", "@"), or the round pin head read as a letter.
     private static func isPinJunk(_ s: String) -> Bool {
         (1...2).contains(s.count) && !s.contains(where: \.isLetter) || ["Q", "O", "o"].contains(s)
+    }
+
+    /// A country line with a small pin in front of it ("📍 BELGIUM"), where the reader saw the pin as one character
+    /// of its own, a letter included ("T BELGIUM", "† BELGIUM", "•BELGIUM"): the country alone. A real pin (the emoji) is the
+    /// text's own and stays. Anything else as it is.
+    private static func withoutPin(_ line: String) -> String {
+        // Read glued on and not a letter: "•BELGIUM".
+        if let first = line.first, !first.isLetter, !first.unicodeScalars.contains(where: \.properties.isEmojiPresentation),
+           countries.contains(normalised(letters(line))) { return letters(line) }
+        let words = line.split(separator: " ", maxSplits: 1).map(String.init)
+        guard words.count == 2, words[0].count == 1, !words[0].unicodeScalars.contains(where: \.properties.isEmojiPresentation),
+              countries.contains(normalised(letters(words[1]))) else { return line }
+        return words[1]
     }
 
     /// Leading and trailing characters that aren't letters (a pin, stray punctuation) aren't part of the place.

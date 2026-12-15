@@ -106,7 +106,7 @@ enum SelfTest {
             ("Duinbergen\nBelgium", true), ("📍\nDuinbergen\nBelgium", true), ("Duinbergen\nBelgium-", true),
             ("Duinbergen\nBelgium:", true), ("Duinbergen-\nBelgium", true), ("Duinbergen Belgium", true), ("📍 Duinbergen Belgium", true),
             ("Q\nDuinbergen\nBelgium", true), ("•\nDuinbergen\nBelgium", true), ("@\nKnokke-Heist\nBelgium", true),
-            ("📍 Duinbergen\nBelgium", true), ("Duinbergen\nBELGIUM", true), ("Duinbergen\n📍 BELGIUM", true), ("Knokke-Heist\nBelgium", true), ("New York USA", true), ("Rio de Janeiro Brazil", true),
+            ("📍 Duinbergen\nBelgium", true), ("Duinbergen\nBELGIUM", true), ("Duinbergen\n📍 BELGIUM", true), ("Duinbergen\nT BELGIUM", true), ("Duinbergen\n† BELGIUM", true), ("Duinbergen\nA Belgium trip", false), ("Knokke-Heist\nBelgium", true), ("New York USA", true), ("Rio de Janeiro Brazil", true),
             ("Hello\nWorld", false), ("Thanks\nChad", false), ("Hi\nJordan", false), ("Duinbergen\nBeach day", false),
             ("Duinbergen\nBelgium\nNorth Sea", false), ("📍\nHello\nWorld", false), ("Ab\nDuinbergen\nBelgium", false),
             ("Room 4\nBelgium", false), ("Visit Belgium", false), ("Air France", false), ("New Mexico", false),
@@ -124,13 +124,14 @@ enum SelfTest {
         let tips: [(String, String)] = [("📍\nDuinbergen\nBelgium", "Duinbergen, Belgium"), ("Duinbergen\nBelgium-", "Duinbergen, Belgium"),
                                          ("Duinbergen Belgium", "Duinbergen, Belgium"), ("Q\nDuinbergen\nBelgium", "Duinbergen, Belgium"),
                                          ("📍 Knokke-Heist, Belgium", "Knokke-Heist, Belgium"), ("New York USA", "New York, USA"),
-                                         ("Duinbergen\nBELGIUM", "Duinbergen, Belgium"), ("Duinbergen\n📍 BELGIUM", "Duinbergen, Belgium")]
+                                         ("Duinbergen\nBELGIUM", "Duinbergen, Belgium"), ("Duinbergen\n📍 BELGIUM", "Duinbergen, Belgium"), ("Duinbergen\nT BELGIUM", "Duinbergen, Belgium")]
         let copies: [(String, String)] = [("📍\nDuinbergen\nBelgium", "Duinbergen\nBelgium"), ("Q\nDuinbergen\nBelgium", "Duinbergen\nBelgium"),
                                            ("Duinbergen\nBelgium-", "Duinbergen\nBelgium"), ("Duinbergen\nBelgium", "Duinbergen\nBelgium"),
                                            ("Duinbergen-\nBelgium", "Duinbergen\nBelgium"), ("St. Moritz\nSwitzerland.", "St. Moritz\nSwitzerland."),
                                            ("Q Duinbergen Belgium", "Duinbergen Belgium"), ("Duinbergen Belgium:", "Duinbergen Belgium"),
                                            ("📍 Knokke-Heist, Belgium", "📍 Knokke-Heist, Belgium"), ("Hello\nWorld", "Hello\nWorld"),
-                                           ("@\nHello\nWorld", "@\nHello\nWorld")]
+                                           ("@\nHello\nWorld", "@\nHello\nWorld"),
+                                           ("Duinbergen\nT BELGIUM", "Duinbergen\nBELGIUM"), ("Duinbergen\n•BELGIUM", "Duinbergen\nBELGIUM"), ("Duinbergen\n📍 BELGIUM", "Duinbergen\n📍 BELGIUM")]
         var checks = places.count
         for (text, tip) in tips {
             checks += 1

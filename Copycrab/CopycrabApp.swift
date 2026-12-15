@@ -300,6 +300,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await renderBeachStyles(to: args[flag + 1])
                 NSApp.terminate(nil)
             }
+        } else if let flag = args.firstIndex(of: "--render-beach-refine"), args.count > flag + 1 {
+            Task { @MainActor in
+                await renderBeachRefinements(to: args[flag + 1])
+                NSApp.terminate(nil)
+            }
         } else if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {
             Task { @MainActor in
                 await welcomeFilmReady()   // the beach video's frames, cut from the clip first
