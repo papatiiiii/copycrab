@@ -305,6 +305,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await renderBeachRefinements(to: args[flag + 1])
                 NSApp.terminate(nil)
             }
+        } else if let flag = args.firstIndex(of: "--render-beach-sleek"), args.count > flag + 1 {
+            Task { @MainActor in
+                await renderBeachRefinements(to: args[flag + 1], sleek: true)
+                NSApp.terminate(nil)
+            }
         } else if let flag = args.firstIndex(of: "--render-film"), args.count > flag + 1 {
             Task { @MainActor in
                 await welcomeFilmReady()   // the beach video's frames, cut from the clip first
