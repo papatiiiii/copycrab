@@ -141,10 +141,6 @@ struct MenuContent: View {
     }
 
     @ViewBuilder private var appButtons: some View {
-        Button("Welcome to Copycrab…") {
-            Welcome.show()
-        }
-
         Button("Settings…") {
             NSApp.activate()
             openSettings()
