@@ -44,4 +44,4 @@ Questions, ideas or a bug to report? Open an issue here, or write to hello@madeb
 
 The code is open source under the MIT licence, except for Crabby: the crab character and its artwork (including the code that draws it), the Copycrab name and the app icon are © 2026 Thomas Bossee, all rights reserved. You're welcome to build Copycrab for yourself or reuse the code, but a fork needs its own name, its own icon, and no Crabby. The details are in [LICENSE](LICENSE).
 
-The poster on the welcome's try-it card is Henri de Toulouse-Lautrec's *Moulin Rouge: La Goulue* (1891), from the Metropolitan Museum of Art's open-access scan, public domain ([CC0, via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Moulin_Rouge-_La_Goulue_MET_DT11780.jpg)).
+The poster on the welcome's try-it card is *Swim for Health in Safe and Pure Pools* (1940), a Work Projects Administration poster for the Cleveland Division of Health, public domain ([Library of Congress, via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Swim_for_health_in_safe_and_pure_pools_LCCN98518824.tif)).

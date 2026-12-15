@@ -1510,15 +1510,16 @@ private struct TryScene: View {
                             Text("Saturday 14 June, 10 am").font(.system(size: 12)).foregroundStyle(.primary.opacity(0.75))
                         }
                     }
-                    // Text inside a picture, the thing a normal copy can't do: Toulouse-Lautrec's "Moulin Rouge:
-                    // La Goulue" (1891), cropped to its lettering. Public domain, from the Metropolitan Museum of
-                    // Art's open-access scan (CC0): commons.wikimedia.org/wiki/File:Moulin_Rouge-_La_Goulue_MET_DT11780.jpg
+                    // Text inside a picture, the thing a normal copy can't do: "Swim for Health", a WPA poster for
+                    // Cleveland's Division of Health (1940), cropped to its lettering. Public domain, Library of Congress:
+                    // commons.wikimedia.org/wiki/File:Swim_for_health_in_safe_and_pure_pools_LCCN98518824.tif
+                    // Its clean capitals read right on a normal pinch at both 1x and 2x (tested through the real reader).
                     Card(bleed: true) {
-                        Image("MoulinRouge")
+                        Image("SwimForHealth")
                             .resizable()
                             .interpolation(.high)
                             .frame(width: 192, height: 76)
-                            .accessibilityLabel("Poster: Moulin Rouge, tous les soirs")
+                            .accessibilityLabel("Poster: Swim for health")
                     }
                 }
                 GridRow {
