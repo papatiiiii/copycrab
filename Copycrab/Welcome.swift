@@ -6,7 +6,8 @@ import ImageIO
 import ServiceManagement
 
 /// The welcome window: three short steps on first launch. What Copycrab does, letting it see the screen
-/// (Screen Recording), and the shortcut with a card to try it on. It can be opened again from the menu or Settings.
+/// (Screen Recording), and the shortcut with a card to try it on. While it isn't finished, the menu offers
+/// "Finish setup…". It can always be opened again from Settings.
 @MainActor
 enum Welcome {
     private static var window: NSWindow?
@@ -18,37 +19,46 @@ enum Welcome {
     /// Watching for the moment Copycrab can come to the front after a restart (see bringToFrontAfterRestart).
     private static var frontObservers: [(NotificationCenter, Any)] = []
 
+    /// Set once the welcome is actually finished (Done, or the window closed once Copycrab can see the screen).
+    /// Not when the window merely opens: closing it early should bring the tour back next launch.
     private static let seenKey = "welcomeSeen"
     /// Set while the person is off in System Settings: if Copycrab is restarted for the permission to take,
     /// the welcome opens again where they left off.
     private static let resumeKey = "welcomeResumeStep"
     /// Set from the first launch until the welcome is finished (Done, or closed once Copycrab can see the screen).
-    /// Belt and braces for the resume note: however Copycrab gets restarted, once Screen Recording is on the
-    /// welcome comes back at "You're all set". Never set for people who finished the welcome before it existed.
-    private static let unfinishedKey = "welcomeUnfinished"
+    /// The menu reads this for "Finish setup…". Belt and braces for the resume note: however Copycrab gets
+    /// restarted, the welcome comes back. Never set for people who finished the welcome before it existed.
+    nonisolated static let unfinishedKey = "welcomeUnfinished"
 
     /// The window's number while it's open, so the screen capture can include it (Copycrab's own windows are
     /// otherwise left out) and the try-it card can be pinched.
     static var windowNumber: Int? { window?.isVisible == true ? window?.windowNumber : nil }
 
-    /// At launch: the first time ever, or coming back from a restart for the permission.
+    /// At launch: the first time ever, coming back from a restart for the permission, or the welcome was
+    /// closed before it was finished.
     static func showIfNeeded() {
         let defaults = UserDefaults.standard
         if let step = defaults.object(forKey: resumeKey) as? Int {
             show(step: step, afterRestart: true)
+        } else if defaults.bool(forKey: unfinishedKey) {
+            // Started and not finished, so closing the window early doesn't hide the tour.
+            // Screen Recording on: "You're all set" (a restart that lost the resume note lands here too).
+            // Still off: the permission step if an older build already set welcomeSeen on open,
+            // otherwise the tour from the beginning.
+            let canSee = CGPreflightScreenCaptureAccess()
+            let step = canSee || defaults.bool(forKey: seenKey) ? 1 : 0
+            show(step: step, afterRestart: canSee)
         } else if !defaults.bool(forKey: seenKey) {
             defaults.set(true, forKey: unfinishedKey)
             show(step: 0)
-        } else if defaults.bool(forKey: unfinishedKey), CGPreflightScreenCaptureAccess() {
-            // Started, never finished, and Copycrab can see the screen now: on to "You're all set".
-            show(step: 1, afterRestart: true)
         }
     }
 
     /// `afterRestart`: Copycrab was just relaunched (by macOS's "Quit & Reopen" after the Screen Recording
     /// switch, as a rule), so it starts in the background with System Settings still in front.
     static func show(step: Int = 0, afterRestart: Bool = false) {
-        UserDefaults.standard.set(true, forKey: seenKey)
+        // Seen means finished, not opened. Closing early leaves welcomeSeen unset, so the next launch
+        // (or "Finish setup…" in the menu) can bring the tour back.
         UserDefaults.standard.removeObject(forKey: resumeKey)
         watchForQuit()
         if let window, let model {
@@ -147,6 +157,7 @@ enum Welcome {
         if let model, model.offeredLogin, model.openAtLogin, SMAppService.mainApp.status != .enabled {
             try? SMAppService.mainApp.register()
         }
+        UserDefaults.standard.set(true, forKey: seenKey)
         UserDefaults.standard.removeObject(forKey: unfinishedKey)
         // The middle of the picture, in screen points.
         let start = CGPoint(x: window.frame.midX, y: window.frame.maxY - 36 - 115)
@@ -166,8 +177,24 @@ enum Welcome {
         // keep the notes, so the next launch picks up where the person was.
         guard !quitting else { return }
         UserDefaults.standard.removeObject(forKey: resumeKey)
-        // Closed by the person once Copycrab can see the screen: they're through, don't bring it back.
-        if couldSee { UserDefaults.standard.removeObject(forKey: unfinishedKey) }
+        // Closed once Copycrab can see the screen: they're through, don't bring it back.
+        // Closing earlier doesn't count as finishing, so an unfinished tour can come back.
+        if couldSee {
+            UserDefaults.standard.set(true, forKey: seenKey)
+            UserDefaults.standard.removeObject(forKey: unfinishedKey)
+        }
+    }
+
+    /// The menu's "Finish setup…", until the tour is finished. Brings the open window forward, or opens
+    /// the same step the next launch would, without the after-restart confetti.
+    static func resume() {
+        if let window, model != nil {
+            bringToFront(window)
+            return
+        }
+        let defaults = UserDefaults.standard
+        let canSee = CGPreflightScreenCaptureAccess()
+        show(step: canSee || defaults.bool(forKey: seenKey) ? 1 : 0)
     }
 
     /// Called when the shortcut starts a pinch: the try-it step stops showing how, and lights up its keys.
@@ -330,7 +357,8 @@ struct WelcomeView: View {
             .accessibilityElement()
             .accessibilityLabel("Step \(model.step + 1) of 3")
             if model.step == 1 && !model.canSee {
-                Button("Skip") { model.go(to: 2) }
+                // The last step's Skip leaves the tour. This one only moves on from the permission step.
+                Button("Skip for now") { model.go(to: 2) }
                     .buttonStyle(.link)
                     .font(.system(size: 12))
                     .foregroundStyle(.tertiary)
@@ -1316,18 +1344,28 @@ private struct PermissionStep: View {
                             ProgressView().controlSize(.mini)
                             Text("Waiting for the switch…").foregroundStyle(.secondary)
                         }
-                        HStack(spacing: 3) {
-                            Text("Switched it on? macOS may need Copycrab to restart.").foregroundStyle(.tertiary)
+                        HStack(spacing: 4) {
+                            Text("Still off?").foregroundStyle(.tertiary)
+                            Button("Open Settings") { model.openSystemSettings() }
+                                .buttonStyle(.link)
+                            Text("·").foregroundStyle(.quaternary)
+                            Text("Switched on?").foregroundStyle(.tertiary)
                             Button("Quit & Reopen") { Welcome.relaunch() }
                                 .buttonStyle(.link)
                         }
                     }
                     .font(.system(size: 11.5))
                 } else {
-                    Label("It only ever looks inside the box you drag.", systemImage: "rectangle.dashed")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .labelStyle(QuietLabel())
+                    VStack(spacing: 6) {
+                        Label("It only ever looks inside the box you drag.", systemImage: "rectangle.dashed")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .labelStyle(QuietLabel())
+                        Text("If macOS asks to quit and reopen, the tour resumes right here.")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.tertiary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
             }
             .transition(.opacity)

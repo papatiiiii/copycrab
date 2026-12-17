@@ -58,6 +58,7 @@ struct MenuContent: View {
     @ObservedObject private var shortcut = ShortcutStore.shared
     @ObservedObject private var basket = Basket.shared
     @ObservedObject private var access = ScreenAccess.shared
+    @AppStorage(Welcome.unfinishedKey) private var welcomeUnfinished = false
 
     /// Today's captures if there are any, otherwise the most recent ones.
     private var catchOfTheDay: (title: String, entries: [CaptureHistory.Entry]) {
@@ -141,6 +142,11 @@ struct MenuContent: View {
     }
 
     @ViewBuilder private var appButtons: some View {
+        // Until the tour is finished. Closing the window early doesn't hide it for good.
+        if welcomeUnfinished {
+            Button("Finish setup…") { Welcome.resume() }
+        }
+
         Button("Settings…") {
             NSApp.activate()
             openSettings()

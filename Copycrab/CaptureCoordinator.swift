@@ -286,6 +286,8 @@ final class ScreenAccess: ObservableObject {
     /// For checking the look: --no-permission makes the whole app behave as if Screen Recording were off.
     static let pretendOff = CommandLine.arguments.contains("--no-permission") || CommandLine.arguments.contains("--welcome-no-permission")
     static var granted: Bool { !pretendOff && CGPreflightScreenCaptureAccess() }
+    /// The first ask this launch may put up macOS's notice. Later asks open the page itself (see openSettings).
+    private static var didAsk = false
 
     @Published private(set) var isGranted = ScreenAccess.granted
     private var timer: Timer?
@@ -303,10 +305,21 @@ final class ScreenAccess: ObservableObject {
     /// (which also puts Copycrab in the list), with its own button to that same page. Opening the page as well
     /// covered the notice before it could be read and left it hanging about. So the page only opens by itself
     /// when no new notice turns up (macOS shows it once per app; one left over from before doesn't count).
+    /// Asked again — the notice was dismissed, or the person came back with the permission still off — the
+    /// page opens straight away. Waiting that second and checking again can still see the notice and then
+    /// never open the page.
     static func openSettings() {
         guard !pretendOff else { return openSettingsPage() }
+        if didAsk {
+            // Ask again so Copycrab is in the list, then open the page itself. No one-second wait:
+            // that check can still see the notice (the person dismissed it, or it hasn't gone yet) and skip the page.
+            CGRequestScreenCaptureAccess()
+            openSettingsPage()
+            return
+        }
         let before = systemNotices
         CGRequestScreenCaptureAccess()
+        didAsk = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             if systemNotices.isSubset(of: before) { openSettingsPage() }
         }
